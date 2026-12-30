@@ -31,6 +31,8 @@ class InputAndLayoutInstrumentedTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     private fun pressKey(keyCode: Int) {
+        // A resumed activity can still be waiting for window focus, and Android drops keys sent before it arrives.
+        composeRule.waitUntil(FOCUS_TIMEOUT_MS) { composeRule.activity.hasWindowFocus() }
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(keyCode)
         composeRule.waitForIdle()
     }
@@ -122,6 +124,7 @@ class InputAndLayoutInstrumentedTest {
     }
 
     companion object {
+        private const val FOCUS_TIMEOUT_MS = 10_000L
         private const val LOAD_TIMEOUT_MS = 10_000L
         private const val WIDE = 0.4f
         private const val NARROW = 0.1f
