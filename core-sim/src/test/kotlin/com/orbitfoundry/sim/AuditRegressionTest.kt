@@ -73,6 +73,12 @@ class AuditRegressionTest {
     }
 
     @Test
+    fun dysonSegmentsNeedTheSpecialtyOfEveryOuterBody() {
+        val specialties = Catalog.allBodies().mapNotNull { it.specialtyResource }.toSet()
+        assertTrue(Catalog.dysonResources().containsAll(specialties))
+    }
+
+    @Test
     fun launchPadUpgradesRaiseShuttleCapacity() {
         val levelOne = SimulationEngine.step(routeState(RouteDestination.DysonEscrow, padLevel = 1), 1.0).state
         val levelThree = SimulationEngine.step(routeState(RouteDestination.DysonEscrow, padLevel = 3), 1.0).state

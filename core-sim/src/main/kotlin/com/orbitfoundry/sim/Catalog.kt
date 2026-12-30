@@ -269,6 +269,8 @@ object Catalog {
             ResourceType.ALLOYS to 18.0,
             ResourceType.COMPONENTS to 10.0,
             ResourceType.HULLS to 4.0,
+            ResourceType.HELIUM3 to 5.0,
+            ResourceType.SILICA to 6.0,
             ResourceType.TITANIUM to 6.0,
             ResourceType.CRYO_ICE to 5.0
         )

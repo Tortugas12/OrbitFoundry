@@ -144,7 +144,7 @@
   <string name="dyson_title">Dyson Sphere &amp; FTL</string>
   <string name="dyson_progress">Segments: %1$d / %2$d (%3$s)</string>
   <string name="dyson_escrow_title">Escrow Stockpile</string>
-  <string name="dyson_escrow_empty">Deliver Alloys, Components, Hulls, Titanium, and Cryo-Ice via shuttles.</string>
+  <string name="dyson_escrow_empty">Deliver Alloys, Components, Hulls, Helium-3, Silica, Titanium, and Cryo-Ice via shuttles.</string>
   <string name="dyson_prestige_title">Permanent Prestige</string>
   <string name="dyson_relics">Star-Chart Relics: %1$d</string>
   <string name="dyson_blueprints">FTL Blueprints: %1$d</string>
