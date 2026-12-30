@@ -7,6 +7,8 @@ import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.ModuleType
 import com.orbitfoundry.sim.SimInputEvent
 import com.orbitfoundry.sim.SimulationEngine
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -52,6 +54,35 @@ class AtomicSaveStoreTest {
             val recovered = store.load() as SaveLoadResult.Loaded
             assertTrue(recovered.recoveredFromBackup)
             assertEquals(initial, recovered.state)
+        }
+
+    @Test
+    fun savingAfterRecoveryKeepsTheGoodBackupAndTheDamagedFile() =
+        runTest {
+            val dir = tempFolder.newFolder("recovery")
+            val store = FileAtomicSaveStore(dir)
+            val first = SimulationEngine.createInitialState(seed = 1L)
+            val second = SimulationEngine.createInitialState(seed = 2L)
+            store.save(first)
+            store.save(second)
+            File(dir, FileAtomicSaveStore.PRIMARY_FILE_NAME).writeText("{damaged")
+
+            assertEquals(first, (store.load() as SaveLoadResult.Loaded).state)
+            store.save(second)
+
+            val backup = File(dir, FileAtomicSaveStore.BACKUP_FILE_NAME)
+            assertEquals(first, store.importJson(backup.readText()).getOrThrow())
+            assertEquals("{damaged", File(dir, FileAtomicSaveStore.CORRUPT_FILE_NAME).readText())
+        }
+
+    @Test
+    fun overlappingSavesAllSucceedAndTheLastRequestWins() =
+        runTest {
+            val store = FileAtomicSaveStore(tempFolder.newFolder("concurrent"))
+            val states = (1L..40L).map { SimulationEngine.createInitialState(seed = it) }
+            val results = states.map { state -> async { store.save(state) } }.awaitAll()
+            assertTrue(results.all { it is SaveWriteResult.Success })
+            assertEquals(states.last(), (store.load() as SaveLoadResult.Loaded).state)
         }
 
     @Test
