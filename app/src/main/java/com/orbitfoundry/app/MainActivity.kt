@@ -1,11 +1,16 @@
 package com.orbitfoundry.app
 
+import android.app.Activity
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
@@ -13,12 +18,20 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.orbitfoundry.app.audio.HapticsController
 import com.orbitfoundry.app.audio.ProceduralSoundEngine
 import com.orbitfoundry.app.ui.OrbitAppRoot
+import com.orbitfoundry.app.ui.handleGameShortcut
 import com.orbitfoundry.app.viewmodel.OrbitViewModel
 import com.orbitfoundry.app.viewmodel.SystemClockProvider
 import com.orbitfoundry.platform.gpgs.GamesAdapterFactory
 import com.orbitfoundry.platform.persistence.FileAtomicSaveStore
+import java.lang.ref.WeakReference
+
+/** Survives activity recreation, so the retained games adapter always sees the current activity and never leaks one. */
+class ActivityHolder : ViewModel() {
+    var current: WeakReference<Activity>? = null
+}
 
 class MainActivity : ComponentActivity() {
+    private val activityHolder: ActivityHolder by viewModels()
     private lateinit var orbitViewModel: OrbitViewModel
 
     private val lifecycleObserver =
@@ -33,12 +46,27 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        activityHolder.current = WeakReference(this)
         orbitViewModel = createOrbitViewModel()
         lifecycle.addObserver(lifecycleObserver)
         setContent {
-            OrbitAppRoot(viewModel = orbitViewModel)
+            OrbitAppRoot(viewModel = orbitViewModel, onDarkThemeChanged = ::applySystemBarIcons)
         }
     }
+
+    /** Edge-to-edge bars are transparent, so their icons must contrast with the in-game theme, not the system one. */
+    private fun applySystemBarIcons(darkTheme: Boolean) {
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !darkTheme
+            isAppearanceLightNavigationBars = !darkTheme
+        }
+    }
+
+    /** Reached when no Compose element has focus, which is the normal state until the player presses Tab. */
+    override fun onKeyDown(
+        keyCode: Int,
+        event: KeyEvent
+    ): Boolean = handleGameShortcut(event, orbitViewModel) || super.onKeyDown(keyCode, event)
 
     override fun onDestroy() {
         lifecycle.removeObserver(lifecycleObserver)
@@ -47,13 +75,15 @@ class MainActivity : ComponentActivity() {
 
     private fun createOrbitViewModel(): OrbitViewModel {
         val appContext = applicationContext
+        val holder = activityHolder
         val saveStore = FileAtomicSaveStore(appContext.filesDir)
         val gpgsAppId = getString(R.string.orbit_gpgs_app_id)
         val gamesAdapter =
             GamesAdapterFactory.create(
                 context = appContext,
                 configuredAppId = gpgsAppId,
-                activityProvider = { if (isFinishing || isDestroyed) null else this }
+                activityProvider = { holder.current?.get()?.takeUnless { it.isFinishing || it.isDestroyed } },
+                achievementIds = achievementResources.mapValues { (_, res) -> getString(res) }
             )
         val soundEngine = ProceduralSoundEngine()
         val haptics = HapticsController(appContext)
@@ -74,5 +104,17 @@ class MainActivity : ComponentActivity() {
                 }
             }
         return ViewModelProvider(this, factory)[OrbitViewModel::class.java]
+    }
+
+    companion object {
+        private val achievementResources =
+            mapOf(
+                "first_module" to R.string.orbit_ach_first_module,
+                "earth_foundry" to R.string.orbit_ach_earth_foundry,
+                "moon_outpost" to R.string.orbit_ach_moon_outpost,
+                "solar_network" to R.string.orbit_ach_solar_network,
+                "dyson_architect" to R.string.orbit_ach_dyson_architect,
+                "ftl_pioneer" to R.string.orbit_ach_ftl_pioneer
+            )
     }
 }

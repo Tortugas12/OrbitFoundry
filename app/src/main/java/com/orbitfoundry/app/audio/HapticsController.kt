@@ -5,6 +5,7 @@ import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.util.Log
 
 enum class HapticCue(val durationMs: Long, val amplitude: Int) {
     TAP(14L, 50),
@@ -33,9 +34,9 @@ class HapticsController(context: Context) : HapticsPlayer {
             val effect = VibrationEffect.createOneShot(cue.durationMs, cue.amplitude)
             deviceVibrator.vibrate(effect)
         } catch (secEx: SecurityException) {
-            secEx.message
+            Log.w(TAG, "Vibration not permitted", secEx)
         } catch (argEx: IllegalArgumentException) {
-            argEx.message
+            Log.w(TAG, "Vibration effect rejected", argEx)
         }
     }
 
@@ -49,4 +50,8 @@ class HapticsController(context: Context) : HapticsPlayer {
 
     private fun resolveLegacyVibrator(appContext: Context): Vibrator? =
         appContext.getSystemService(Vibrator::class.java)
+
+    companion object {
+        private const val TAG = "HapticsController"
+    }
 }

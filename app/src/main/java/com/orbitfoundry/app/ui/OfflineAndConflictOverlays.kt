@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -41,7 +43,8 @@ fun OfflineSummaryCard(
                 .testTag(OrbitTestTags.OFFLINE_SUMMARY_CARD)
                 .background(tokens.surface, RoundedCornerShape(14.dp))
                 .border(1.dp, tokens.primaryAccent, RoundedCornerShape(14.dp))
-                .padding(16.dp),
+                .padding(16.dp)
+                .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(
@@ -78,7 +81,7 @@ fun OfflineSummaryCard(
                 Text(
                     text = "$prefix${NumberFormatter.format(delta, mode)}",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = tokens.balanced
+                    color = if (delta >= 0.0) tokens.balanced else tokens.onSurface
                 )
             }
         }
@@ -111,7 +114,6 @@ fun CloudConflictDialog(
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalOrbitColors.current
-    val mode = localState.settings.numberFormatMode
     Column(
         modifier =
             modifier
@@ -120,7 +122,8 @@ fun CloudConflictDialog(
                 .testTag(OrbitTestTags.CLOUD_CONFLICT_DIALOG)
                 .background(tokens.surface, RoundedCornerShape(14.dp))
                 .border(1.dp, tokens.warningAmber, RoundedCornerShape(14.dp))
-                .padding(16.dp),
+                .padding(16.dp)
+                .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text(text = stringResource(R.string.conflict_title), style = MaterialTheme.typography.titleLarge)
@@ -129,8 +132,8 @@ fun CloudConflictDialog(
             style = MaterialTheme.typography.bodyMedium,
             color = tokens.onSurfaceMuted
         )
-        ConflictOptionSummary(label = stringResource(R.string.conflict_local), state = localState, mode = mode)
-        ConflictOptionSummary(label = stringResource(R.string.conflict_cloud), state = cloudState, mode = mode)
+        ConflictOptionSummary(label = stringResource(R.string.conflict_local), state = localState)
+        ConflictOptionSummary(label = stringResource(R.string.conflict_cloud), state = cloudState)
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onPickLocal, modifier = Modifier.weight(1f)) {
                 Text(text = stringResource(R.string.conflict_local), style = MaterialTheme.typography.labelSmall)
@@ -145,8 +148,7 @@ fun CloudConflictDialog(
 @Composable
 private fun ConflictOptionSummary(
     label: String,
-    state: GameState,
-    mode: NumberFormatMode
+    state: GameState
 ) {
     val tokens = LocalOrbitColors.current
     Column(
@@ -165,7 +167,7 @@ private fun ConflictOptionSummary(
                     state.currentSystem.name,
                     state.dyson.segmentsCompleted,
                     state.dyson.totalSegments,
-                    NumberFormatter.format(state.simTimeSec, mode) + "s"
+                    NumberFormatter.formatDuration(state.simTimeSec.toLong())
                 ),
             style = MaterialTheme.typography.labelSmall,
             color = tokens.onSurfaceMuted

@@ -3,9 +3,13 @@ package com.orbitfoundry.app.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -36,27 +40,55 @@ fun BottomHudDock(
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        DockActionButton(
-            label = stringResource(R.string.nav_routes),
-            tag = OrbitTestTags.NAV_ROUTES_BTN,
-            onClick = { onOpenOverlay(ActiveOverlay.ROUTES) }
-        )
-        DockActionButton(
-            label = stringResource(R.string.nav_tech),
-            tag = OrbitTestTags.NAV_TECH_BTN,
-            onClick = { onOpenOverlay(ActiveOverlay.TECH) }
-        )
-        DockActionButton(
-            label = stringResource(R.string.nav_dyson),
-            tag = OrbitTestTags.NAV_DYSON_BTN,
-            onClick = { onOpenOverlay(ActiveOverlay.DYSON_FTL) }
-        )
-        DockActionButton(
-            label = stringResource(R.string.nav_settings),
-            tag = OrbitTestTags.NAV_SETTINGS_BTN,
-            onClick = { onOpenOverlay(ActiveOverlay.SETTINGS) }
-        )
+        DockActions(onOpenOverlay)
     }
+}
+
+/** Medium-width counterpart of [BottomHudDock]: the same actions, docked on the side. */
+@Composable
+fun SideNavRail(
+    onOpenOverlay: (ActiveOverlay) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalOrbitColors.current
+    Column(
+        modifier =
+            modifier
+                .fillMaxHeight()
+                .testTag(OrbitTestTags.NAV_RAIL)
+                .background(tokens.surface.copy(alpha = 0.96f))
+                .border(width = 1.dp, color = tokens.border)
+                .padding(horizontal = 4.dp, vertical = 8.dp)
+                .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        DockActions(onOpenOverlay)
+    }
+}
+
+@Composable
+private fun DockActions(onOpenOverlay: (ActiveOverlay) -> Unit) {
+    DockActionButton(
+        label = stringResource(R.string.nav_routes),
+        tag = OrbitTestTags.NAV_ROUTES_BTN,
+        onClick = { onOpenOverlay(ActiveOverlay.ROUTES) }
+    )
+    DockActionButton(
+        label = stringResource(R.string.nav_tech),
+        tag = OrbitTestTags.NAV_TECH_BTN,
+        onClick = { onOpenOverlay(ActiveOverlay.TECH) }
+    )
+    DockActionButton(
+        label = stringResource(R.string.nav_dyson),
+        tag = OrbitTestTags.NAV_DYSON_BTN,
+        onClick = { onOpenOverlay(ActiveOverlay.DYSON_FTL) }
+    )
+    DockActionButton(
+        label = stringResource(R.string.nav_settings),
+        tag = OrbitTestTags.NAV_SETTINGS_BTN,
+        onClick = { onOpenOverlay(ActiveOverlay.SETTINGS) }
+    )
 }
 
 @Composable

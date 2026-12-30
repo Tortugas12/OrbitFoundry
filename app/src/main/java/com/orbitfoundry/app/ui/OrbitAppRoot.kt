@@ -1,10 +1,11 @@
 package com.orbitfoundry.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -29,14 +30,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEvent
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -47,23 +49,27 @@ import com.orbitfoundry.app.viewmodel.StatusMessage
 import com.orbitfoundry.app.viewmodel.ZoomLevel
 import com.orbitfoundry.platform.persistence.SafBackupController
 import com.orbitfoundry.platform.persistence.SaveWriteResult
-import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.SimInputEvent
 import com.orbitfoundry.ui.theme.LocalOrbitColors
 import com.orbitfoundry.ui.theme.OrbitFoundryTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private val EXPANDED_BREAKPOINT = 840.dp
+/** Many file providers report a downloaded .json file as plain text or generic binary data. */
+private val IMPORT_MIME_TYPES = arrayOf("application/json", "text/plain", "application/octet-stream")
 private const val STATUS_BANNER_TIMEOUT_MS = 2_600L
 
 @Composable
-fun OrbitAppRoot(viewModel: OrbitViewModel) {
+fun OrbitAppRoot(
+    viewModel: OrbitViewModel,
+    onDarkThemeChanged: (Boolean) -> Unit = {}
+) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val safController = remember { SafBackupController() }
     val latestViewModel by rememberUpdatedState(viewModel)
+    val latestThemeCallback by rememberUpdatedState(onDarkThemeChanged)
 
     val exportLauncher =
         rememberLauncherForActivityResult(
@@ -103,11 +109,13 @@ fun OrbitAppRoot(viewModel: OrbitViewModel) {
     }
 
     OrbitFoundryTheme(themeId = uiState.gameState.settings.themeId) {
+        val isDark = LocalOrbitColors.current.isDark
+        LaunchedEffect(isDark) { latestThemeCallback(isDark) }
         AdaptiveGameScaffold(
             uiState = uiState,
             viewModel = viewModel,
             onExportJson = { exportLauncher.launch("orbit_foundry_save.json") },
-            onImportJson = { importLauncher.launch(arrayOf("application/json", "text/plain")) }
+            onImportJson = { importLauncher.launch(IMPORT_MIME_TYPES) }
         )
     }
 }
@@ -126,13 +134,15 @@ private fun AdaptiveGameScaffold(
                 .fillMaxSize()
                 .background(tokens.background)
                 .windowInsetsPadding(WindowInsets.safeDrawing)
-                .focusable()
-                .onPreviewKeyEvent { keyEvent -> handleGlobalKeyEvent(keyEvent, uiState, viewModel) }
+                .onPreviewKeyEvent { handleGameShortcut(it.nativeKeyEvent, viewModel) }
     ) {
-        val isExpanded = maxWidth >= EXPANDED_BREAKPOINT
+        val windowLayout = WindowLayout.forWidth(maxWidth)
+        val isExpanded = windowLayout == WindowLayout.EXPANDED
         val hasModalOverlay = uiState.activeOverlay != ActiveOverlay.NONE
         val showCompactInspector = !isExpanded && uiState.selectedSlotIndex != null && !hasModalOverlay
-        val showBottomDock = !hasModalOverlay && !showCompactInspector
+        val showNavigation = !hasModalOverlay && !showCompactInspector
+        val useNavRail = windowLayout == WindowLayout.MEDIUM
+        BackHandler(enabled = hasModalOverlay || uiState.selectedSlotIndex != null) { stepBack(viewModel) }
 
         Column(modifier = Modifier.fillMaxSize()) {
             TopHudBar(
@@ -149,19 +159,27 @@ private fun AdaptiveGameScaffold(
                 onTriggerOverdrive = { viewModel.dispatch(SimInputEvent.TriggerOverdrive) },
                 onClaimBoost = { viewModel.dispatch(SimInputEvent.ClaimBoostShuttle) }
             )
-            MainWorkspacePane(
-                uiState = uiState,
-                isExpanded = isExpanded,
-                viewModel = viewModel,
-                modifier = Modifier.weight(1f).fillMaxWidth()
-            )
-            if (showBottomDock) {
+            Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                if (useNavRail && showNavigation) {
+                    SideNavRail(onOpenOverlay = { viewModel.openOverlay(it) })
+                }
+                MainWorkspacePane(
+                    uiState = uiState,
+                    isExpanded = isExpanded,
+                    viewModel = viewModel,
+                    modifier = Modifier.weight(1f).fillMaxHeight()
+                )
+            }
+            if (!useNavRail && showNavigation) {
                 BottomHudDock(onOpenOverlay = { viewModel.openOverlay(it) })
             }
         }
 
         if (showCompactInspector) {
-            OverlayBackdrop(onDismiss = { viewModel.selectSlot(null) }) {
+            OverlayBackdrop(
+                onDismiss = { viewModel.selectSlot(null) },
+                contentAlignment = Alignment.BottomCenter
+            ) {
                 InspectorForSelection(
                     uiState = uiState,
                     viewModel = viewModel,
@@ -319,22 +337,37 @@ private fun ActiveOverlayHost(
     }
 }
 
+/** Scrim behind a panel. It takes keyboard focus on opening and keeps Tab inside until the panel closes. */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun OverlayBackdrop(
     onDismiss: () -> Unit,
+    contentAlignment: Alignment = Alignment.Center,
     content: @Composable () -> Unit
 ) {
     val tokens = LocalOrbitColors.current
+    val latestDismiss by rememberUpdatedState(onDismiss)
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
     Box(
         modifier =
             Modifier
                 .fillMaxSize()
+                .testTag(OrbitTestTags.OVERLAY_BACKDROP)
                 .background(tokens.background.copy(alpha = 0.72f))
-                .clickable(onClick = onDismiss)
+                .pointerInput(Unit) { detectTapGestures { latestDismiss() } }
                 .padding(16.dp),
-        contentAlignment = Alignment.Center
+        contentAlignment = contentAlignment
     ) {
-        Box(modifier = Modifier.clickable(enabled = false) {}) {
+        Box(
+            modifier =
+                Modifier
+                    // Swallows taps on the panel itself so they do not reach the scrim.
+                    .pointerInput(Unit) { detectTapGestures {} }
+                    .focusRequester(focusRequester)
+                    .focusProperties { exit = { FocusRequester.Cancel } }
+                    .focusGroup()
+        ) {
             content()
         }
     }
@@ -362,59 +395,3 @@ private fun StatusToastPill(
         Text(text = text, style = MaterialTheme.typography.labelMedium, color = tokens.primaryAccent)
     }
 }
-
-private fun handleGlobalKeyEvent(
-    event: KeyEvent,
-    uiState: OrbitUiState,
-    viewModel: OrbitViewModel
-): Boolean {
-    if (event.type != KeyEventType.KeyDown) return false
-    return when (event.key) {
-        Key.Spacebar -> {
-            viewModel.dispatch(SimInputEvent.TriggerOverdrive)
-            true
-        }
-        Key.One -> {
-            viewModel.focusBody(BodyId.EARTH)
-            true
-        }
-        Key.Two -> {
-            viewModel.focusBody(BodyId.MOON)
-            true
-        }
-        Key.Three -> {
-            viewModel.focusBody(BodyId.MARS)
-            true
-        }
-        Key.Four -> {
-            viewModel.focusBody(BodyId.ASTEROID_BELT)
-            true
-        }
-        Key.Five -> {
-            viewModel.focusBody(BodyId.EUROPA)
-            true
-        }
-        Key.Escape -> handleEscapeKey(uiState, viewModel)
-        else -> false
-    }
-}
-
-private fun handleEscapeKey(
-    uiState: OrbitUiState,
-    viewModel: OrbitViewModel
-): Boolean =
-    when {
-        uiState.activeOverlay != ActiveOverlay.NONE -> {
-            viewModel.dismissOverlay()
-            true
-        }
-        uiState.selectedSlotIndex != null -> {
-            viewModel.selectSlot(null)
-            true
-        }
-        uiState.zoomLevel == ZoomLevel.PLANET_RING -> {
-            viewModel.setZoomLevel(ZoomLevel.SOLAR_SYSTEM)
-            true
-        }
-        else -> false
-    }

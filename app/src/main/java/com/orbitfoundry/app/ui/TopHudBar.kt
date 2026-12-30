@@ -5,18 +5,23 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -25,12 +30,14 @@ import com.orbitfoundry.app.viewmodel.OrbitUiState
 import com.orbitfoundry.app.viewmodel.ZoomLevel
 import com.orbitfoundry.sim.BodyProductionStep
 import com.orbitfoundry.sim.Catalog
+import com.orbitfoundry.sim.NumberFormatMode
 import com.orbitfoundry.sim.NumberFormatter
 import com.orbitfoundry.sim.ResourceType
 import com.orbitfoundry.sim.ThrottleCalculator
 import com.orbitfoundry.ui.components.StatusBadgePill
 import com.orbitfoundry.ui.theme.LocalOrbitColors
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TopHudBar(
     uiState: OrbitUiState,
@@ -62,20 +69,29 @@ fun TopHudBar(
                 .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            verticalArrangement = Arrangement.Center
         ) {
             Row(
+                modifier = Modifier.heightIn(min = 40.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(text = headerTitle, style = MaterialTheme.typography.titleMedium, color = tokens.onSurface)
-                StatusBadgePill(
-                    status = budget.statusHealth,
-                    label = stringResource(statusNameRes(budget.statusHealth))
-                )
+                if (body.unlocked) {
+                    StatusBadgePill(
+                        status = budget.statusHealth,
+                        label = stringResource(statusNameRes(budget.statusHealth))
+                    )
+                } else {
+                    Text(
+                        text = stringResource(R.string.hud_locked),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = tokens.onSurfaceMuted
+                    )
+                }
             }
             TopHudActions(
                 zoomLevel = uiState.zoomLevel,
@@ -96,6 +112,7 @@ fun TopHudBar(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TopHudActions(
     zoomLevel: ZoomLevel,
@@ -128,11 +145,12 @@ private fun TopHudActions(
             else -> stringResource(R.string.action_overdrive)
         }
 
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (boostReady) {
             Button(
                 onClick = onClaimBoost,
-                colors = ButtonDefaults.buttonColors(containerColor = tokens.secondaryAccent)
+                modifier = Modifier.testTag(OrbitTestTags.BOOST_BTN),
+                colors = warmButtonColors()
             ) {
                 Text(text = stringResource(R.string.action_claim_boost), style = MaterialTheme.typography.labelSmall)
             }
@@ -141,7 +159,7 @@ private fun TopHudActions(
             onClick = onTriggerOverdrive,
             enabled = overdriveCooldownSec <= 0.0,
             modifier = Modifier.testTag(OrbitTestTags.OVERDRIVE_BTN),
-            colors = ButtonDefaults.buttonColors(containerColor = tokens.warningAmber)
+            colors = warmButtonColors(tokens.warningAmber)
         ) {
             Text(text = overdriveLabel, style = MaterialTheme.typography.labelSmall)
         }
@@ -155,12 +173,17 @@ private fun TopHudActions(
     }
 }
 
+/** Amber call-to-action button whose label stays readable in all three themes. */
+@Composable
+internal fun warmButtonColors(container: Color = LocalOrbitColors.current.secondaryAccent): ButtonColors =
+    ButtonDefaults.buttonColors(containerColor = container, contentColor = LocalOrbitColors.current.onWarm)
+
 @Composable
 private fun ResourceStripRow(
     stockpiles: Map<ResourceType, Double>,
     rates: Map<ResourceType, Double>,
     specialty: ResourceType?,
-    mode: com.orbitfoundry.sim.NumberFormatMode
+    mode: NumberFormatMode
 ) {
     val tokens = LocalOrbitColors.current
     val displayed =

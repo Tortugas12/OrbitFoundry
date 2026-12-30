@@ -4,8 +4,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,7 +11,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,17 +24,14 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import com.orbitfoundry.app.R
@@ -45,6 +39,7 @@ import com.orbitfoundry.sim.BodyState
 import com.orbitfoundry.sim.Catalog
 import com.orbitfoundry.sim.FtueStep
 import com.orbitfoundry.sim.GameState
+import com.orbitfoundry.sim.ModuleType
 import com.orbitfoundry.sim.NumberFormatter
 import com.orbitfoundry.sim.StatusHealth
 import com.orbitfoundry.sim.ThrottleCalculator
@@ -57,7 +52,6 @@ import com.orbitfoundry.ui.components.HoverTooltipCard
 import com.orbitfoundry.ui.components.colorForStatus
 import com.orbitfoundry.ui.theme.LocalOrbitColors
 import com.orbitfoundry.ui.theme.OrbitColorTokens
-import kotlin.math.roundToInt
 
 @Composable
 fun PlanetRingView(
@@ -71,14 +65,8 @@ fun PlanetRingView(
 ) {
     val tokens = LocalOrbitColors.current
     val budget = ThrottleCalculator.computeBodyBudget(body, gameState)
-    var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     var hoveredSlot by remember { mutableStateOf<Int?>(null) }
     var hoverPos by remember { mutableStateOf(Offset.Zero) }
-
-    val latestSelect by rememberUpdatedState(onSelectSlot)
-    val latestUpgrade by rememberUpdatedState(onQuickUpgradeSlot)
-    val latestZoomOut by rememberUpdatedState(onZoomOut)
-    val latestSlotCount by rememberUpdatedState(body.slotCount)
 
     Column(
         modifier =
@@ -101,16 +89,19 @@ fun PlanetRingView(
                 body = body,
                 selectedSlotIndex = selectedSlotIndex,
                 status = budget.statusHealth,
+                holdingCargo = gameState.routes.any { it.sourceBody == body.id && it.holding },
                 tokens = tokens,
-                onCanvasSizeChanged = { canvasSize = it },
                 onPointerHover = { slot, pos ->
                     hoveredSlot = slot
                     hoverPos = pos
                 },
-                onTapSlot = { latestSelect(it) },
-                onSecondarySlot = { latestUpgrade(it) },
-                onZoomOutGesture = { latestZoomOut() },
-                slotCountProvider = { latestSlotCount }
+                onTapSlot = onSelectSlot,
+                onSecondarySlot = { idx ->
+                    // Quick upgrade for a module; an empty slot has nothing to upgrade, so inspect it instead.
+                    val occupied = body.slots.getOrNull(idx)?.moduleType != null
+                    if (occupied) onQuickUpgradeSlot(idx) else onSelectSlot(idx)
+                },
+                onZoomOutGesture = onZoomOut
             )
             RingBudgetCornerBadge(
                 powerRatio = budget.powerRatio,
@@ -121,7 +112,7 @@ fun PlanetRingView(
                 modifier = Modifier.align(Alignment.TopStart)
             )
             val hoverIdx = hoveredSlot
-            if (hoverIdx != null && canvasSize != IntSize.Zero) {
+            if (hoverIdx != null) {
                 SlotHoverOverlay(body = body, slotIndex = hoverIdx, hoverPos = hoverPos)
             }
         }
@@ -134,55 +125,49 @@ private fun PlanetRingCanvas(
     body: BodyState,
     selectedSlotIndex: Int?,
     status: StatusHealth,
+    holdingCargo: Boolean,
     tokens: OrbitColorTokens,
-    onCanvasSizeChanged: (IntSize) -> Unit,
     onPointerHover: (Int?, Offset) -> Unit,
     onTapSlot: (Int) -> Unit,
     onSecondarySlot: (Int) -> Unit,
-    onZoomOutGesture: () -> Unit,
-    slotCountProvider: () -> Int
+    onZoomOutGesture: () -> Unit
 ) {
     val latestTap by rememberUpdatedState(onTapSlot)
     val latestSecondary by rememberUpdatedState(onSecondarySlot)
     val latestHover by rememberUpdatedState(onPointerHover)
     val latestZoomOut by rememberUpdatedState(onZoomOutGesture)
-    val latestCount by rememberUpdatedState(slotCountProvider)
+    val latestCount by rememberUpdatedState(body.slotCount)
+    var pan by remember { mutableStateOf(Offset.Zero) }
 
     Canvas(
         modifier =
             Modifier
                 .fillMaxSize()
-                .onSizeChanged(onCanvasSizeChanged)
+                .clipToBounds()
+                .testTag(OrbitTestTags.PLANET_RING_CANVAS)
                 .pointerInput(Unit) {
-                    detectTransformGestures { _, _, zoom, _ ->
-                        if (zoom < 0.85f) {
-                            latestZoomOut()
-                        }
-                    }
-                }
-                .pointerInput(Unit) {
-                    awaitEachGesture {
-                        val event = awaitPointerEvent()
-                        val layout = PlanetRingGeometry.computeLayout(size.toSize(), latestCount())
-                        val change = event.changes.firstOrNull() ?: return@awaitEachGesture
-                        val hit = PlanetRingGeometry.hitTestSlot(layout, change.position)
-                        when (event.type) {
-                            PointerEventType.Move -> latestHover(hit, change.position)
-                            PointerEventType.Exit -> latestHover(null, Offset.Zero)
-                            PointerEventType.Scroll -> if (change.scrollDelta.y > 0f) latestZoomOut()
-                            PointerEventType.Press -> {
-                                if (hit != null) {
-                                    if (event.buttons.isSecondaryPressed) latestSecondary(hit) else latestTap(hit)
-                                }
-                            }
-                            else -> Unit
-                        }
-                    }
+                    fun slotAt(position: Offset): Int? =
+                        PlanetRingGeometry.hitTestSlot(
+                            PlanetRingGeometry.computeLayout(size.toSize(), latestCount),
+                            position - pan
+                        )
+                    detectCanvasGestures(
+                        CanvasGestureHandlers(
+                            onTap = { slotAt(it)?.let(latestTap) },
+                            onSecondaryTap = { slotAt(it)?.let(latestSecondary) },
+                            onHover = { pos -> latestHover(pos?.let(::slotAt), pos ?: Offset.Zero) },
+                            onPan = { pan = clampPan(pan + it, size) },
+                            onZoomIn = {},
+                            onZoomOut = { latestZoomOut() }
+                        )
+                    )
                 }
     ) {
         drawStarfield(tokens)
         val layout = PlanetRingGeometry.computeLayout(size, body.slotCount)
-        drawRingScene(layout, body, selectedSlotIndex, status, tokens)
+        translate(pan.x, pan.y) {
+            drawRingScene(layout, body, selectedSlotIndex, status, holdingCargo, tokens)
+        }
     }
 }
 
@@ -191,6 +176,7 @@ private fun DrawScope.drawRingScene(
     body: BodyState,
     selectedSlotIndex: Int?,
     status: StatusHealth,
+    holdingCargo: Boolean,
     tokens: OrbitColorTokens
 ) {
     val throttled = status != StatusHealth.BALANCED && status != StatusHealth.HOLDING_CARGO
@@ -203,13 +189,19 @@ private fun DrawScope.drawRingScene(
     )
     drawStylizedBody(body.id, layout.center, layout.planetRadius, body.unlocked, tokens)
     for (idx in layout.slotCenters.indices) {
-        val occupied = body.slots.getOrNull(idx)?.moduleType != null
+        val moduleType = body.slots.getOrNull(idx)?.moduleType
+        val badgeStatus =
+            when {
+                holdingCargo && moduleType == ModuleType.LAUNCH_PAD -> StatusHealth.HOLDING_CARGO
+                throttled -> status
+                else -> StatusHealth.BALANCED
+            }
         drawSlotNode(
             center = layout.slotCenters[idx],
             radius = layout.slotRadius,
             isSelected = selectedSlotIndex == idx,
-            occupied = occupied,
-            badgeStatus = if (throttled) status else StatusHealth.BALANCED,
+            occupied = moduleType != null,
+            badgeStatus = badgeStatus,
             throttled = throttled,
             tokens = tokens
         )
@@ -271,7 +263,7 @@ private fun SlotHoverOverlay(
         title = title,
         subtitle = subtitle,
         detailLine = detail,
-        modifier = Modifier.offset { IntOffset(hoverPos.x.roundToInt() + 14, hoverPos.y.roundToInt() + 14) }
+        modifier = Modifier.tooltipNear(hoverPos)
     )
 }
 
@@ -299,12 +291,12 @@ private fun RingBudgetCornerBadge(
             color = if (throttle < 1.0) tokens.warningAmber else tokens.balanced
         )
         Text(
-            text = "${stringResource(R.string.hud_power_label)} ${NumberFormatter.formatPercent(powerRatio)}",
+            text = stringResource(R.string.hud_power_value, NumberFormatter.formatPercent(powerRatio)),
             style = MaterialTheme.typography.labelSmall,
             color = tokens.onSurfaceMuted
         )
         Text(
-            text = "${stringResource(R.string.hud_heat_label)} ${NumberFormatter.formatPercent(thermalRatio)}",
+            text = stringResource(R.string.hud_heat_value, NumberFormatter.formatPercent(thermalRatio)),
             style = MaterialTheme.typography.labelSmall,
             color = tokens.onSurfaceMuted
         )
@@ -334,7 +326,7 @@ private fun KeyboardSlotStrip(
             val isSelected = selectedSlotIndex == slot.index
             val chipLabel =
                 if (slot.moduleType != null) {
-                    stringResource(R.string.hud_slot_short, slot.index + 1) + " L${slot.level}"
+                    stringResource(R.string.hud_slot_short_level, slot.index + 1, slot.level)
                 } else {
                     stringResource(R.string.hud_slot_short, slot.index + 1)
                 }
