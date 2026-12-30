@@ -3,9 +3,8 @@ package com.orbitfoundry.sim
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 
 enum class SaveDominance {
     LOCAL_DOMINATES,
@@ -27,13 +26,59 @@ object SaveCodec {
     fun encode(state: GameState): String = json.encodeToString(GameState.serializer(), state)
 
     fun decode(rawJson: String): GameState {
-        val root = json.parseToJsonElement(rawJson).jsonObject
+        val root = json.decodeFromString(JsonObject.serializer(), rawJson)
         val schemaVersion =
-            root["schemaVersion"]?.jsonPrimitive?.intOrNull
+            (root["schemaVersion"] as? JsonPrimitive)?.intOrNull
                 ?: throw SerializationException("Missing schemaVersion in save JSON")
         val migrated = migrateToCurrent(root, schemaVersion)
-        return json.decodeFromJsonElement(GameState.serializer(), migrated)
+        val state = json.decodeFromJsonElement(GameState.serializer(), migrated)
+        findStructuralProblem(state)?.let { throw SerializationException("Invalid save: $it") }
+        return state
     }
+
+    /** Rejects well-formed JSON that would crash or corrupt the simulation later (hand-edited or damaged saves). */
+    private fun findStructuralProblem(state: GameState): String? {
+        val bodyProblem = BodyId.entries.firstNotNullOfOrNull { findBodyProblem(it, state.bodies[it]) }
+        val cargo = state.shuttles.map { it.amount } + state.routes.map { it.batchSize } + state.dyson.escrow.values
+        return when {
+            bodyProblem != null -> bodyProblem
+            !cargo.all { isValidAmount(it) } -> "cargo amount out of range"
+            !isValidAmount(state.simTimeSec) -> "simTimeSec out of range"
+            state.dyson.totalSegments <= 0 || state.dyson.segmentsCompleted < 0 -> "Dyson segments out of range"
+            else -> null
+        }
+    }
+
+    private fun findBodyProblem(
+        id: BodyId,
+        body: BodyState?
+    ): String? =
+        when {
+            body == null || body.id != id -> "missing body $id"
+            body.slots.size != body.slotCount || body.slotCount !in slotRange(id) -> "bad slot count on $id"
+            body.slots.withIndex().any { (idx, slot) -> !isValidSlot(id, idx, slot) } -> "bad slot on $id"
+            !body.stockpiles.values.all { isValidAmount(it) } -> "stockpile out of range on $id"
+            else -> null
+        }
+
+    private fun slotRange(id: BodyId): IntRange = Catalog.bodyDef(id).let { it.initialSlots..it.maxSlots }
+
+    private fun isValidSlot(
+        bodyId: BodyId,
+        index: Int,
+        slot: RingSlot
+    ): Boolean {
+        val type = slot.moduleType
+        val levelOk =
+            if (type == null) {
+                slot.level == 0
+            } else {
+                Catalog.isModuleAllowedOnBody(type, bodyId) && slot.level in 1..Catalog.moduleDef(type).maxLevel
+            }
+        return slot.index == index && levelOk && slot.investedCost.values.all { isValidAmount(it) }
+    }
+
+    private fun isValidAmount(value: Double): Boolean = value.isFinite() && value >= 0.0
 
     private fun migrateToCurrent(
         root: JsonObject,
@@ -48,10 +93,11 @@ object SaveCodec {
         local: GameState,
         cloud: GameState
     ): SaveDominance {
-        val localRank = progressVector(local)
-        val cloudRank = progressVector(cloud)
-        val localBetter = isStrictlyBetter(localRank, cloudRank)
-        val cloudBetter = isStrictlyBetter(cloudRank, localRank)
+        val sameSystem = local.prestige.jumpsCompleted == cloud.prestige.jumpsCompleted
+        val localRank = progressVector(local, sameSystem)
+        val cloudRank = progressVector(cloud, sameSystem)
+        val localBetter = isAheadAnywhere(localRank, cloudRank)
+        val cloudBetter = isAheadAnywhere(cloudRank, localRank)
         return when {
             localBetter && !cloudBetter -> SaveDominance.LOCAL_DOMINATES
             cloudBetter && !localBetter -> SaveDominance.CLOUD_DOMINATES
@@ -60,21 +106,24 @@ object SaveCodec {
         }
     }
 
-    private fun progressVector(state: GameState): List<Double> {
+    /**
+     * Stock is excluded because spending it is progress, not a divergence. An FTL jump resets the per-system values,
+     * so those count only between saves with the same number of jumps. Module levels can drop after a dismantle or
+     * swap; they stay in so that an unclear case asks the player instead of silently discarding a save.
+     */
+    private fun progressVector(
+        state: GameState,
+        sameSystem: Boolean
+    ): List<Double> {
+        val totalPlayedSec = state.prestige.archivedSystems.sumOf { it.completedAtSimSec } + state.simTimeSec
+        val lifetime = listOf(state.prestige.jumpsCompleted.toDouble(), totalPlayedSec)
+        if (!sameSystem) return lifetime
         val unlockedBodies = state.bodies.values.count { it.unlocked }.toDouble()
         val moduleLevels = state.bodies.values.sumOf { body -> body.slots.sumOf { it.level } }.toDouble()
-        val stockTotal = ActionProcessor.combinedStockpiles(state).values.sum()
-        return listOf(
-            state.prestige.jumpsCompleted.toDouble(),
-            state.dyson.segmentsCompleted.toDouble(),
-            unlockedBodies,
-            moduleLevels,
-            state.simTimeSec,
-            stockTotal
-        )
+        return lifetime + listOf(state.dyson.segmentsCompleted.toDouble(), unlockedBodies, moduleLevels)
     }
 
-    private fun isStrictlyBetter(
+    private fun isAheadAnywhere(
         a: List<Double>,
         b: List<Double>
     ): Boolean {

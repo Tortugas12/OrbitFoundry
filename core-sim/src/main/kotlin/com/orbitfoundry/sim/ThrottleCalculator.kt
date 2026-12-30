@@ -53,8 +53,7 @@ object ThrottleCalculator {
         if (ratio.isInfinite() || ratio >= 1.0) {
             return 1.0
         }
-        val result = THROTTLE_MIN_FLOOR + (1.0 - THROTTLE_MIN_FLOOR) * ratio
-        return result.coerceIn(THROTTLE_MIN_FLOOR, 1.0)
+        return ratio.coerceIn(THROTTLE_MIN_FLOOR, 1.0)
     }
 
     fun computeBodyBudget(

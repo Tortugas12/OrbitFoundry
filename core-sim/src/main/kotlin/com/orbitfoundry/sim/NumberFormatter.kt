@@ -11,6 +11,7 @@ object NumberFormatter {
     private const val THOUSAND = 1000.0
     private const val TEN = 10.0
     private const val HUNDRED = 100.0
+    private const val ROLLED_OVER = "1000"
     private const val SECONDS_PER_MIN = 60L
     private const val SECONDS_PER_HOUR = 3600L
 
@@ -20,21 +21,23 @@ object NumberFormatter {
     ): String {
         if (value.isNaN()) return "0"
         if (value.isInfinite()) return if (value > 0.0) "∞" else "-∞"
-        val sign = if (value < 0.0) "-" else ""
         val magnitude = abs(value)
         if (magnitude == 0.0) return "0"
-        return when (mode) {
-            NumberFormatMode.SHORT_SUFFIX -> sign + formatShortSuffix(magnitude)
-            NumberFormatMode.SCIENTIFIC -> sign + formatScientific(magnitude)
-        }
+        val text =
+            when (mode) {
+                NumberFormatMode.SHORT_SUFFIX -> formatShortSuffix(magnitude)
+                NumberFormatMode.SCIENTIFIC -> formatScientific(magnitude)
+            }
+        return if (value < 0.0 && text != "0") "-$text" else text
     }
 
     fun formatRate(
         ratePerSec: Double,
         mode: NumberFormatMode
     ): String {
-        val prefix = if (ratePerSec > 0.0) "+" else ""
-        return "$prefix${format(ratePerSec, mode)}/s"
+        val text = format(ratePerSec, mode)
+        val prefix = if (ratePerSec > 0.0 && text != "0") "+" else ""
+        return "$prefix$text/s"
     }
 
     fun formatDuration(seconds: Long): String {
@@ -68,7 +71,12 @@ object NumberFormatter {
             return formatScientific(magnitude)
         }
         val rounded = roundDecimals(scaled, if (scaled < TEN) 2 else 1)
-        return "$rounded${suffixes[tier]}"
+        // 999,960 rounds up to "1000K"; carry it into the next tier instead.
+        return if (rounded == ROLLED_OVER && tier < suffixes.lastIndex) {
+            "1${suffixes[tier + 1]}"
+        } else {
+            "$rounded${suffixes[tier]}"
+        }
     }
 
     private const val SMALL_FRACTION_EPSILON = 0.01
@@ -87,8 +95,8 @@ object NumberFormatter {
             return formatSmall(magnitude)
         }
         val exp = floor(log10(magnitude)).toInt()
-        val mantissa = magnitude / TEN.pow(exp)
-        return "${roundDecimals(mantissa, 2)}e$exp"
+        val mantissa = roundDecimals(magnitude / TEN.pow(exp), 2)
+        return if (mantissa == "10") "1e${exp + 1}" else "${mantissa}e$exp"
     }
 
     private fun roundDecimals(

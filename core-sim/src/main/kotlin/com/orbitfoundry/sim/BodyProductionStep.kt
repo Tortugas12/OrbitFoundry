@@ -1,5 +1,6 @@
 package com.orbitfoundry.sim
 
+import kotlin.math.max
 import kotlin.math.min
 
 object BodyProductionStep {
@@ -78,9 +79,11 @@ object BodyProductionStep {
             applyStage(body, stageType, pool, deltaSec, budget, globalMult)
         }
 
+        // Production never fills past the cap, but stock already above it (refunds, a dismantled silo) is kept.
         val sanitized =
-            pool.mapValues { (_, value) ->
-                if (value.isNaN() || value < 0.0) 0.0 else min(value, budget.storageCap)
+            pool.mapValues { (resource, value) ->
+                val limit = max(budget.storageCap, body.stockpiles[resource] ?: 0.0)
+                if (value.isNaN() || value < 0.0) 0.0 else min(value, limit)
             }
         return body.copy(stockpiles = sanitized)
     }
