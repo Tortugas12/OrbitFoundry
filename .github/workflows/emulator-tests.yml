@@ -60,6 +60,8 @@ jobs:
       - name: Make Gradle wrapper executable
         run: chmod +x gradlew
 
+      # A slow emulator can show a "System UI isn't responding" dialog. It would hold window focus and swallow the
+      # key events the tests send, so error dialogs are turned off. Any ANR is still printed after the tests.
       - name: Run instrumented tests on ${{ matrix.profile }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -72,10 +74,10 @@ jobs:
           script: |
             mkdir -p test_artifacts/${{ matrix.profile }}
             adb shell wm density ${{ matrix.density }} || true
+            adb shell settings put global hide_error_dialogs 1
+            adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS || true
             adb logcat -c || true
-            ./gradlew connectedDebugAndroidTest --stacktrace
-            adb exec-out screencap -p > test_artifacts/${{ matrix.profile }}/screen.png || true
-            adb logcat -d > test_artifacts/${{ matrix.profile }}/logcat.txt || true
+            status=0; ./gradlew connectedDebugAndroidTest --stacktrace || status=$?; adb exec-out screencap -p > test_artifacts/${{ matrix.profile }}/screen.png; adb logcat -d > test_artifacts/${{ matrix.profile }}/logcat.txt; adb shell dumpsys window | grep mCurrentFocus; adb logcat -d | grep -E "ANR in|Application is not responding"; if [ $status -ne 0 ]; then adb logcat -d -s TestRunner:E AndroidRuntime:E; fi; exit $status
 
       - name: Capture logcat on failure
         if: always()

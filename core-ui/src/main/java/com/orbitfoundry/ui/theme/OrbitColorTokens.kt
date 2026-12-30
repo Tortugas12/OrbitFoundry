@@ -1,6 +1,7 @@
 package com.orbitfoundry.ui.theme
 
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -28,6 +29,8 @@ data class OrbitColorTokens(
     val primaryAccent: Color,
     val secondaryAccent: Color,
     val warningAmber: Color,
+    /** Text on [warningAmber] or [secondaryAccent] fills. */
+    val onWarm: Color,
     val heatAlert: Color,
     val balanced: Color,
     val holdingCargo: Color,
@@ -49,6 +52,7 @@ val DeepSpaceIndigoTokens =
         primaryAccent = Color(0xFF4EE1E8),
         secondaryAccent = Color(0xFFF2A541),
         warningAmber = Color(0xFFF2A541),
+        onWarm = Color(0xFF0E1326),
         heatAlert = Color(0xFFE86F51),
         balanced = Color(0xFF52D18A),
         holdingCargo = Color(0xFF7FA6FF),
@@ -70,6 +74,7 @@ val OledNeonTokens =
         primaryAccent = Color(0xFF00F0D5),
         secondaryAccent = Color(0xFFFF4D94),
         warningAmber = Color(0xFFFFD166),
+        onWarm = Color(0xFF000000),
         heatAlert = Color(0xFFFF4D94),
         balanced = Color(0xFF7CF29C),
         holdingCargo = Color(0xFF58A6FF),
@@ -91,6 +96,7 @@ val NasaCeramicTokens =
         primaryAccent = Color(0xFF2D3748),
         secondaryAccent = Color(0xFFF97316),
         warningAmber = Color(0xFFF97316),
+        onWarm = Color(0xFF1E293B),
         heatAlert = Color(0xFFDC2626),
         balanced = Color(0xFF16A34A),
         holdingCargo = Color(0xFF2563EB),
@@ -154,7 +160,7 @@ private fun materialSchemeFor(tokens: OrbitColorTokens): ColorScheme =
             primary = tokens.primaryAccent,
             onPrimary = tokens.background,
             secondary = tokens.secondaryAccent,
-            onSecondary = tokens.background,
+            onSecondary = tokens.onWarm,
             background = tokens.background,
             onBackground = tokens.onBackground,
             surface = tokens.surface,
@@ -168,7 +174,7 @@ private fun materialSchemeFor(tokens: OrbitColorTokens): ColorScheme =
             primary = tokens.primaryAccent,
             onPrimary = Color.White,
             secondary = tokens.secondaryAccent,
-            onSecondary = Color.White,
+            onSecondary = tokens.onWarm,
             background = tokens.background,
             onBackground = tokens.onBackground,
             surface = tokens.surface,
@@ -188,8 +194,10 @@ fun OrbitFoundryTheme(
     CompositionLocalProvider(LocalOrbitColors provides tokens) {
         MaterialTheme(
             colorScheme = materialSchemeFor(tokens),
-            typography = OrbitTypography,
-            content = content
-        )
+            typography = OrbitTypography
+        ) {
+            // Panels are plain boxes rather than Surfaces, so without this unstyled text falls back to black.
+            CompositionLocalProvider(LocalContentColor provides tokens.onSurface, content = content)
+        }
     }
 }

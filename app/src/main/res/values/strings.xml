@@ -1,7 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <string name="app_name">Orbit Foundry</string>
+  <!-- Play Console IDs. Leave blank for local-only mode. -->
   <string name="orbit_gpgs_app_id" translatable="false"></string>
+  <string name="orbit_ach_first_module" translatable="false"></string>
+  <string name="orbit_ach_earth_foundry" translatable="false"></string>
+  <string name="orbit_ach_moon_outpost" translatable="false"></string>
+  <string name="orbit_ach_solar_network" translatable="false"></string>
+  <string name="orbit_ach_dyson_architect" translatable="false"></string>
+  <string name="orbit_ach_ftl_pioneer" translatable="false"></string>
 
   <!-- Bodies -->
   <string name="body_earth">Earth</string>
@@ -90,12 +97,16 @@
   <string name="action_close">Close</string>
   <string name="hud_power_label">Power</string>
   <string name="hud_heat_label">Cooling</string>
+  <string name="hud_power_value">Power %1$s</string>
+  <string name="hud_heat_value">Cooling %1$s</string>
   <string name="hud_throttle_label">Output %1$s</string>
   <string name="hud_system_label">System: %1$s (%2$s)</string>
   <string name="hud_slot_count">Slots %1$d/%2$d</string>
   <string name="hud_slot_short">S%1$d</string>
+  <string name="hud_slot_short_level">S%1$d L%2$d</string>
   <string name="hud_body_shortcut">%1$d %2$s</string>
   <string name="hud_locked">Locked</string>
+  <string name="hud_body_shortcut_locked">%1$d %2$s (Locked)</string>
   <string name="hud_hint_controls">Keys: Space Overdrive • 1-5 Bodies • Esc Zoom Out</string>
 
   <!-- FTUE diegetic banner -->
@@ -144,7 +155,7 @@
   <string name="dyson_title">Dyson Sphere &amp; FTL</string>
   <string name="dyson_progress">Segments: %1$d / %2$d (%3$s)</string>
   <string name="dyson_escrow_title">Escrow Stockpile</string>
-  <string name="dyson_escrow_empty">Deliver Alloys, Components, Hulls, Titanium, and Cryo-Ice via shuttles.</string>
+  <string name="dyson_escrow_empty">Deliver Alloys, Components, Hulls, Helium-3, Silica, Titanium, and Cryo-Ice via shuttles.</string>
   <string name="dyson_prestige_title">Permanent Prestige</string>
   <string name="dyson_relics">Star-Chart Relics: %1$d</string>
   <string name="dyson_blueprints">FTL Blueprints: %1$d</string>
@@ -152,6 +163,7 @@
   <string name="dyson_archived_title">Archived Star Systems</string>
   <string name="dyson_archived_empty">Complete your first Dyson Sphere to archive Sol and jump.</string>
   <string name="dyson_archived_item">%1$s (%2$s) • +%3$d Relics, +%4$d Blueprint</string>
+  <string name="dyson_run_time">Time in this system: %1$s</string>
   <string name="dyson_jump_action">Initiate FTL Jump</string>
   <string name="dyson_jump_locked">Complete 100% Dyson Sphere to unlock FTL Jump</string>
 
@@ -195,6 +207,9 @@
   <string name="msg_recovered_backup">Recovered from backup save.</string>
   <string name="msg_cloud_synced">Cloud save synced.</string>
   <string name="msg_cloud_local_only">Running in local-only mode.</string>
+  <string name="msg_cloud_sync_failed">Cloud sync unavailable. Your local save is safe.</string>
+  <string name="msg_save_failed">Could not write the local save. Check free storage.</string>
+  <string name="msg_save_unreadable">Save file was unreadable. Started a new game and kept the old file.</string>
   <string name="msg_rejected_insufficient">Insufficient resources.</string>
   <string name="msg_rejected_generic">Action unavailable right now.</string>
   <string name="msg_ftl_complete">Arrived in %1$s!</string>

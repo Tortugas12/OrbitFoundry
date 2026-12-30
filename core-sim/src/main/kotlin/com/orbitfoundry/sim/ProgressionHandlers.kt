@@ -66,9 +66,12 @@ object ProgressionHandlers {
         val routeId = event.routeId ?: "route_${state.nextRouteSeq}"
         val nextSeq = if (event.routeId == null) state.nextRouteSeq + 1 else state.nextRouteSeq
         val existingIdx = state.routes.indexOfFirst { it.id == routeId }
+        // Editing a route keeps its cooldown and paused state, so edits cannot force extra launches.
+        val base =
+            state.routes.getOrNull(existingIdx)
+                ?: CargoRoute(routeId, event.sourceBody, event.destination, event.resource, clampedBatch)
         val newRoute =
-            CargoRoute(
-                id = routeId,
+            base.copy(
                 sourceBody = event.sourceBody,
                 destination = event.destination,
                 resource = event.resource,

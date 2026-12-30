@@ -4,9 +4,14 @@ import android.app.Activity
 import android.content.Context
 import android.util.Log
 import com.google.android.gms.common.api.ApiException
+import com.google.android.gms.games.AuthenticationResult
+import com.google.android.gms.games.GamesClientStatusCodes
+import com.google.android.gms.games.GamesSignInClient
 import com.google.android.gms.games.PlayGames
+import com.google.android.gms.games.PlayGamesSdk
 import com.google.android.gms.games.SnapshotsClient
 import com.google.android.gms.games.snapshot.SnapshotMetadataChange
+import com.google.android.gms.tasks.Task
 import com.orbitfoundry.sim.GameState
 import com.orbitfoundry.sim.SaveCodec
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -20,10 +25,17 @@ class PlayGamesV2Adapter(
     private val activityProvider: () -> Activity?,
     private val achievementIds: Map<String, String>
 ) : GamesServicesAdapter {
-    override suspend fun signInSilently(): GamesSignInState {
+    override suspend fun signInSilently(): GamesSignInState = authenticate { it.isAuthenticated }
+
+    override suspend fun signInInteractively(): GamesSignInState {
+        val silent = signInSilently()
+        return if (silent is GamesSignInState.SignedIn) silent else authenticate { it.signIn() }
+    }
+
+    private suspend fun authenticate(request: (GamesSignInClient) -> Task<AuthenticationResult>): GamesSignInState {
         val activity = activityProvider() ?: return GamesSignInState.Unavailable
         return try {
-            val authResult = awaitTask(PlayGames.getGamesSignInClient(activity).isAuthenticated)
+            val authResult = awaitTask(request(PlayGames.getGamesSignInClient(activity)))
             if (authResult.isAuthenticated) {
                 val player = awaitTask(PlayGames.getPlayersClient(activity).currentPlayer)
                 GamesSignInState.SignedIn(player.displayName)
@@ -31,13 +43,16 @@ class PlayGamesV2Adapter(
                 GamesSignInState.Unavailable
             }
         } catch (apiEx: ApiException) {
-            Log.w(TAG, "Silent sign-in failed (API)", apiEx)
+            Log.w(TAG, "Sign-in failed (API)", apiEx)
             GamesSignInState.Unavailable
         } catch (stateEx: IllegalStateException) {
-            Log.w(TAG, "Silent sign-in failed (state)", stateEx)
+            Log.w(TAG, "Sign-in failed (state)", stateEx)
             GamesSignInState.Unavailable
         } catch (secEx: SecurityException) {
-            Log.w(TAG, "Silent sign-in failed (security)", secEx)
+            Log.w(TAG, "Sign-in failed (security)", secEx)
+            GamesSignInState.Unavailable
+        } catch (ioEx: IOException) {
+            Log.w(TAG, "Sign-in failed (task)", ioEx)
             GamesSignInState.Unavailable
         }
     }
@@ -68,6 +83,8 @@ class PlayGamesV2Adapter(
             CloudSyncResult.Error(ioEx.message ?: "Snapshot write I/O error")
         } catch (stateEx: IllegalStateException) {
             CloudSyncResult.Error(stateEx.message ?: "Play Games state error")
+        } catch (secEx: SecurityException) {
+            CloudSyncResult.Error(secEx.message ?: "Play Games permission error")
         }
     }
 
@@ -81,18 +98,35 @@ class PlayGamesV2Adapter(
                 )
             val snapshot = dataOrConflict.data ?: return CloudFetchResult.Empty
             val bytes = snapshot.snapshotContents.readFully()
-            val decoded = SaveCodec.decode(bytes.toString(StandardCharsets.UTF_8))
-            CloudFetchResult.Found(decoded)
+            awaitTask(client.discardAndClose(snapshot))
+            decodeSnapshot(bytes)
         } catch (apiEx: ApiException) {
-            CloudFetchResult.Error(apiEx.message ?: "Play Games fetch failed")
+            describeFetchFailure(apiEx)
         } catch (ioEx: IOException) {
             CloudFetchResult.Error(ioEx.message ?: "Snapshot read I/O error")
         } catch (serEx: SerializationException) {
             CloudFetchResult.Error(serEx.message ?: "Snapshot JSON invalid")
         } catch (stateEx: IllegalStateException) {
             CloudFetchResult.Error(stateEx.message ?: "Play Games state error")
+        } catch (secEx: SecurityException) {
+            CloudFetchResult.Error(secEx.message ?: "Play Games permission error")
         }
     }
+
+    private fun decodeSnapshot(bytes: ByteArray): CloudFetchResult =
+        if (bytes.isEmpty()) {
+            CloudFetchResult.Empty
+        } else {
+            CloudFetchResult.Found(SaveCodec.decode(bytes.toString(StandardCharsets.UTF_8)))
+        }
+
+    /** Opening without createIfNotFound reports "no cloud save yet" as an API error. */
+    private fun describeFetchFailure(apiEx: ApiException): CloudFetchResult =
+        if (apiEx.statusCode == GamesClientStatusCodes.SNAPSHOT_NOT_FOUND) {
+            CloudFetchResult.Empty
+        } else {
+            CloudFetchResult.Error(apiEx.message ?: "Play Games fetch failed")
+        }
 
     override suspend fun unlockAchievement(achievementKey: String) {
         val activity = activityProvider() ?: return
@@ -106,7 +140,8 @@ class PlayGamesV2Adapter(
         }
     }
 
-    private suspend fun <T> awaitTask(task: com.google.android.gms.tasks.Task<T>): T =
+    /** Failures other than [ApiException] are wrapped as [IOException] so callers can handle every task failure. */
+    private suspend fun <T> awaitTask(task: Task<T>): T =
         suspendCancellableCoroutine { continuation ->
             task.addOnSuccessListener { result ->
                 if (continuation.isActive) {
@@ -115,12 +150,13 @@ class PlayGamesV2Adapter(
             }
             task.addOnFailureListener { error ->
                 if (continuation.isActive) {
-                    continuation.resumeWithException(error)
+                    val known = error is ApiException || error is SecurityException
+                    continuation.resumeWithException(if (known) error else IOException("Play Games task failed", error))
                 }
             }
             task.addOnCanceledListener {
                 if (continuation.isActive) {
-                    continuation.cancel()
+                    continuation.resumeWithException(IOException("Play Games task canceled"))
                 }
             }
         }
@@ -142,9 +178,10 @@ object GamesAdapterFactory {
         if (configuredAppId.isBlank() || context.packageName.isBlank()) {
             return LocalOnlyGamesAdapter()
         }
+        PlayGamesSdk.initialize(context.applicationContext)
         return PlayGamesV2Adapter(
             activityProvider = activityProvider,
-            achievementIds = achievementIds
+            achievementIds = achievementIds.filterValues { it.isNotBlank() }
         )
     }
 }

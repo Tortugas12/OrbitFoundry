@@ -139,6 +139,9 @@ fun statusMessageRes(message: StatusMessage): Int =
         StatusMessage.RecoveredFromBackup -> R.string.msg_recovered_backup
         StatusMessage.CloudSynced -> R.string.msg_cloud_synced
         StatusMessage.CloudLocalOnly -> R.string.msg_cloud_local_only
+        StatusMessage.CloudSyncFailed -> R.string.msg_cloud_sync_failed
+        StatusMessage.SaveFailed -> R.string.msg_save_failed
+        StatusMessage.SaveUnreadable -> R.string.msg_save_unreadable
         StatusMessage.InsufficientResources -> R.string.msg_rejected_insufficient
         StatusMessage.ActionRejected -> R.string.msg_rejected_generic
         is StatusMessage.FtlArrived -> R.string.msg_ftl_complete

@@ -348,9 +348,12 @@ class BalanceSimTest {
                 Triple(BodyId.EARTH, ResourceType.ALLOYS, 40.0),
                 Triple(BodyId.EARTH, ResourceType.COMPONENTS, 25.0),
                 Triple(BodyId.EARTH, ResourceType.HULLS, 12.0),
+                Triple(BodyId.MOON, ResourceType.HELIUM3, 20.0),
+                Triple(BodyId.MARS, ResourceType.SILICA, 20.0),
                 Triple(BodyId.ASTEROID_BELT, ResourceType.TITANIUM, 20.0),
                 Triple(BodyId.EUROPA, ResourceType.CRYO_ICE, 20.0)
             )
+        planMoonSupplyRoutes(state, actions)
         for ((bodyId, res, batch) in desired) {
             val alreadyExists =
                 state.routes.any {
@@ -367,6 +370,19 @@ class BalanceSimTest {
                         batchSize = batch
                     )
                 )
+            }
+        }
+    }
+
+    /** Unlocking Mars can spend the Moon's starter kit, so the player resupplies the Moon from Earth. */
+    private fun planMoonSupplyRoutes(
+        state: GameState,
+        actions: MutableList<SimInputEvent>
+    ) {
+        val toMoon = RouteDestination.BodyTarget(BodyId.MOON)
+        for (res in listOf(ResourceType.ALLOYS, ResourceType.COMPONENTS)) {
+            if (state.routes.none { it.destination == toMoon && it.resource == res }) {
+                actions.add(SimInputEvent.CreateOrUpdateRoute(null, BodyId.EARTH, toMoon, res, batchSize = 25.0))
             }
         }
     }

@@ -29,7 +29,10 @@ import com.orbitfoundry.sim.SimInputEvent
 import com.orbitfoundry.sim.SimulationEngine
 import com.orbitfoundry.sim.ThemeId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.SerializationException
@@ -41,11 +44,19 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class OrbitViewModelTest {
-    private class FakeSaveStore(var saved: GameState? = null) : SaveStore {
-        override suspend fun load(): SaveLoadResult =
-            saved?.let { SaveLoadResult.Loaded(it, recoveredFromBackup = false) } ?: SaveLoadResult.NotFound
+    private class FakeSaveStore(
+        var saved: GameState? = null,
+        private val loadDelayMs: Long = 0L
+    ) : SaveStore {
+        var failWrites = false
+
+        override suspend fun load(): SaveLoadResult {
+            delay(loadDelayMs)
+            return saved?.let { SaveLoadResult.Loaded(it, recoveredFromBackup = false) } ?: SaveLoadResult.NotFound
+        }
 
         override suspend fun save(state: GameState): SaveWriteResult {
+            if (failWrites) return SaveWriteResult.Failure("disk full")
             saved = state
             return SaveWriteResult.Success
         }
@@ -64,22 +75,30 @@ class OrbitViewModelTest {
 
     private class FakeGamesAdapter(
         var signIn: GamesSignInState = GamesSignInState.LocalOnly,
-        var cloudState: GameState? = null
+        var cloudState: GameState? = null,
+        private val latencyMs: Long = 0L
     ) : GamesServicesAdapter {
         var uploaded: GameState? = null
+        var downloadFails = false
+        val unlocked = mutableListOf<String>()
 
         override suspend fun signInSilently(): GamesSignInState = signIn
 
         override suspend fun uploadSnapshot(state: GameState): CloudSyncResult {
+            delay(latencyMs)
             uploaded = state
             return CloudSyncResult.Synced
         }
 
         override suspend fun downloadSnapshot(): CloudFetchResult =
-            cloudState?.let { CloudFetchResult.Found(it) } ?: CloudFetchResult.Empty
+            if (downloadFails) {
+                CloudFetchResult.Error("offline")
+            } else {
+                cloudState?.let { CloudFetchResult.Found(it) } ?: CloudFetchResult.Empty
+            }
 
         override suspend fun unlockAchievement(achievementKey: String) {
-            // Recorded locally in fake tests.
+            unlocked.add(achievementKey)
         }
     }
 
@@ -233,5 +252,123 @@ class OrbitViewModelTest {
             assertEquals(ActiveOverlay.NONE, vm.uiState.value.activeOverlay)
             assertEquals(4, vm.uiState.value.gameState.dyson.segmentsCompleted)
             assertEquals(cloud, games.uploaded)
+        }
+
+    private fun TestScope.viewModel(
+        store: FakeSaveStore,
+        games: FakeGamesAdapter = FakeGamesAdapter(),
+        clock: FakeClock = FakeClock()
+    ) = OrbitViewModel(
+        savedStateHandle = SavedStateHandle(),
+        saveStore = store,
+        gamesAdapter = games,
+        soundPlayer = NoOpSound(),
+        hapticsPlayer = NoOpHaptics(),
+        clockProvider = clock,
+        mainDispatcher = StandardTestDispatcher(testScheduler)
+    )
+
+    private fun builtState(epochSec: Long = 10_000L): GameState =
+        SimulationEngine.step(
+            SimulationEngine.createInitialState(nowEpochSec = epochSec),
+            0.0,
+            listOf(SimInputEvent.BuildModule(BodyId.EARTH, 1, ModuleType.ORE_EXTRACTOR))
+        ).state
+
+    @Test
+    fun pausingOrActingBeforeTheSaveLoadsNeverOverwritesIt() =
+        runTest {
+            val seeded = builtState()
+            val store = FakeSaveStore(saved = seeded, loadDelayMs = 500L)
+            val clock = FakeClock(epochSec = 13_600L)
+            val vm = viewModel(store, clock = clock)
+            advanceTimeBy(100L)
+            vm.dispatch(SimInputEvent.BuildModule(BodyId.EARTH, 2, ModuleType.SOLAR_ARRAY))
+            vm.onLifecyclePaused()
+            advanceTimeBy(100L)
+            assertEquals(seeded, store.saved)
+
+            advanceUntilIdle()
+            val afterLoad = vm.uiState.value.gameState
+            assertEquals(
+                ModuleType.ORE_EXTRACTOR,
+                afterLoad.bodies.getValue(BodyId.EARTH).slots[1].moduleType
+            )
+            // Resuming in the same second must not grant the offline hour a second time.
+            vm.onLifecycleResumed()
+            assertEquals(afterLoad.simTimeSec, vm.uiState.value.gameState.simTimeSec, 0.0)
+            vm.onLifecyclePaused()
+        }
+
+    @Test
+    fun failedWriteIsReportedToThePlayer() =
+        runTest {
+            val store = FakeSaveStore()
+            val vm = viewModel(store)
+            advanceUntilIdle()
+            store.failWrites = true
+            vm.dispatch(SimInputEvent.BuildModule(BodyId.EARTH, 1, ModuleType.ORE_EXTRACTOR))
+            advanceUntilIdle()
+            assertEquals(StatusMessage.SaveFailed, vm.uiState.value.statusMessage)
+        }
+
+    @Test
+    fun failedCloudReadNeverUploadsOverTheCloudSave() =
+        runTest {
+            val games = FakeGamesAdapter(signIn = GamesSignInState.SignedIn("Commander"))
+            games.downloadFails = true
+            val vm = viewModel(FakeSaveStore(saved = builtState(epochSec = 0L)), games)
+            advanceUntilIdle()
+            vm.syncCloudSave()
+            advanceUntilIdle()
+            assertNull(games.uploaded)
+            assertEquals(StatusMessage.CloudSyncFailed, vm.uiState.value.statusMessage)
+        }
+
+    @Test
+    fun actionsTakenDuringACloudUploadAreKept() =
+        runTest {
+            val local = builtState().copy(simTimeSec = 900.0)
+            val games =
+                FakeGamesAdapter(
+                    signIn = GamesSignInState.SignedIn("Commander"),
+                    cloudState = SimulationEngine.createInitialState(),
+                    latencyMs = 1_000L
+                )
+            val vm = viewModel(FakeSaveStore(saved = local), games)
+            advanceTimeBy(500L)
+            vm.dispatch(SimInputEvent.DismantleModule(BodyId.EARTH, 1))
+            advanceUntilIdle()
+            assertNotNull(games.uploaded)
+            assertNull(vm.uiState.value.gameState.bodies.getValue(BodyId.EARTH).slots[1].moduleType)
+        }
+
+    @Test
+    fun signingInUnlocksAchievementsEarnedEarlier() =
+        runTest {
+            val earned = builtState(epochSec = 0L)
+            assertTrue(earned.achievements.unlockedIds.isNotEmpty())
+            val games = FakeGamesAdapter(signIn = GamesSignInState.SignedIn("Commander"))
+            viewModel(FakeSaveStore(saved = earned), games)
+            advanceUntilIdle()
+            assertEquals(earned.achievements.unlockedIds.toSet(), games.unlocked.toSet())
+        }
+
+    @Test
+    fun ftlJumpReturnsToTheHomeRing() =
+        runTest {
+            val finished =
+                SimulationEngine.createInitialState().copy(
+                    dyson = DysonState(segmentsCompleted = 100, totalSegments = 100)
+                )
+            val vm = viewModel(FakeSaveStore(saved = finished))
+            advanceUntilIdle()
+            vm.focusBody(BodyId.MOON)
+            vm.openOverlay(ActiveOverlay.DYSON_FTL)
+            vm.dispatch(SimInputEvent.TriggerFtlJump)
+            advanceUntilIdle()
+            assertEquals(1, vm.uiState.value.gameState.prestige.archivedSystems.size)
+            assertEquals(BodyId.EARTH, vm.uiState.value.selectedBody)
+            assertEquals(ActiveOverlay.NONE, vm.uiState.value.activeOverlay)
         }
 }

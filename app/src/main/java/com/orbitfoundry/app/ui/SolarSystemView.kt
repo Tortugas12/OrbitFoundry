@@ -4,8 +4,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,7 +11,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,16 +24,15 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import com.orbitfoundry.app.R
@@ -54,7 +50,6 @@ import com.orbitfoundry.ui.components.HoverTooltipCard
 import com.orbitfoundry.ui.components.colorForStatus
 import com.orbitfoundry.ui.theme.LocalOrbitColors
 import com.orbitfoundry.ui.theme.OrbitColorTokens
-import kotlin.math.roundToInt
 
 @Composable
 fun SolarSystemView(
@@ -68,10 +63,6 @@ fun SolarSystemView(
     val tokens = LocalOrbitColors.current
     var hoveredBody by remember { mutableStateOf<BodyId?>(null) }
     var hoverPos by remember { mutableStateOf(Offset.Zero) }
-
-    val latestClick by rememberUpdatedState(onBodyClicked)
-    val latestInspect by rememberUpdatedState(onBodyInspect)
-    val latestZoomIn by rememberUpdatedState(onZoomIn)
 
     Column(
         modifier =
@@ -90,9 +81,9 @@ fun SolarSystemView(
                     hoveredBody = body
                     hoverPos = pos
                 },
-                onBodyClicked = latestClick,
-                onBodyInspect = latestInspect,
-                onZoomIn = latestZoomIn
+                onBodyClicked = onBodyClicked,
+                onBodyInspect = onBodyInspect,
+                onZoomIn = onZoomIn
             )
             val hoverTarget = hoveredBody
             if (hoverTarget != null) {
@@ -104,13 +95,7 @@ fun SolarSystemView(
                         stringResource(
                             if (unlocked) R.string.tooltip_body_unlocked else R.string.tooltip_body_locked
                         ),
-                    modifier =
-                        Modifier.offset {
-                            IntOffset(
-                                hoverPos.x.roundToInt() + 14,
-                                hoverPos.y.roundToInt() + 14
-                            )
-                        }
+                    modifier = Modifier.tooltipNear(hoverPos)
                 )
             }
             Text(
@@ -138,37 +123,36 @@ private fun SolarSystemCanvas(
     val latestClick by rememberUpdatedState(onBodyClicked)
     val latestInspect by rememberUpdatedState(onBodyInspect)
     val latestZoomIn by rememberUpdatedState(onZoomIn)
+    var pan by remember { mutableStateOf(Offset.Zero) }
     Canvas(
         modifier =
             Modifier
                 .fillMaxSize()
+                .clipToBounds()
+                .testTag(OrbitTestTags.SOLAR_SYSTEM_CANVAS)
                 .pointerInput(Unit) {
-                    detectTransformGestures { _, _, zoom, _ ->
-                        if (zoom > 1.15f) latestZoomIn()
-                    }
-                }
-                .pointerInput(Unit) {
-                    awaitEachGesture {
-                        val event = awaitPointerEvent()
-                        val layout = SolarSystemGeometry.computeLayout(size.toSize())
-                        val change = event.changes.firstOrNull() ?: return@awaitEachGesture
-                        val hit = SolarSystemGeometry.hitTestBody(layout, change.position)
-                        when (event.type) {
-                            PointerEventType.Move -> latestHover(hit, change.position)
-                            PointerEventType.Exit -> latestHover(null, Offset.Zero)
-                            PointerEventType.Scroll -> if (change.scrollDelta.y < 0f) latestZoomIn()
-                            PointerEventType.Press ->
-                                if (hit != null) {
-                                    if (event.buttons.isSecondaryPressed) latestInspect(hit) else latestClick(hit)
-                                }
-                            else -> Unit
-                        }
-                    }
+                    fun bodyAt(position: Offset): BodyId? =
+                        SolarSystemGeometry.hitTestBody(
+                            SolarSystemGeometry.computeLayout(size.toSize()),
+                            position - pan
+                        )
+                    detectCanvasGestures(
+                        CanvasGestureHandlers(
+                            onTap = { bodyAt(it)?.let(latestClick) },
+                            onSecondaryTap = { bodyAt(it)?.let(latestInspect) },
+                            onHover = { pos -> latestHover(pos?.let(::bodyAt), pos ?: Offset.Zero) },
+                            onPan = { pan = clampPan(pan + it, size) },
+                            onZoomIn = { latestZoomIn() },
+                            onZoomOut = {}
+                        )
+                    )
                 }
     ) {
         drawStarfield(tokens)
         val layout = SolarSystemGeometry.computeLayout(size)
-        drawSystemScene(layout, gameState, selectedBody, tokens)
+        translate(pan.x, pan.y) {
+            drawSystemScene(layout, gameState, selectedBody, tokens)
+        }
     }
 }
 
@@ -290,10 +274,9 @@ private fun BodyShortcutStrip(
             val unlocked = gameState.bodies.getValue(bodyId).unlocked
             val selected = selectedBody == bodyId
             val name = stringResource(bodyNameRes(bodyId))
-            val label = stringResource(R.string.hud_body_shortcut, bodyId.index + 1, name)
-            val fullLabel = if (unlocked) label else "$label (${stringResource(R.string.hud_locked)})"
+            val labelRes = if (unlocked) R.string.hud_body_shortcut else R.string.hud_body_shortcut_locked
             Text(
-                text = fullLabel,
+                text = stringResource(labelRes, bodyId.index + 1, name),
                 style = MaterialTheme.typography.labelSmall,
                 color = if (selected) tokens.background else tokens.onSurface,
                 modifier =

@@ -12,7 +12,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,7 +34,6 @@ fun DysonFtlPanel(
 ) {
     val tokens = LocalOrbitColors.current
     val dyson = gameState.dyson
-    val mode = gameState.settings.numberFormatMode
     Column(
         modifier =
             modifier
@@ -66,7 +64,7 @@ fun DysonFtlPanel(
             onClick = onFtlJump,
             enabled = dyson.isComplete,
             modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(containerColor = tokens.secondaryAccent)
+            colors = warmButtonColors()
         ) {
             val labelRes = if (dyson.isComplete) R.string.dyson_jump_action else R.string.dyson_jump_locked
             Text(text = stringResource(labelRes), style = MaterialTheme.typography.labelMedium)
@@ -99,9 +97,13 @@ fun DysonFtlPanel(
             }
         }
         Text(
-            text = NumberFormatter.format(gameState.simTimeSec, mode),
+            text =
+                stringResource(
+                    R.string.dyson_run_time,
+                    NumberFormatter.formatDuration(gameState.simTimeSec.toLong())
+                ),
             style = MaterialTheme.typography.labelSmall,
-            color = tokens.border
+            color = tokens.onSurfaceMuted
         )
     }
 }

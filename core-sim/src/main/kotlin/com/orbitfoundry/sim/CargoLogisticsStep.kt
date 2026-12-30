@@ -1,6 +1,5 @@
 package com.orbitfoundry.sim
 
-import kotlin.math.floor
 import kotlin.math.min
 
 object CargoLogisticsStep {
@@ -85,7 +84,6 @@ object CargoLogisticsStep {
         amount: Double,
         events: MutableList<SimEmittedEvent>
     ): DysonState {
-        if (dyson.isComplete) return dyson
         val updatedEscrow = dyson.escrow.toMutableMap()
         updatedEscrow[resource] = (updatedEscrow[resource] ?: 0.0) + amount
         var completed = dyson.segmentsCompleted
@@ -115,8 +113,8 @@ object CargoLogisticsStep {
         for (route in state.routes) {
             val isHolding = route.id in holdingRouteIds
             val source = bodies[route.sourceBody]
-            val readyToLaunch = route.enabled && !isHolding && source != null && source.unlocked && hasLaunchPad(source)
-            if (!readyToLaunch) {
+            val canLaunch = route.enabled && !isHolding && acceptsCargo(route.destination, state.dyson)
+            if (!canLaunch || source == null || !hasActiveLaunchPad(source)) {
                 updatedRoutes.add(route.copy(holding = isHolding))
             } else {
                 val launchResult =
@@ -206,12 +204,14 @@ object CargoLogisticsStep {
         val haveFuel = source.stockpiles[ResourceType.FUEL] ?: 0.0
         val havePayload = source.stockpiles[route.resource] ?: 0.0
         val sameFuel = route.resource == ResourceType.FUEL
-        val payloadNeeded = route.batchSize
-        val totalFuelNeeded = if (sameFuel) fuelCost + payloadNeeded else fuelCost
+        val reservedFuel = if (sameFuel) fuelCost else 0.0
+        val spareCargo = havePayload - reservedFuel
 
-        if (haveFuel < totalFuelNeeded || havePayload < payloadNeeded) {
+        if (haveFuel < fuelCost || spareCargo < route.batchSize) {
             return null
         }
+        val payloadNeeded = min(spareCargo, payloadCapacity(source, route.batchSize))
+        val totalFuelNeeded = if (sameFuel) fuelCost + payloadNeeded else fuelCost
         val updatedStock = source.stockpiles.toMutableMap()
         if (sameFuel) {
             updatedStock[ResourceType.FUEL] = (haveFuel - totalFuelNeeded).coerceAtLeast(0.0)
@@ -231,8 +231,23 @@ object CargoLogisticsStep {
         return Catalog.BASE_LAUNCH_FUEL * bodyMult * techMult
     }
 
-    private fun hasLaunchPad(body: BodyState): Boolean =
-        body.slots.any { it.moduleType == ModuleType.LAUNCH_PAD && it.level > 0 }
+    /** Cargo one shuttle can lift: the scheduled batch, scaled by the best Launch Pad level on the source ring. */
+    fun payloadCapacity(
+        source: BodyState,
+        batchSize: Double
+    ): Double {
+        val padLevel = source.slots.filter { it.moduleType == ModuleType.LAUNCH_PAD }.maxOfOrNull { it.level } ?: 1
+        return batchSize * Catalog.productionLevelScale(padLevel)
+    }
+
+    /** A finished Dyson Sphere needs nothing more, so its routes stand by instead of burning fuel and cargo. */
+    private fun acceptsCargo(
+        destination: RouteDestination,
+        dyson: DysonState
+    ): Boolean = destination != RouteDestination.DysonEscrow || !dyson.isComplete
+
+    private fun hasActiveLaunchPad(body: BodyState): Boolean =
+        body.unlocked && body.slots.any { it.moduleType == ModuleType.LAUNCH_PAD && it.level > 0 }
 
     private fun canAffordMap(
         pool: Map<ResourceType, Double>,
@@ -257,13 +272,5 @@ object CargoLogisticsStep {
             }
         }
         return cap
-    }
-
-    fun estimateMaxDeliverableBatches(
-        stockpile: Double,
-        batchSize: Double
-    ): Int {
-        if (batchSize <= 0.0) return 0
-        return min(MAX_LAUNCHES_PER_TICK, floor(stockpile / batchSize).toInt().coerceAtLeast(0))
     }
 }

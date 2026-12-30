@@ -36,6 +36,12 @@ sealed interface StatusMessage {
 
     data object CloudLocalOnly : StatusMessage
 
+    data object CloudSyncFailed : StatusMessage
+
+    data object SaveFailed : StatusMessage
+
+    data object SaveUnreadable : StatusMessage
+
     data object InsufficientResources : StatusMessage
 
     data object ActionRejected : StatusMessage

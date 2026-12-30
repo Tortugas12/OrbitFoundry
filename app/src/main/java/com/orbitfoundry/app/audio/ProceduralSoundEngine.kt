@@ -3,10 +3,12 @@ package com.orbitfoundry.app.audio
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.util.Log
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.sin
@@ -43,7 +45,7 @@ class ProceduralSoundEngine(
         }
     }
 
-    private fun playTone(cue: SoundCue) {
+    private suspend fun playTone(cue: SoundCue) {
         val sampleCount = (SAMPLE_RATE * cue.durationMs) / MILLIS_PER_SEC
         if (sampleCount <= 0) return
         val buffer = ShortArray(sampleCount)
@@ -52,6 +54,20 @@ class ProceduralSoundEngine(
             val phase = TWO_PI * cue.freqHz * idx / SAMPLE_RATE
             buffer[idx] = (sin(phase) * Short.MAX_VALUE * cue.amplitude * env).toInt().toShort()
         }
+        val track = createTrack(buffer.size * BYTES_PER_SHORT) ?: return
+        try {
+            track.write(buffer, 0, buffer.size)
+            track.play()
+            // Releasing (or stopping) a static track cuts it off at once, so wait for the tone to finish.
+            delay(cue.durationMs + RELEASE_TAIL_MS)
+        } catch (stateEx: IllegalStateException) {
+            Log.w(TAG, "Tone playback failed", stateEx)
+        } finally {
+            track.release()
+        }
+    }
+
+    private fun createTrack(sizeInBytes: Int): AudioTrack? {
         val attributes =
             AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_GAME)
@@ -63,26 +79,25 @@ class ProceduralSoundEngine(
                 .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                 .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                 .build()
-        try {
-            val track =
-                AudioTrack.Builder()
-                    .setAudioAttributes(attributes)
-                    .setAudioFormat(format)
-                    .setBufferSizeInBytes(buffer.size * BYTES_PER_SHORT)
-                    .setTransferMode(AudioTrack.MODE_STATIC)
-                    .build()
-            track.write(buffer, 0, buffer.size)
-            track.play()
-            track.stop()
-            track.release()
-        } catch (stateEx: IllegalStateException) {
-            stateEx.message
+        return try {
+            AudioTrack.Builder()
+                .setAudioAttributes(attributes)
+                .setAudioFormat(format)
+                .setBufferSizeInBytes(sizeInBytes)
+                .setTransferMode(AudioTrack.MODE_STATIC)
+                .build()
+        } catch (unsupported: UnsupportedOperationException) {
+            Log.w(TAG, "No audio output available", unsupported)
+            null
         } catch (argEx: IllegalArgumentException) {
-            argEx.message
+            Log.w(TAG, "Audio format rejected", argEx)
+            null
         }
     }
 
     companion object {
+        private const val TAG = "ProceduralSoundEngine"
+        private const val RELEASE_TAIL_MS = 60L
         private const val SAMPLE_RATE = 22_050
         private const val MILLIS_PER_SEC = 1000
         private const val BYTES_PER_SHORT = 2

@@ -5,7 +5,9 @@ import android.net.Uri
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.nio.charset.StandardCharsets
 
 class SafBackupController(
@@ -44,7 +46,7 @@ class SafBackupController(
                         ?: return@withContext Result.failure(IOException("Unable to open selected backup"))
                 val text =
                     stream.use { input ->
-                        input.readBytes().toString(StandardCharsets.UTF_8)
+                        readBounded(input)
                     }
                 Result.success(text)
             } catch (ioEx: IOException) {
@@ -53,4 +55,21 @@ class SafBackupController(
                 Result.failure(secEx)
             }
         }
+
+    /** The picker accepts any file, so refuse oversized ones instead of loading them into memory. */
+    private fun readBounded(input: InputStream): String {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        var read = input.read(buffer)
+        while (read >= 0) {
+            output.write(buffer, 0, read)
+            if (output.size() > MAX_BACKUP_BYTES) throw IOException("Backup file is too large")
+            read = input.read(buffer)
+        }
+        return output.toByteArray().toString(StandardCharsets.UTF_8)
+    }
+
+    companion object {
+        private const val MAX_BACKUP_BYTES = 8 * 1024 * 1024
+    }
 }

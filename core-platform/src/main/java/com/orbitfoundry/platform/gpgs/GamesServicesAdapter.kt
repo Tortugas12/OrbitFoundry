@@ -39,6 +39,9 @@ sealed interface ConflictResolution {
 interface GamesServicesAdapter {
     suspend fun signInSilently(): GamesSignInState
 
+    /** Player-initiated sign-in; may show the Play Games prompt. */
+    suspend fun signInInteractively(): GamesSignInState = signInSilently()
+
     suspend fun uploadSnapshot(state: GameState): CloudSyncResult
 
     suspend fun downloadSnapshot(): CloudFetchResult

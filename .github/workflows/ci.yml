@@ -46,7 +46,7 @@ jobs:
         run: ./gradlew :core-sim:test --stacktrace
 
       - name: Run Android unit tests
-        run: ./gradlew :app:testDebugUnitTest --stacktrace
+        run: ./gradlew :core-platform:testDebugUnitTest :app:testDebugUnitTest --stacktrace
 
       - name: Run Detekt & ktlint
         run: ./gradlew detekt ktlintCheck --stacktrace
