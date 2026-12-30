@@ -1,0 +1,174 @@
+package com.orbitfoundry.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.orbitfoundry.app.R
+import com.orbitfoundry.sim.GameState
+import com.orbitfoundry.sim.NumberFormatMode
+import com.orbitfoundry.sim.NumberFormatter
+import com.orbitfoundry.sim.OfflineSummary
+import com.orbitfoundry.ui.theme.LocalOrbitColors
+
+@Composable
+fun OfflineSummaryCard(
+    summary: OfflineSummary,
+    mode: NumberFormatMode,
+    onContinue: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalOrbitColors.current
+    Column(
+        modifier =
+            modifier
+                .widthIn(max = 460.dp)
+                .fillMaxWidth()
+                .testTag(OrbitTestTags.OFFLINE_SUMMARY_CARD)
+                .background(tokens.surface, RoundedCornerShape(14.dp))
+                .border(1.dp, tokens.primaryAccent, RoundedCornerShape(14.dp))
+                .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = stringResource(R.string.offline_title),
+            style = MaterialTheme.typography.titleLarge,
+            color = tokens.onSurface
+        )
+        Text(
+            text =
+                stringResource(
+                    R.string.offline_duration,
+                    NumberFormatter.formatDuration(summary.simulatedSeconds),
+                    summary.ticksExecuted
+                ),
+            style = MaterialTheme.typography.bodyMedium,
+            color = tokens.primaryAccent
+        )
+        if (summary.wasCapped) {
+            Text(
+                text = stringResource(R.string.offline_capped),
+                style = MaterialTheme.typography.labelSmall,
+                color = tokens.warningAmber
+            )
+        }
+        Text(
+            text = stringResource(R.string.offline_note),
+            style = MaterialTheme.typography.labelSmall,
+            color = tokens.onSurfaceMuted
+        )
+        for ((res, delta) in summary.resourceDeltas) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(text = stringResource(resourceNameRes(res)), style = MaterialTheme.typography.bodyMedium)
+                val prefix = if (delta >= 0.0) "+" else ""
+                Text(
+                    text = "$prefix${NumberFormatter.format(delta, mode)}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = tokens.balanced
+                )
+            }
+        }
+        if (summary.dysonSegmentsGained > 0) {
+            Text(
+                text = stringResource(R.string.offline_dyson_gain, summary.dysonSegmentsGained),
+                style = MaterialTheme.typography.labelMedium,
+                color = tokens.primaryAccent
+            )
+        }
+        if (summary.shuttlesDelivered > 0) {
+            Text(
+                text = stringResource(R.string.offline_shuttles_gain, summary.shuttlesDelivered),
+                style = MaterialTheme.typography.labelSmall,
+                color = tokens.onSurfaceMuted
+            )
+        }
+        Button(onClick = onContinue, modifier = Modifier.fillMaxWidth().testTag(OrbitTestTags.OVERLAY_CLOSE_BTN)) {
+            Text(text = stringResource(R.string.offline_continue))
+        }
+    }
+}
+
+@Composable
+fun CloudConflictDialog(
+    localState: GameState,
+    cloudState: GameState,
+    onPickLocal: () -> Unit,
+    onPickCloud: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalOrbitColors.current
+    val mode = localState.settings.numberFormatMode
+    Column(
+        modifier =
+            modifier
+                .widthIn(max = 460.dp)
+                .fillMaxWidth()
+                .testTag(OrbitTestTags.CLOUD_CONFLICT_DIALOG)
+                .background(tokens.surface, RoundedCornerShape(14.dp))
+                .border(1.dp, tokens.warningAmber, RoundedCornerShape(14.dp))
+                .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(text = stringResource(R.string.conflict_title), style = MaterialTheme.typography.titleLarge)
+        Text(
+            text = stringResource(R.string.conflict_subtitle),
+            style = MaterialTheme.typography.bodyMedium,
+            color = tokens.onSurfaceMuted
+        )
+        ConflictOptionSummary(label = stringResource(R.string.conflict_local), state = localState, mode = mode)
+        ConflictOptionSummary(label = stringResource(R.string.conflict_cloud), state = cloudState, mode = mode)
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onPickLocal, modifier = Modifier.weight(1f)) {
+                Text(text = stringResource(R.string.conflict_local), style = MaterialTheme.typography.labelSmall)
+            }
+            Button(onClick = onPickCloud, modifier = Modifier.weight(1f)) {
+                Text(text = stringResource(R.string.conflict_cloud), style = MaterialTheme.typography.labelSmall)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ConflictOptionSummary(
+    label: String,
+    state: GameState,
+    mode: NumberFormatMode
+) {
+    val tokens = LocalOrbitColors.current
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .background(tokens.surfaceElevated, RoundedCornerShape(8.dp))
+                .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(text = label, style = MaterialTheme.typography.labelMedium, color = tokens.primaryAccent)
+        Text(
+            text =
+                stringResource(
+                    R.string.conflict_summary,
+                    state.currentSystem.name,
+                    state.dyson.segmentsCompleted,
+                    state.dyson.totalSegments,
+                    NumberFormatter.format(state.simTimeSec, mode) + "s"
+                ),
+            style = MaterialTheme.typography.labelSmall,
+            color = tokens.onSurfaceMuted
+        )
+    }
+}

@@ -1,0 +1,201 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app_name">Orbit Foundry</string>
+  <string name="orbit_gpgs_app_id" translatable="false"></string>
+
+  <!-- Bodies -->
+  <string name="body_earth">Earth</string>
+  <string name="body_moon">Moon</string>
+  <string name="body_mars">Mars</string>
+  <string name="body_asteroid_belt">Asteroid Belt</string>
+  <string name="body_europa">Europa</string>
+  <string name="body_earth_desc">Balanced gravity and solar baseline. Core 4-stage chain + Fuel.</string>
+  <string name="body_moon_desc">Helium-3 outpost. Half launch fuel cost; limited passive cooling.</string>
+  <string name="body_mars_desc">Silica refinery. Dust-cooling trade-off softened by Silica sinks.</string>
+  <string name="body_belt_desc">Titanium mining. Zero gravity well; low solar favors Fusion.</string>
+  <string name="body_europa_desc">Cryo-Ice &amp; Deuterium. Super-cooling boost and Dyson fuel.</string>
+
+  <!-- Resources -->
+  <string name="res_ore">Ore</string>
+  <string name="res_alloys">Alloys</string>
+  <string name="res_components">Components</string>
+  <string name="res_hulls">Hulls</string>
+  <string name="res_fuel">Fuel</string>
+  <string name="res_helium3">Helium-3</string>
+  <string name="res_silica">Silica</string>
+  <string name="res_titanium">Titanium</string>
+  <string name="res_cryo_ice">Cryo-Ice</string>
+
+  <!-- Modules -->
+  <string name="mod_solar_array">Solar Array</string>
+  <string name="mod_fusion_reactor">Fusion Reactor</string>
+  <string name="mod_radiator_fin">Radiator Fin</string>
+  <string name="mod_cryo_sink">Cryo Sink</string>
+  <string name="mod_ore_extractor">Ore Extractor</string>
+  <string name="mod_alloy_smelter">Alloy Smelter</string>
+  <string name="mod_component_fab">Component Fab</string>
+  <string name="mod_hull_shipyard">Hull Shipyard</string>
+  <string name="mod_fuel_refinery">Fuel Refinery</string>
+  <string name="mod_helium3_harvester">He-3 Harvester</string>
+  <string name="mod_silica_refinery">Silica Refinery</string>
+  <string name="mod_titanium_miner">Titanium Miner</string>
+  <string name="mod_cryo_extractor">Cryo Extractor</string>
+  <string name="mod_cargo_silo">Cargo Silo</string>
+  <string name="mod_launch_pad">Launch Pad</string>
+
+  <!-- Status badges (colorblind-safe shape + label) -->
+  <string name="status_balanced">Balanced</string>
+  <string name="status_power_throttled">Low Power</string>
+  <string name="status_heat_throttled">Warm</string>
+  <string name="status_both_throttled">Throttled</string>
+  <string name="status_holding_cargo">Holding Cargo</string>
+
+  <!-- Tech choices -->
+  <string name="tech_pair_energy">Energy Doctrine</string>
+  <string name="tech_pair_expansion">Expansion Doctrine</string>
+  <string name="tech_solar_superconductors">Solar Superconductors</string>
+  <string name="tech_solar_superconductors_desc" formatted="false">+25% Solar Array output across all bodies.</string>
+  <string name="tech_magnetic_confinement">Magnetic Confinement</string>
+  <string name="tech_magnetic_confinement_desc" formatted="false">-30% Fusion Reactor heat generation.</string>
+  <string name="tech_mass_driver">Mass Driver Network</string>
+  <string name="tech_mass_driver_desc" formatted="false">-50% shuttle launch fuel across all routes.</string>
+  <string name="tech_orbital_nanofab">Orbital Nanofab</string>
+  <string name="tech_orbital_nanofab_desc" formatted="false">+25% factory production rate on every ring.</string>
+  <string name="tech_selected">Active</string>
+  <string name="tech_locked_conflict">Exclusive</string>
+  <string name="tech_select_action">Select</string>
+  <string name="tech_panel_title">Doctrine Choices</string>
+  <string name="tech_panel_subtitle">Choose 1 per pair for this star system.</string>
+
+  <!-- Themes -->
+  <string name="theme_indigo">Deep Space Indigo</string>
+  <string name="theme_oled">OLED Neon</string>
+  <string name="theme_ceramic">NASA Ceramic</string>
+
+  <!-- Formatting -->
+  <string name="format_short_suffix">Short Suffix</string>
+  <string name="format_scientific">Scientific</string>
+
+  <!-- HUD & Navigation -->
+  <string name="nav_zoom_system">Solar System</string>
+  <string name="nav_zoom_planet">Planet Ring</string>
+  <string name="nav_routes">Routes</string>
+  <string name="nav_tech">Tech</string>
+  <string name="nav_dyson">Dyson &amp; FTL</string>
+  <string name="nav_settings">Settings</string>
+  <string name="action_overdrive">Overdrive</string>
+  <string name="action_overdrive_active">Boosted %1$s</string>
+  <string name="action_overdrive_cd">Cooldown %1$s</string>
+  <string name="action_claim_boost">Claim Shuttle</string>
+  <string name="action_close">Close</string>
+  <string name="hud_power_label">Power</string>
+  <string name="hud_heat_label">Cooling</string>
+  <string name="hud_throttle_label">Output %1$s</string>
+  <string name="hud_system_label">System: %1$s (%2$s)</string>
+  <string name="hud_slot_count">Slots %1$d/%2$d</string>
+  <string name="hud_slot_short">S%1$d</string>
+  <string name="hud_body_shortcut">%1$d %2$s</string>
+  <string name="hud_locked">Locked</string>
+  <string name="hud_hint_controls">Keys: Space Overdrive • 1-5 Bodies • Esc Zoom Out</string>
+
+  <!-- FTUE diegetic banner -->
+  <string name="ftue_build_ore">Tap an empty ring slot and build an Ore Extractor.</string>
+  <string name="ftue_build_alloy">Build an Alloy Smelter to turn Ore into Alloys.</string>
+  <string name="ftue_expand">Add a third module to balance your orbital ring.</string>
+  <string name="ftue_zoom_out">Zoom out to the Solar System map to inspect new worlds.</string>
+
+  <!-- Inspector -->
+  <string name="inspector_title">Slot %1$d</string>
+  <string name="inspector_empty">Empty Orbital Slot</string>
+  <string name="inspector_level">Level %1$d</string>
+  <string name="inspector_build">Build</string>
+  <string name="inspector_upgrade">Upgrade</string>
+  <string name="inspector_dismantle">Dismantle (100% Refund)</string>
+  <string name="inspector_swap">Swap (100% Refund)</string>
+  <string name="inspector_expand_slot">Add Ring Slot</string>
+  <string name="inspector_cost_label">Cost: %1$s</string>
+  <string name="inspector_refund_label">Refund: %1$s</string>
+  <string name="inspector_pick_slot">Select a slot on the ring to build, upgrade, or swap.</string>
+  <string name="inspector_max_level">Max level reached</string>
+  <string name="inspector_unlock_body">Unlock %1$s</string>
+  <string name="tooltip_empty_slot">Empty slot — click to build</string>
+  <string name="tooltip_occupied_slot">Right-click to quick-upgrade</string>
+  <string name="tooltip_body_unlocked">Click to open ring</string>
+  <string name="tooltip_body_locked">Locked — click to unlock</string>
+
+  <!-- Routes -->
+  <string name="routes_title">Shuttle Cargo Routes</string>
+  <string name="routes_empty">Build a Launch Pad on any body to schedule automatic cargo shuttles.</string>
+  <string name="routes_add_to_dest">Add Route → %1$s</string>
+  <string name="routes_source_picker">Source Body</string>
+  <string name="routes_dest_picker">Destination</string>
+  <string name="routes_resource_picker">Cargo Resource</string>
+  <string name="routes_dyson_escrow">Dyson Escrow</string>
+  <string name="routes_source_label">From: %1$s</string>
+  <string name="routes_dest_label">To: %1$s</string>
+  <string name="routes_batch_label">Batch: %1$s %2$s</string>
+  <string name="routes_fuel_cost">Fuel/launch: %1$s</string>
+  <string name="routes_pause">Pause</string>
+  <string name="routes_resume">Resume</string>
+  <string name="routes_delete">Delete</string>
+  <string name="routes_in_flight">Shuttles in flight: %1$d</string>
+
+  <!-- Dyson & FTL -->
+  <string name="dyson_title">Dyson Sphere &amp; FTL</string>
+  <string name="dyson_progress">Segments: %1$d / %2$d (%3$s)</string>
+  <string name="dyson_escrow_title">Escrow Stockpile</string>
+  <string name="dyson_escrow_empty">Deliver Alloys, Components, Hulls, Titanium, and Cryo-Ice via shuttles.</string>
+  <string name="dyson_prestige_title">Permanent Prestige</string>
+  <string name="dyson_relics">Star-Chart Relics: %1$d</string>
+  <string name="dyson_blueprints">FTL Blueprints: %1$d</string>
+  <string name="dyson_multiplier">Production Multiplier: %1$sx</string>
+  <string name="dyson_archived_title">Archived Star Systems</string>
+  <string name="dyson_archived_empty">Complete your first Dyson Sphere to archive Sol and jump.</string>
+  <string name="dyson_archived_item">%1$s (%2$s) • +%3$d Relics, +%4$d Blueprint</string>
+  <string name="dyson_jump_action">Initiate FTL Jump</string>
+  <string name="dyson_jump_locked">Complete 100% Dyson Sphere to unlock FTL Jump</string>
+
+  <!-- Offline Summary -->
+  <string name="offline_title">While you were away</string>
+  <string name="offline_duration">Simulated %1$s in %2$d coarse ticks.</string>
+  <string name="offline_capped">Capped at 12 hours max.</string>
+  <string name="offline_note">Resources accumulated &amp; cargo delivered. Zero auto-upgrades performed.</string>
+  <string name="offline_dyson_gain">Dyson segments gained: +%1$d</string>
+  <string name="offline_shuttles_gain">Shuttles delivered: %1$d</string>
+  <string name="offline_continue">Continue</string>
+
+  <!-- Cloud Conflict -->
+  <string name="conflict_title">Choose Save Data</string>
+  <string name="conflict_subtitle">Local and cloud saves diverged. Pick the timeline to keep.</string>
+  <string name="conflict_local">Keep Local Save</string>
+  <string name="conflict_cloud">Use Cloud Save</string>
+  <string name="conflict_summary">System %1$s • Dyson %2$d/%3$d • %4$s</string>
+
+  <!-- Settings -->
+  <string name="settings_title">Settings</string>
+  <string name="settings_theme">Visual Theme</string>
+  <string name="settings_number_format">Number Format</string>
+  <string name="settings_audio_haptics">Audio &amp; Haptics</string>
+  <string name="settings_sfx_mute">Mute Synthesized SFX</string>
+  <string name="settings_haptics_mute">Mute Haptics</string>
+  <string name="settings_backup_title">Local JSON Backup (SAF)</string>
+  <string name="settings_export_json">Export Save JSON</string>
+  <string name="settings_import_json">Import Save JSON</string>
+  <string name="settings_cloud_title">Google Play Games Sync</string>
+  <string name="settings_cloud_local_only">Local-only mode (Play Console IDs unconfigured)</string>
+  <string name="settings_cloud_signed_in">Signed in as %1$s</string>
+  <string name="settings_cloud_unavailable">Cloud sync unavailable offline</string>
+  <string name="settings_cloud_sync_now">Sync Now</string>
+
+  <!-- Feedback messages -->
+  <string name="msg_saved_exported">Backup exported successfully.</string>
+  <string name="msg_saved_imported">Backup imported successfully.</string>
+  <string name="msg_import_failed">Import failed: invalid save file.</string>
+  <string name="msg_export_failed">Export failed.</string>
+  <string name="msg_recovered_backup">Recovered from backup save.</string>
+  <string name="msg_cloud_synced">Cloud save synced.</string>
+  <string name="msg_cloud_local_only">Running in local-only mode.</string>
+  <string name="msg_rejected_insufficient">Insufficient resources.</string>
+  <string name="msg_rejected_generic">Action unavailable right now.</string>
+  <string name="msg_ftl_complete">Arrived in %1$s!</string>
+</resources>

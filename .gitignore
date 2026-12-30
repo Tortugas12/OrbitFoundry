@@ -1,0 +1,32 @@
+# Signing keys & local secrets (NEVER commit)
+*.jks
+*.keystore
+key.properties
+local.properties
+*-github-secrets.txt
+
+# Gradle & build outputs
+.gradle/
+build/
+**/build/
+*.aab
+*.apk
+*.ap_
+*.dex
+*.class
+*.hprof
+
+# Native / C++ build cache
+.cxx/
+.externalNativeBuild/
+
+# Test artifacts & bundles
+test_artifacts/
+*-bundle.zip
+captures/
+
+# IDE & OS metadata
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
