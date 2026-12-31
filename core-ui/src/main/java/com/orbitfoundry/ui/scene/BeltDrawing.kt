@@ -1,28 +1,21 @@
 package com.orbitfoundry.ui.scene
 
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
 import com.orbitfoundry.ui.scene.SceneArranger.GROUND_SLOPE
 import com.orbitfoundry.ui.theme.OrbitColorTokens
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.atan2
 
 /** All in pad radii. */
-private const val BELT_WIDTH = 0.54f
-private const val LANE = 0.125f
+internal const val BELT_WIDTH = 0.48f
 private const val NARROWING = 0.9f
-private const val CARGO = 0.33f
-private const val SORTER = 1.75f
-private const val SORTER_RISE = 0.21f
+private const val CARGO = 0.32f
 private const val CHOSEN_WIDTH = 0.74f
 
 /** Goods stand on the belt instead of lying in it, so they are drawn a little higher than where they are. */
@@ -34,8 +27,6 @@ private const val FADE = 0.3f
 /** The parts of a curve overlap by this share of the belt's width, so that no wedge stays open on the outside. */
 private const val OVERLAP = 0.06f
 
-/** The opening in the front of a sorter, in shares of its picture. */
-private val sorterOpening = Rect(0.414f, 0.623f, 0.589f, 0.772f)
 private const val HALF_TURN_DEG = 180f
 private val divider = Color(0xFF2A313B)
 
@@ -60,47 +51,7 @@ internal fun DrawScope.drawBelts(
     }
     drawGoods(tools.traffic, lines.map { it.number }, art, radius)
     whileOpen()
-    val side = Size(SORTER * radius, SORTER * radius)
-    for (sorter in lines.flatMap { it.sorters }) {
-        val picture = if (sorter.isOpenInFront) art.sorter else art.closedSorter
-        val middle = sorter.center - Offset(0f, SORTER_RISE * radius)
-        drawPicture(picture, middle, side)
-        if (sorter.isOpenInFront) {
-            val frame = Rect(middle - Offset(side.width / 2f, side.height / 2f), side)
-            drawGoodsInFront(tools.traffic, sorter, frame, art, radius)
-        }
-    }
-}
-
-/** Goods that come out of a sorter towards the viewer or go into it are seen through its opening. */
-private fun DrawScope.drawGoodsInFront(
-    traffic: BeltTraffic,
-    sorter: BeltSorter,
-    frame: Rect,
-    art: SceneArt,
-    radius: Float
-) {
-    val gate =
-        Rect(
-            frame.left + frame.width * sorterOpening.left,
-            frame.top + frame.height * sorterOpening.top,
-            frame.left + frame.width * sorterOpening.right,
-            frame.top + frame.height * sorterOpening.bottom
-        )
-    val clip = Path()
-    clip.addRect(gate)
-    clip.addRect(Rect(frame.left, gate.bottom, frame.right, gate.bottom + radius))
-    val depth = gate.bottom - sorter.center.y
-    val near =
-        traffic.items.filter {
-            val away = it.spot - sorter.center
-            abs(away.x) < gate.width && away.y > 0f && away.y < radius
-        }
-    clipPath(clip) {
-        for (item in near.sortedBy { it.spot.y }) {
-            drawItem(item, art, radius, alpha = ((item.spot.y - sorter.center.y) / depth).coerceIn(0f, 1f))
-        }
-    }
+    for (sorter in lines.flatMap { it.sorters }) drawSorter(tools, art, lines, sorter)
 }
 
 /** A bright rim along the way from the selected building to the silo. */
@@ -116,7 +67,7 @@ private fun DrawScope.drawChosenWay(
 }
 
 /** A belt always has two lanes. Everything keeps to the right of its own direction. */
-private fun DrawScope.drawPart(
+internal fun DrawScope.drawPart(
     part: BeltPart,
     art: SceneArt,
     moved: Float,
@@ -164,19 +115,20 @@ private fun DrawScope.drawGoods(
 ) {
     val fade = FADE * radius
     val shown = traffic.items.filter { it.way.line in lines }
-    for (item in shown) item.spot = item.way.at(item.travelled, LANE * radius, NARROWING * radius).onScreen()
+    for (item in shown) item.spot = item.way.at(item.travelled, BeltPlan.LANE * radius, NARROWING * radius).onScreen()
     for (item in shown.sortedBy { it.spot.y }) {
         val toEnd = minOf(item.travelled, item.way.path.length - item.travelled)
         drawItem(item, art, radius, alpha = (toEnd / fade).coerceIn(0f, 1f))
     }
 }
 
-private fun DrawScope.drawItem(
+internal fun DrawScope.drawItem(
     item: BeltItem,
     art: SceneArt,
     radius: Float,
-    alpha: Float
+    alpha: Float,
+    spot: Offset = item.spot
 ) {
     val lift = Offset(0f, CARGO_LIFT * radius)
-    drawPicture(art.cargo.getValue(item.resource), item.spot - lift, Size(CARGO * radius, CARGO * radius), alpha)
+    drawPicture(art.cargo.getValue(item.resource), spot - lift, Size(CARGO * radius, CARGO * radius), alpha)
 }

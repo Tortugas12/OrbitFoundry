@@ -16,6 +16,9 @@ private const val SHORT_WAY_OUT = 0.6f
 /** In dp. */
 private const val SAME_HEIGHT = 0.5f
 
+/** The least way straight up or down to a sorter after a turn. */
+private const val STRAIGHT_IN = 0.6f
+
 /** The most corners, the ends included, of a belt that leads straight from the silo to its district. */
 private const val LONGEST_DIRECT = 3
 
@@ -66,7 +69,9 @@ class BeltLine(
     ): BeltWay {
         val spots = network.way(from, to)
         val lanes = spots.zipWithNext { a, b -> (number * network.size + a) * network.size + b }
-        val path = BeltPath(spots.map { network.place(it) }, network.curve)
+        // Goods turn on the spot inside a sorter, so they go straight in and straight out.
+        val sharp = spots.indices.filter { network.hasSorter(spots[it]) }.toSet()
+        val path = BeltPath(spots.map { network.place(it) }, network.curve, sharp)
         return BeltWay(path, lanes, number, startsInSilo = from == null, endsInSilo = to == null)
     }
 }
@@ -86,6 +91,9 @@ class BeltPlan(
     }
 
     companion object {
+        /** How far goods keep to the right of the middle, in pad radii. */
+        const val LANE = 0.095f
+
         fun of(
             layout: SceneLayout,
             connectedPads: Set<Int>
@@ -168,7 +176,7 @@ class BeltNetwork internal constructor(
         val side = sign(end.x - start.x)
         val near =
             columns.filter { abs(it - end.x) < TOO_CLOSE * radius && (it - start.x) * side > 0f }
-        val x = near.minByOrNull { abs(it - end.x) } ?: return drawn
+        val x = near.minByOrNull { abs(it - end.x) } ?: if (drawn.size == LONGEST_DIRECT) return drawn else end.x
         val hub = Offset(x, end.y)
         val sideways = abs(x - start.x)
         val down = sign(end.y - start.y) * GROUND_SLOPE
@@ -179,14 +187,24 @@ class BeltNetwork internal constructor(
                 SHORT_WAY_OUT * radius
             }
         val turn = start + Offset(side, down) * wayOut
-        return listOf(start, turn, hub).distinct()
+        val straightIn = minOf(STRAIGHT_IN * radius, abs(end.y - start.y) / 2f)
+        val isTooLate = abs(turn.y - hub.y) < straightIn
+        return when {
+            // The front of a sorter can be seen into, so the belt has to come straight out of it.
+            hub.y < start.y && (isTooLate || turn.x != hub.x) -> listOf(start, hub + Offset(0f, straightIn), hub)
+            // From behind it may slant in, under the roof.
+            isTooLate -> listOf(start, hub)
+            else -> listOf(start, turn, hub)
+        }
     }
 
     /** How many belts end at each spot. */
     private fun meeting(spot: Int): Int = previous.count { it == spot } + if (previous[spot] >= 0) 1 else 0
 
+    internal fun hasSorter(spot: Int): Boolean = meeting(spot) > 2
+
     internal fun sorters(): List<BeltSorter> =
-        spots.indices.filter { meeting(it) > 2 }.map { spot ->
+        spots.indices.filter(::hasSorter).map { spot ->
             val around = spots.indices.filter { previous[it] == spot } + previous[spot]
             val lowest = around.filter { it >= 0 }.maxOf { spots[it].y }
             BeltSorter(spots[spot], isOpenInFront = lowest > spots[spot].y + SAME_HEIGHT)

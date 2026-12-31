@@ -10,11 +10,13 @@ import com.orbitfoundry.ui.scene.BeltPlan
 import com.orbitfoundry.ui.scene.BeltTraffic
 import com.orbitfoundry.ui.scene.SceneGeometry
 import com.orbitfoundry.ui.scene.SceneLayout
+import com.orbitfoundry.ui.scene.onGround
 import com.orbitfoundry.ui.scene.onScreen
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
 
 class BeltTest {
     private val windows =
@@ -105,6 +107,26 @@ class BeltTest {
             }
         }
 
+    /** Otherwise they would cut the corner and slide through the wall. */
+    @Test
+    fun goodsGoStraightIntoASorterAndStraightOut() =
+        forEachPlan { name, layout, plan ->
+            for (line in plan.lines) {
+                val ways = line.pads.flatMap { a -> (line.pads - a).map { b -> line.way(a, b) } + line.way(a, null) }
+                for (sorter in line.sorters.map { it.center.onGround() }) {
+                    val near = ways.flatMap { it.path.parts }.filter { (it.from - sorter).getDistance() < 1f }
+                    assertTrue("$name: nothing passes the sorter at $sorter", near.isNotEmpty())
+                    for (part in near) {
+                        val far = part.length / layout.padRadius
+                        assertTrue("$name: goods turn $far from a sorter", far > 0.25f)
+                        val isUpright = abs(part.direction.x) < 0.01f || abs(part.direction.y) < 0.01f
+                        // Only from behind, where the roof hides it, may a belt come in at a slant.
+                        assertTrue("$name: goods come out sideways", isUpright || part.direction.y < 0f)
+                    }
+                }
+            }
+        }
+
     @Test
     fun buildingsWithoutGoodsGetNoBelt() {
         assertTrue(BeltPlan.of(tablet, emptySet()).lines.isEmpty())
@@ -177,7 +199,7 @@ class BeltTest {
         assertTrue(traffic.items.size > 5)
         repeat(600) {
             traffic.advance(0.05f)
-            val places = traffic.items.map { it.way.path.at(it.travelled, tablet.padRadius * 0.125f) to it }
+            val places = traffic.items.map { it.way.path.at(it.travelled, tablet.padRadius * BeltPlan.LANE) to it }
             for ((nth, one) in places.withIndex()) {
                 for (other in places.drop(nth + 1)) {
                     val isSameLane = one.second.way.lanes.any { it in other.second.way.lanes }

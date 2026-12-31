@@ -20,7 +20,7 @@ private const val STRAIGHT = 0.02f
 private const val PARTS_PER_QUARTER = 8
 
 /** Scene points seen from straight above. */
-internal fun Offset.onGround() = Offset(x, y / GROUND_SLOPE)
+fun Offset.onGround() = Offset(x, y / GROUND_SLOPE)
 
 fun Offset.onScreen() = Offset(x, y * GROUND_SLOPE)
 
@@ -40,10 +40,11 @@ class BeltPart(
     val direction: Offset = if (length > 0f) span / length else Offset.Zero
 }
 
-/** A way over the ground with a curve instead of each corner. */
+/** A way over the ground with a curve instead of each corner, except for the [sharp] ones, given by their number. */
 class BeltPath(
     corners: List<Offset>,
-    curve: Float
+    curve: Float,
+    sharp: Set<Int> = emptySet()
 ) {
     val parts: List<BeltPart>
 
@@ -56,8 +57,9 @@ class BeltPath(
         val points = mutableListOf(corners.first())
         // Where among the points each corner lies: in the middle of its curve.
         val middles = mutableListOf(0)
-        for ((before, corner, after) in corners.windowed(size = 3)) {
-            val bend = bend(before, corner, after, curve)
+        for (nth in 1 until corners.lastIndex) {
+            val corner = corners[nth]
+            val bend = if (nth in sharp) listOf(corner) else bend(corners[nth - 1], corner, corners[nth + 1], curve)
             middles += points.size + bend.size / 2
             points += bend
         }
