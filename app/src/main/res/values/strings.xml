@@ -194,6 +194,21 @@
   <!-- Dyson & FTL -->
   <string name="dyson_title">Dyson Sphere &amp; FTL</string>
   <string name="dyson_progress">Segments: %1$d / %2$d (%3$s)</string>
+  <string name="dyson_picture_desc">Dyson Sphere, %1$s built</string>
+  <string name="milestones_title">Milestones</string>
+  <string name="milestones_desc">These bonuses last until you jump to the next star.</string>
+  <string name="milestone_active">Active</string>
+  <string name="milestone_next">Next: %1$d%%</string>
+  <string name="milestone_later">%1$d%%</string>
+  <string name="milestone_first_light">First Light</string>
+  <string name="milestone_first_light_desc" formatted="false">+50% Solar Array power on every body.</string>
+  <string name="milestone_power_beams">Power Beams</string>
+  <string name="milestone_power_beams_desc" formatted="false">+15% output on every ring.</string>
+  <string name="milestone_half_shell">Half Shell</string>
+  <string name="milestone_half_shell_desc" formatted="false">+50% cargo on every shuttle.</string>
+  <string name="milestone_stellar_furnace">Stellar Furnace</string>
+  <string name="milestone_stellar_furnace_desc" formatted="false">Another +25% output on every ring.</string>
+  <string name="msg_milestone">Dyson milestone: %1$s!</string>
   <string name="dyson_escrow_title">Escrow Stockpile</string>
   <string name="dyson_escrow_empty">Deliver Alloys, Components, Hulls, Helium-3, Silica, Titanium, and Cryo-Ice via shuttles.</string>
   <string name="dyson_prestige_title">Permanent Prestige</string>

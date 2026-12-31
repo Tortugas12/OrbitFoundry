@@ -123,7 +123,7 @@ object ThrottleCalculator {
             SlotContext(
                 bodyDef = bodyDef,
                 solarBonus =
-                    state.currentSystem.solarBonus *
+                    state.currentSystem.solarBonus * DysonMilestones.solarMultiplier(state.dyson) *
                         BodyRules.solarFactor(BodyRules.stormFraction(body.id, state, intervalSec)),
                 hasHelium3 = (body.stockpiles[ResourceType.HELIUM3] ?: 0.0) > 0.0,
                 hasCryo = (body.stockpiles[ResourceType.CRYO_ICE] ?: 0.0) > 0.0,

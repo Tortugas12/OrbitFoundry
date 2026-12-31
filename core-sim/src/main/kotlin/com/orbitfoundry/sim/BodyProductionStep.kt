@@ -70,7 +70,7 @@ object BodyProductionStep {
         val overdriveMult = if (state.overdrive.isActive) OVERDRIVE_MULTIPLIER else 1.0
         val techMult = if (TechChoiceId.ORBITAL_NANOFAB in state.selectedTechs) NANOFAB_BONUS else 1.0
         return overdriveMult * state.prestige.productionMultiplier *
-            state.currentSystem.resourceRichnessBonus * techMult
+            state.currentSystem.resourceRichnessBonus * techMult * DysonMilestones.outputMultiplier(state.dyson)
     }
 
     private fun advanceSingleBody(

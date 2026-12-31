@@ -58,6 +58,8 @@ fun DysonFtlPanel(
             fraction = dyson.progressFraction.toFloat(),
             barColor = tokens.primaryAccent
         )
+        DysonShellPicture(gameState = gameState)
+        DysonMilestoneSection(gameState = gameState)
         DysonEscrowSection(gameState = gameState)
         PrestigeSection(gameState = gameState)
         Button(

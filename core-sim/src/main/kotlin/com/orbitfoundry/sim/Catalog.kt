@@ -41,7 +41,7 @@ object Catalog {
     const val SILO_STORAGE_PER_LEVEL = 100_000.0
     const val LEVEL_OUTPUT_STEP = 0.55
     const val LEVEL_UTILITY_STEP = 0.45
-    const val COST_GROWTH_FACTOR = 1.65
+    const val COST_GROWTH_FACTOR = 2.5
     const val ROUTE_COOLDOWN_SEC = 60.0
     const val BASE_LAUNCH_FUEL = 4.0
     const val DEFAULT_BATCH_SIZE = 40.0
@@ -87,9 +87,9 @@ object Catalog {
                     launchFuelMultiplier = 0.5,
                     unlockCost =
                         mapOf(
-                            ResourceType.ORE to 150.0,
-                            ResourceType.ALLOYS to 60.0,
-                            ResourceType.FUEL to 30.0
+                            ResourceType.ORE to 300.0,
+                            ResourceType.ALLOYS to 150.0,
+                            ResourceType.FUEL to 60.0
                         ),
                     specialtyResource = ResourceType.HELIUM3,
                     payloadMultiplier = 1.5
@@ -104,9 +104,9 @@ object Catalog {
                     launchFuelMultiplier = 0.75,
                     unlockCost =
                         mapOf(
-                            ResourceType.ALLOYS to 200.0,
-                            ResourceType.COMPONENTS to 80.0,
-                            ResourceType.FUEL to 80.0
+                            ResourceType.ALLOYS to 12_000.0,
+                            ResourceType.COMPONENTS to 6_000.0,
+                            ResourceType.FUEL to 6_000.0
                         ),
                     specialtyResource = ResourceType.SILICA
                 ),
@@ -120,10 +120,10 @@ object Catalog {
                     launchFuelMultiplier = 0.15,
                     unlockCost =
                         mapOf(
-                            ResourceType.ALLOYS to 350.0,
-                            ResourceType.COMPONENTS to 160.0,
-                            ResourceType.HULLS to 40.0,
-                            ResourceType.FUEL to 120.0
+                            ResourceType.ALLOYS to 30_000.0,
+                            ResourceType.COMPONENTS to 16_000.0,
+                            ResourceType.HULLS to 12_000.0,
+                            ResourceType.FUEL to 12_000.0
                         ),
                     specialtyResource = ResourceType.TITANIUM
                 ),
@@ -137,11 +137,11 @@ object Catalog {
                     launchFuelMultiplier = 0.85,
                     unlockCost =
                         mapOf(
-                            ResourceType.ALLOYS to 500.0,
-                            ResourceType.COMPONENTS to 240.0,
-                            ResourceType.HULLS to 80.0,
-                            ResourceType.TITANIUM to 100.0,
-                            ResourceType.FUEL to 180.0
+                            ResourceType.ALLOYS to 40_000.0,
+                            ResourceType.COMPONENTS to 25_000.0,
+                            ResourceType.HULLS to 18_000.0,
+                            ResourceType.TITANIUM to 20_000.0,
+                            ResourceType.FUEL to 20_000.0
                         ),
                     specialtyResource = ResourceType.CRYO_ICE,
                     powerDemandMultiplier = 1.5,
@@ -278,13 +278,13 @@ object Catalog {
 
     private val dysonSegmentCostMap: Map<ResourceType, Double> =
         mapOf(
-            ResourceType.ALLOYS to 18.0,
-            ResourceType.COMPONENTS to 10.0,
-            ResourceType.HULLS to 4.0,
-            ResourceType.HELIUM3 to 5.0,
-            ResourceType.SILICA to 6.0,
-            ResourceType.TITANIUM to 6.0,
-            ResourceType.CRYO_ICE to 5.0
+            ResourceType.ALLOYS to 4_200.0,
+            ResourceType.COMPONENTS to 1_500.0,
+            ResourceType.HULLS to 1_000.0,
+            ResourceType.HELIUM3 to 2_800.0,
+            ResourceType.SILICA to 2_800.0,
+            ResourceType.TITANIUM to 2_800.0,
+            ResourceType.CRYO_ICE to 2_800.0
         )
 
     fun bodyDef(bodyId: BodyId): BodyDefinition = bodyDefinitions.getValue(bodyId)

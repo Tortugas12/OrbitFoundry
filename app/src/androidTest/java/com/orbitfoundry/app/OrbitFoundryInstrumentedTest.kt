@@ -100,6 +100,12 @@ class OrbitFoundryInstrumentedTest {
         composeRule.onNodeWithTag(OrbitTestTags.slotChip(2)).assertTextContains(extractorName, substring = true)
     }
 
+    @Test
+    fun dysonPanelListsTheMilestones() {
+        composeRule.onNodeWithTag(OrbitTestTags.NAV_DYSON_BTN).performClick()
+        composeRule.onNodeWithTag(OrbitTestTags.DYSON_MILESTONES).performScrollTo().assertIsDisplayed()
+    }
+
     private fun closeInspectorIfModal() {
         val closeNodes = composeRule.onAllNodes(hasTestTag(OrbitTestTags.OVERLAY_CLOSE_BTN))
         if (closeNodes.fetchSemanticsNodes().isNotEmpty()) {

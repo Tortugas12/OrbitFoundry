@@ -92,6 +92,13 @@ fun OfflineSummaryCard(
                 color = tokens.primaryAccent
             )
         }
+        for (milestone in summary.milestonesReached) {
+            Text(
+                text = stringResource(R.string.msg_milestone, stringResource(milestoneNameRes(milestone))),
+                style = MaterialTheme.typography.labelMedium,
+                color = tokens.balanced
+            )
+        }
         if (summary.shuttlesDelivered > 0) {
             Text(
                 text = stringResource(R.string.offline_shuttles_gain, summary.shuttlesDelivered),

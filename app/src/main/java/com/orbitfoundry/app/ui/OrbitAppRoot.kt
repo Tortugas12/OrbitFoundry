@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.orbitfoundry.app.R
 import com.orbitfoundry.app.viewmodel.ActiveOverlay
 import com.orbitfoundry.app.viewmodel.OrbitUiState
 import com.orbitfoundry.app.viewmodel.OrbitViewModel
@@ -385,8 +386,10 @@ private fun StatusToastPill(
     val tokens = LocalOrbitColors.current
     val text =
         when (message) {
-            is StatusMessage.FtlArrived -> stringResource(statusMessageRes(message), message.systemName)
-            else -> stringResource(statusMessageRes(message))
+            is StatusMessage.FtlArrived -> stringResource(R.string.msg_ftl_complete, message.systemName)
+            is StatusMessage.MilestoneReached ->
+                stringResource(R.string.msg_milestone, stringResource(milestoneNameRes(message.milestone)))
+            is StatusMessage.Simple -> stringResource(statusMessageRes(message))
         }
     Row(
         modifier =

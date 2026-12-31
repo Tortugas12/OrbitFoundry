@@ -96,7 +96,11 @@ object CargoLogisticsStep {
             events.add(SimEmittedEvent.DysonSegmentCompleted(completed, dyson.totalSegments))
             canBuild = canAffordMap(updatedEscrow, cost)
         }
-        return dyson.copy(segmentsCompleted = completed, escrow = updatedEscrow)
+        val updated = dyson.copy(segmentsCompleted = completed, escrow = updatedEscrow)
+        for (milestone in DysonMilestones.reachedBetween(dyson, updated)) {
+            events.add(SimEmittedEvent.DysonMilestoneReached(milestone))
+        }
+        return updated
     }
 
     private fun launchScheduledRoutes(
@@ -164,7 +168,7 @@ object CargoLogisticsStep {
         val transitSec = Catalog.transitDurationSec(route.sourceBody, route.destination)
 
         while (cooldown <= 0.0 && launches < MAX_LAUNCHES_PER_TICK) {
-            val launched = tryLaunchOne(currentSource, route, fuelCost)
+            val launched = tryLaunchOne(currentSource, route, fuelCost, state.dyson)
             if (launched == null) {
                 cooldown = 0.0
                 break
@@ -199,7 +203,8 @@ object CargoLogisticsStep {
     private fun tryLaunchOne(
         source: BodyState,
         route: CargoRoute,
-        fuelCost: Double
+        fuelCost: Double,
+        dyson: DysonState
     ): Pair<BodyState, Double>? {
         val haveFuel = source.stockpiles[ResourceType.FUEL] ?: 0.0
         val havePayload = source.stockpiles[route.resource] ?: 0.0
@@ -210,7 +215,7 @@ object CargoLogisticsStep {
         if (haveFuel < fuelCost || spareCargo < route.batchSize) {
             return null
         }
-        val payloadNeeded = min(spareCargo, payloadCapacity(source, route.batchSize))
+        val payloadNeeded = min(spareCargo, payloadCapacity(source, route.batchSize, dyson))
         val totalFuelNeeded = if (sameFuel) fuelCost + payloadNeeded else fuelCost
         val updatedStock = source.stockpiles.toMutableMap()
         if (sameFuel) {
@@ -234,10 +239,12 @@ object CargoLogisticsStep {
     /** Cargo one shuttle can lift: the scheduled batch, scaled by the best Launch Pad level and local gravity. */
     fun payloadCapacity(
         source: BodyState,
-        batchSize: Double
+        batchSize: Double,
+        dyson: DysonState = DysonState()
     ): Double {
         val padLevel = source.slots.filter { it.moduleType == ModuleType.LAUNCH_PAD }.maxOfOrNull { it.level } ?: 1
-        return batchSize * Catalog.productionLevelScale(padLevel) * Catalog.bodyDef(source.id).payloadMultiplier
+        return batchSize * Catalog.productionLevelScale(padLevel) *
+            Catalog.bodyDef(source.id).payloadMultiplier * DysonMilestones.payloadMultiplier(dyson)
     }
 
     /** A finished Dyson Sphere needs nothing more, so its routes stand by instead of burning fuel and cargo. */

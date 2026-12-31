@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import com.orbitfoundry.app.R
 import com.orbitfoundry.app.viewmodel.StatusMessage
 import com.orbitfoundry.sim.BodyId
+import com.orbitfoundry.sim.DysonMilestone
 import com.orbitfoundry.sim.FtueStep
 import com.orbitfoundry.sim.ModuleType
 import com.orbitfoundry.sim.NumberFormatMode
@@ -102,6 +103,24 @@ fun statusNameRes(status: StatusHealth): Int =
     }
 
 @StringRes
+fun milestoneNameRes(milestone: DysonMilestone): Int =
+    when (milestone) {
+        DysonMilestone.FIRST_LIGHT -> R.string.milestone_first_light
+        DysonMilestone.POWER_BEAMS -> R.string.milestone_power_beams
+        DysonMilestone.HALF_SHELL -> R.string.milestone_half_shell
+        DysonMilestone.STELLAR_FURNACE -> R.string.milestone_stellar_furnace
+    }
+
+@StringRes
+fun milestoneDescRes(milestone: DysonMilestone): Int =
+    when (milestone) {
+        DysonMilestone.FIRST_LIGHT -> R.string.milestone_first_light_desc
+        DysonMilestone.POWER_BEAMS -> R.string.milestone_power_beams_desc
+        DysonMilestone.HALF_SHELL -> R.string.milestone_half_shell_desc
+        DysonMilestone.STELLAR_FURNACE -> R.string.milestone_stellar_furnace_desc
+    }
+
+@StringRes
 fun techPairRes(pairId: TechPairId): Int =
     when (pairId) {
         TechPairId.ENERGY_DOCTRINE -> R.string.tech_pair_energy
@@ -152,7 +171,7 @@ fun ftueHintRes(step: FtueStep): Int? =
     }
 
 @StringRes
-fun statusMessageRes(message: StatusMessage): Int =
+fun statusMessageRes(message: StatusMessage.Simple): Int =
     when (message) {
         StatusMessage.SavedExported -> R.string.msg_saved_exported
         StatusMessage.SavedImported -> R.string.msg_saved_imported
@@ -166,5 +185,4 @@ fun statusMessageRes(message: StatusMessage): Int =
         StatusMessage.SaveUnreadable -> R.string.msg_save_unreadable
         StatusMessage.InsufficientResources -> R.string.msg_rejected_insufficient
         StatusMessage.ActionRejected -> R.string.msg_rejected_generic
-        is StatusMessage.FtlArrived -> R.string.msg_ftl_complete
     }

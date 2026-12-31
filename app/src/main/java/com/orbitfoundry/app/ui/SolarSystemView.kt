@@ -39,15 +39,16 @@ import com.orbitfoundry.app.R
 import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.BodyRules
 import com.orbitfoundry.sim.GameState
-import com.orbitfoundry.sim.RouteDestination
 import com.orbitfoundry.sim.ThrottleCalculator
+import com.orbitfoundry.ui.canvas.DysonPanel
+import com.orbitfoundry.ui.canvas.DysonShellGeometry
 import com.orbitfoundry.ui.canvas.SolarSystemGeometry
 import com.orbitfoundry.ui.canvas.SolarSystemLayout
 import com.orbitfoundry.ui.canvas.drawDustStorm
 import com.orbitfoundry.ui.canvas.drawStarfield
 import com.orbitfoundry.ui.canvas.drawStatusShapeOnCanvas
 import com.orbitfoundry.ui.canvas.drawStylizedBody
-import com.orbitfoundry.ui.canvas.drawSunAndDysonRing
+import com.orbitfoundry.ui.canvas.drawSunAndDysonShell
 import com.orbitfoundry.ui.components.HoverTooltipCard
 import com.orbitfoundry.ui.components.colorForStatus
 import com.orbitfoundry.ui.theme.LocalOrbitColors
@@ -126,6 +127,8 @@ private fun SolarSystemCanvas(
     val latestInspect by rememberUpdatedState(onBodyInspect)
     val latestZoomIn by rememberUpdatedState(onZoomIn)
     var pan by remember { mutableStateOf(Offset.Zero) }
+    val totalSegments = gameState.dyson.totalSegments
+    val panels = remember(totalSegments) { DysonShellGeometry.panels(totalSegments) }
     Canvas(
         modifier =
             Modifier
@@ -153,26 +156,28 @@ private fun SolarSystemCanvas(
         drawStarfield(tokens)
         val layout = SolarSystemGeometry.computeLayout(size)
         translate(pan.x, pan.y) {
-            drawSystemScene(layout, gameState, selectedBody, tokens)
+            drawSystemScene(layout, gameState, selectedBody, panels, tokens)
         }
     }
+    SolarTrafficLayer(gameState = gameState, panels = panels, pan = pan, tokens = tokens)
 }
 
 private const val STATUS_OFFSET_X = 1.1f
 private const val STATUS_OFFSET_Y = 0.9f
 private const val STATUS_RADIUS_RATIO = 0.34f
-private const val SHUTTLE_RADIUS_PX = 5.5f
 
 private fun DrawScope.drawSystemScene(
     layout: SolarSystemLayout,
     gameState: GameState,
     selectedBody: BodyId,
+    panels: List<DysonPanel>,
     tokens: OrbitColorTokens
 ) {
-    drawSunAndDysonRing(
+    drawSunAndDysonShell(
         center = layout.sunCenter,
         sunRadius = layout.sunRadius,
-        dysonFraction = gameState.dyson.progressFraction.toFloat(),
+        panels = panels,
+        completed = gameState.dyson.segmentsCompleted,
         tokens = tokens
     )
     for (node in layout.nodes) {
@@ -183,7 +188,7 @@ private fun DrawScope.drawSystemScene(
             style = Stroke(width = 1.6f)
         )
     }
-    drawShuttleArcs(layout, gameState, tokens)
+    drawRouteLines(layout, gameState, tokens)
     for (node in layout.nodes) {
         val body = gameState.bodies.getValue(node.bodyId)
         if (selectedBody == node.bodyId) {
@@ -215,16 +220,15 @@ private fun DrawScope.drawSystemScene(
     }
 }
 
-private fun DrawScope.drawShuttleArcs(
+private fun DrawScope.drawRouteLines(
     layout: SolarSystemLayout,
     gameState: GameState,
     tokens: OrbitColorTokens
 ) {
-    val centers = layout.nodes.associate { it.bodyId to it.center }
     val dash = PathEffect.dashPathEffect(floatArrayOf(8f, 8f), 0f)
     for (route in gameState.routes) {
-        val start = centers[route.sourceBody]
-        val end = resolveDestinationCenter(route.destination, layout, centers)
+        val start = layout.centerOf(route.sourceBody)
+        val end = layout.targetOf(route.destination)?.first
         if (start != null && end != null) {
             drawLine(
                 color = if (route.holding) tokens.holdingCargo else tokens.primaryAccent.copy(alpha = 0.45f),
@@ -235,31 +239,7 @@ private fun DrawScope.drawShuttleArcs(
             )
         }
     }
-    for (shuttle in gameState.shuttles) {
-        val start = centers[shuttle.sourceBody]
-        val end = resolveDestinationCenter(shuttle.destination, layout, centers)
-        if (start != null && end != null) {
-            val progress = shuttleProgress(shuttle.totalDurationSec, shuttle.remainingSec)
-            val pos = Offset(start.x + (end.x - start.x) * progress, start.y + (end.y - start.y) * progress)
-            drawCircle(color = tokens.secondaryAccent, radius = SHUTTLE_RADIUS_PX, center = pos)
-        }
-    }
 }
-
-private fun resolveDestinationCenter(
-    destination: RouteDestination,
-    layout: SolarSystemLayout,
-    centers: Map<BodyId, Offset>
-): Offset? =
-    when (destination) {
-        RouteDestination.DysonEscrow -> layout.sunCenter
-        is RouteDestination.BodyTarget -> centers[destination.bodyId]
-    }
-
-private fun shuttleProgress(
-    totalSec: Double,
-    remainingSec: Double
-): Float = if (totalSec <= 0.0) 1f else (1.0 - (remainingSec / totalSec)).toFloat().coerceIn(0f, 1f)
 
 @Composable
 private fun BodyShortcutStrip(
