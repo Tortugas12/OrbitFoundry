@@ -13,6 +13,7 @@ import com.orbitfoundry.ui.scene.SceneLayout
 import com.orbitfoundry.ui.scene.onGround
 import com.orbitfoundry.ui.scene.onScreen
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -126,6 +127,13 @@ class BeltTest {
                 }
             }
         }
+
+    @Test
+    fun theSiloIsConnectedToTheSideOfTheFirstSorterIfAllBuildingsAreOnOneSide() {
+        val spaceport = checkNotNull(tablet.plots.first { 13 in it.padIndices }).padIndices.take(2)
+        val line = BeltPlan.of(tablet, spaceport.toSet()).lines.single()
+        assertFalse("nothing is left to come out of its front", line.sorters.single().isOpenInFront)
+    }
 
     @Test
     fun buildingsWithoutGoodsGetNoBelt() {

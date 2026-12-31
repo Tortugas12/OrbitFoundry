@@ -16,6 +16,9 @@ private const val SHORT_WAY_OUT = 0.6f
 /** In dp. */
 private const val SAME_HEIGHT = 0.5f
 
+/** From the middle of a sorter to where a belt that enters it from the side has its last turn. */
+private const val ROOM_BESIDE = 1.4f
+
 /** The least way straight up or down to a sorter after a turn. */
 private const val STRAIGHT_IN = 0.6f
 
@@ -131,7 +134,9 @@ class BeltNetwork internal constructor(
 
     init {
         val columns = stops.map { layout.padCenters[it].x }.distinct()
-        val connector = connector(plot.connector, columns)
+        val rows = minOf(plot.beltY, plot.connector.first().y)..maxOf(plot.beltY, plot.connector.first().y)
+        val hasRowBefore = plot.padIndices.any { layout.padCenters[it].y in rows }
+        val connector = connector(plot.connector, columns, hasRowBefore)
         for (spot in connector) add(spot, spots.lastIndex)
         val hub = spots.lastIndex
         val hubX = connector.last().x
@@ -167,13 +172,16 @@ class BeltNetwork internal constructor(
      */
     private fun connector(
         drawn: List<Offset>,
-        columns: List<Float>
+        columns: List<Float>,
+        hasRowBefore: Boolean
     ): List<Offset> {
         // One that goes around another district has to stay where it is.
         if (drawn.size > LONGEST_DIRECT) return drawn
         val start = drawn.first()
         val end = drawn.last()
         val side = sign(end.x - start.x)
+        // A second row between the silo and the main belt would be in the way.
+        if (!hasRowBefore) intoTheSide(start, end, columns)?.let { return it }
         val near =
             columns.filter { abs(it - end.x) < TOO_CLOSE * radius && (it - start.x) * side > 0f }
         val x = near.minByOrNull { abs(it - end.x) } ?: if (drawn.size == LONGEST_DIRECT) return drawn else end.x
@@ -196,6 +204,23 @@ class BeltNetwork internal constructor(
             isTooLate -> listOf(start, hub)
             else -> listOf(start, turn, hub)
         }
+    }
+
+    /**
+     * If all buildings are on one side of the silo, its belt joins the main belt before the first sorter and enters that
+     * from the side. Null if there is no room for that.
+     */
+    private fun intoTheSide(
+        start: Offset,
+        end: Offset,
+        columns: List<Float>
+    ): List<Offset>? {
+        val side = sign(end.x - start.x)
+        val first = columns.minBy { it * side }
+        val room = (first - start.x) * side - ROOM_BESIDE * radius
+        if (columns.size == 1 || room < LEAST_WAY_OUT * radius) return null
+        val slanted = abs(end.y - start.y) / GROUND_SLOPE
+        return listOf(start, Offset(start.x + side * minOf(slanted, room), end.y), Offset(first, end.y))
     }
 
     /** How many belts end at each spot. */
