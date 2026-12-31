@@ -14,6 +14,7 @@ object BodyProductionStep {
             ModuleType.ORE_EXTRACTOR,
             ModuleType.HELIUM3_HARVESTER,
             ModuleType.SILICA_SIFTER,
+            ModuleType.TITANIUM_MINER,
             ModuleType.FUEL_REFINERY,
             ModuleType.ALLOY_SMELTER,
             ModuleType.COMPONENT_FAB,
@@ -53,8 +54,9 @@ object BodyProductionStep {
             val def = Evolutions.workingDef(pad) ?: continue
             val work = workRate(body, pad, budget, state)
             val boost = DistrictLinks.outputMultiplier(body, pad.index)
+            val need = DistrictLinks.inputMultiplier(body, pad.index)
             for ((resource, amount) in def.inputsPerSec) {
-                rates[resource] = (rates[resource] ?: 0.0) - amount * work
+                rates[resource] = (rates[resource] ?: 0.0) - amount * work * need
             }
             for ((resource, amount) in def.outputsPerSec) {
                 rates[resource] = (rates[resource] ?: 0.0) + amount * work * boost
@@ -93,7 +95,7 @@ object BodyProductionStep {
                     def.powerProduced > 0.0 -> heatSpeed
                     def.storage > 0.0 -> 1.0
                     def.coolingProvided > 0.0 -> coolingShare(budget.districts[district])
-                    def.help > 0.0 -> speed
+                    def.help + def.saves > 0.0 -> speed
                     def.outputsPerSec.isEmpty() -> 0.0
                     else -> speed * (busy[pad.index] ?: 0.0)
                 }
@@ -109,7 +111,7 @@ object BodyProductionStep {
         val loads = mutableListOf<Workload>()
         advanceBody(body, state, deltaSec = 1.0) { job, done ->
             val made = job.def.outputsPerSec.mapValues { (_, rate) -> rate * done * job.boost }
-            loads += Workload(job.pad.index, made, job.def.inputsPerSec.mapValues { (_, rate) -> rate * done })
+            loads += Workload(job.pad.index, made, job.needs.mapValues { (_, rate) -> rate * done })
         }
         return loads
     }
@@ -128,7 +130,8 @@ object BodyProductionStep {
         val isReactor = pad.activeType == ModuleType.FUSION_REACTOR
         val throttle = if (isReactor || district == null) 1.0 else budget.throttleFor(district)
         val weather = Weather.workFactor(pad.activeType, body, state)
-        return Catalog.outputScale(pad.level, body.id) * throttle * weather * Overdrive.outputFactor(state, district)
+        val nature = weather * Deposits.workFactor(pad.activeType, body, pad.index)
+        return Catalog.outputScale(pad.level, body.id) * throttle * nature * Overdrive.outputFactor(state, district)
     }
 
     /** What one building could do in this tick. */
@@ -136,7 +139,9 @@ object BodyProductionStep {
         val pad: Pad,
         val def: ModuleDefinition,
         val work: Double,
-        val boost: Double
+        val boost: Double,
+        /** What it uses per second, after a Reclaimer has taken its share. */
+        val needs: Map<ResourceType, Double>
     ) {
         /** What there is room for. */
         var wanted = work
@@ -154,7 +159,9 @@ object BodyProductionStep {
             body.pads.filter { it.activeType == stage }.mapNotNull { pad ->
                 Evolutions.workingDef(pad)?.let { def ->
                     val work = workRate(body, pad, budget, state) * workSec
-                    Job(pad, def, work, DistrictLinks.outputMultiplier(body, pad.index))
+                    val need = DistrictLinks.inputMultiplier(body, pad.index)
+                    val needs = if (need < 1.0) def.inputsPerSec.mapValues { it.value * need } else def.inputsPerSec
+                    Job(pad, def, work, DistrictLinks.outputMultiplier(body, pad.index), needs)
                 }
             }
         }
@@ -179,7 +186,7 @@ object BodyProductionStep {
                 }
             for (job in jobs) {
                 job.wanted = job.work * (job.def.outputsPerSec.keys.maxOfOrNull { open.getValue(it) } ?: 1.0)
-                for ((resource, rate) in job.def.inputsPerSec) {
+                for ((resource, rate) in job.needs) {
                     taken[resource] = (taken[resource] ?: 0.0) + rate * job.wanted
                 }
             }
@@ -199,6 +206,7 @@ object BodyProductionStep {
         limitToRoom(body, stages)
         val pool = body.stockpiles.toMutableMap()
         val held = mutableMapOf<ResourceType, Double>()
+        val worked = mutableMapOf<Int, Double>()
         for (jobs in stages) {
             // Whatever makes a resource runs before anything that uses it, so all of this tick's output is in by now.
             for (resource in jobs.flatMap { it.def.inputsPerSec.keys }) {
@@ -209,6 +217,7 @@ object BodyProductionStep {
             }
             for (job in jobs) {
                 val done = run(job, pool, held)
+                worked[job.pad.index] = done / fullSpeed(body, job.pad)
                 if (job.work > 0.0) onRun(job, done)
             }
         }
@@ -219,8 +228,18 @@ object BodyProductionStep {
                 if (value.isNaN() || value < 0.0) 0.0 else min(value, limit)
             }
         val charge = min(body.charge, budget.batteryCapacity) + budget.batteryFlow * deltaSec
-        return body.copy(stockpiles = capped, charge = charge.coerceIn(0.0, budget.batteryCapacity))
+        return body.copy(
+            stockpiles = capped,
+            charge = charge.coerceIn(0.0, budget.batteryCapacity),
+            rocks = Deposits.advance(body, state, deltaSec, worked)
+        )
     }
+
+    /** What a miner gets done in a second when nothing holds it up, on the rock it has now. */
+    private fun fullSpeed(
+        body: BodyState,
+        pad: Pad
+    ): Double = Catalog.outputScale(pad.level, body.id) * Deposits.workFactor(pad.activeType, body, pad.index)
 
     /** Returns how much work the building got done with the materials there are. */
     private fun run(
@@ -229,13 +248,13 @@ object BodyProductionStep {
         held: Map<ResourceType, Double>
     ): Double {
         val fed =
-            job.def.inputsPerSec.entries.minOfOrNull { (resource, rate) ->
+            job.needs.entries.minOfOrNull { (resource, rate) ->
                 val needed = rate * job.wanted
                 val free = (pool[resource] ?: 0.0) - (held[resource] ?: 0.0)
                 if (needed <= 0.0) 1.0 else (free / needed).coerceIn(0.0, 1.0)
             } ?: 1.0
         val done = job.wanted * fed
-        for ((resource, rate) in job.def.inputsPerSec) {
+        for ((resource, rate) in job.needs) {
             pool[resource] = ((pool[resource] ?: 0.0) - rate * done).coerceAtLeast(0.0)
         }
         for ((resource, rate) in job.def.outputsPerSec) {

@@ -40,7 +40,9 @@ data class BodyState(
     /** What the batteries hold, in power for one second. */
     val charge: Double = 0.0,
     /** When the crew first set foot here. The first morning begins with it. */
-    val landedAtSec: Double = 0.0
+    val landedAtSec: Double = 0.0,
+    /** The rocks of the Belt somebody has dug in, by pad. All others are new. */
+    val rocks: Map<Int, Rock> = emptyMap()
 ) {
     fun stock(resource: ResourceType): Double = stockpiles[resource] ?: 0.0
 

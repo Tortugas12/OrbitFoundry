@@ -15,7 +15,11 @@ enum class DistrictId(val bodyId: BodyId) {
     MARS_DUNES(BodyId.MARS),
     MARS_CANYON(BodyId.MARS),
     MARS_WINDY_RIM(BodyId.MARS),
-    MARS_PORT(BodyId.MARS)
+    MARS_PORT(BodyId.MARS),
+    BELT_NEAR_ROCKS(BodyId.BELT),
+    BELT_WORKS(BodyId.BELT),
+    BELT_FAR_ROCKS(BodyId.BELT),
+    BELT_DOCK(BodyId.BELT)
 }
 
 data class DistrictDefinition(
@@ -29,7 +33,9 @@ data class DistrictDefinition(
     /** So high up that the sun never sets. */
     val isAlwaysSunny: Boolean = false,
     /** The wind carries this share of the cooling made here to every other open district. */
-    val windShare: Double = 0.0
+    val windShare: Double = 0.0,
+    /** Every pad sits on a rock of its own, see [Deposits]. */
+    val hasRocks: Boolean = false
 )
 
 object Districts {
@@ -40,9 +46,11 @@ object Districts {
             ModuleType.ALLOY_SMELTER,
             ModuleType.COMPONENT_FAB,
             ModuleType.HULL_SHIPYARD,
-            ModuleType.ROBOT_HUB
+            ModuleType.ROBOT_HUB,
+            ModuleType.RECLAIMER
         )
     private val power = setOf(ModuleType.SOLAR_ARRAY, ModuleType.FUSION_REACTOR, ModuleType.WIND_TURBINE)
+    private val mines = setOf(ModuleType.ORE_EXTRACTOR, ModuleType.TITANIUM_MINER)
     private val spaceport = setOf(ModuleType.FUEL_REFINERY, ModuleType.LAUNCH_PAD)
 
     private val definitions: Map<DistrictId, DistrictDefinition> =
@@ -116,6 +124,34 @@ object Districts {
                 fits = spaceport,
                 openCost = mapOf(ResourceType.COMPONENTS to 6_000.0, ResourceType.SILICA to 1_000.0),
                 after = DistrictId.MARS_WINDY_RIM
+            ),
+            DistrictDefinition(
+                id = DistrictId.BELT_NEAR_ROCKS,
+                padCount = 5,
+                fits = mines,
+                hasRocks = true
+            ),
+            DistrictDefinition(
+                id = DistrictId.BELT_WORKS,
+                padCount = 4,
+                fits = industry,
+                openCost = mapOf(ResourceType.ALLOYS to 1_500.0, ResourceType.COMPONENTS to 400.0),
+                after = DistrictId.BELT_NEAR_ROCKS
+            ),
+            DistrictDefinition(
+                id = DistrictId.BELT_DOCK,
+                padCount = 4,
+                fits = spaceport + power + ModuleType.RADIATOR_FIN,
+                openCost = mapOf(ResourceType.ALLOYS to 7_000.0, ResourceType.TITANIUM to 400.0),
+                after = DistrictId.BELT_WORKS
+            ),
+            DistrictDefinition(
+                id = DistrictId.BELT_FAR_ROCKS,
+                padCount = 4,
+                fits = mines,
+                openCost = mapOf(ResourceType.COMPONENTS to 9_000.0, ResourceType.TITANIUM to 1_500.0),
+                after = DistrictId.BELT_DOCK,
+                hasRocks = true
             )
         ).associateBy { it.id }
 
@@ -218,23 +254,50 @@ object DistrictLinks {
     fun helpBonus(
         body: BodyState,
         padIndex: Int
-    ): Double {
-        val isFactory = body.pads.getOrNull(padIndex)?.let { Evolutions.workingDef(it) }?.outputsPerSec?.isNotEmpty()
-        if (isFactory != true) return 0.0
-        val district = Districts.districtOf(body.id, padIndex)
-        return body.pads.maxOf { hub ->
-            val def = if (hub.activeType == ModuleType.ROBOT_HUB) Evolutions.workingDef(hub) else null
-            val reaches = def != null && (def.helpsEverywhere || Districts.districtOf(body.id, hub.index) == district)
-            if (reaches) helpOf(body, hub) else 0.0
-        }
-    }
+    ): Double = strongest(body, padIndex, ModuleType.ROBOT_HUB) { helpOf(body, it) }
 
     fun helpOf(
         body: BodyState,
         hub: Pad
+    ): Double = grown(body, hub, Evolutions.workingDef(hub)?.help ?: 0.0)
+
+    /** How much of its goods a factory still needs next to the best Reclaimer. */
+    fun inputMultiplier(
+        body: BodyState,
+        padIndex: Int
+    ): Double = 1.0 - strongest(body, padIndex, ModuleType.RECLAIMER) { savingOf(body, it) }
+
+    /** The share of its goods a factory saves next to this Reclaimer. It grows with the level but never reaches 1. */
+    fun savingOf(
+        body: BodyState,
+        reclaimer: Pad
     ): Double {
-        val help = Evolutions.workingDef(hub)?.help ?: 0.0
-        return help * (1.0 + (hub.level - 1) * HELP_STEP) * (1.0 + fitBonus(body, hub.index))
+        val strength = grown(body, reclaimer, Evolutions.workingDef(reclaimer)?.saves ?: 0.0)
+        return strength / (1.0 + strength)
+    }
+
+    private fun grown(
+        body: BodyState,
+        pad: Pad,
+        first: Double
+    ): Double = first * (1.0 + (pad.level - 1) * HELP_STEP) * (1.0 + fitBonus(body, pad.index))
+
+    /** What the best helper of one kind in reach does for a factory. */
+    private fun strongest(
+        body: BodyState,
+        padIndex: Int,
+        helper: ModuleType,
+        strengthOf: (Pad) -> Double
+    ): Double {
+        val helpers = body.pads.filter { it.activeType == helper }
+        if (helpers.isEmpty()) return 0.0
+        val isFactory = body.pads.getOrNull(padIndex)?.let { Evolutions.workingDef(it) }?.outputsPerSec?.isNotEmpty()
+        if (isFactory != true) return 0.0
+        val district = Districts.districtOf(body.id, padIndex)
+        return helpers.maxOf { pad ->
+            val isNear = Districts.districtOf(body.id, pad.index) == district
+            if (isNear || Evolutions.workingDef(pad)?.helpsEverywhere == true) strengthOf(pad) else 0.0
+        }
     }
 
     fun outputMultiplier(

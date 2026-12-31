@@ -8,7 +8,7 @@ object Landing {
         /** Enough for a first extractor, a first factory and the next district. The rest can follow from home. */
         val kit: Map<ResourceType, Double>,
         /** What the crew learns by getting there. */
-        val teaches: TechId
+        val teaches: TechId? = null
     )
 
     private val arrivals =
@@ -31,6 +31,17 @@ object Landing {
                         ResourceType.HELIUM3 to 300.0
                     ),
                 teaches = TechId.WIND_POWER
+            ),
+            Arrival(
+                world = BodyId.BELT,
+                project = ProjectId.BELT_LANDING,
+                kit =
+                    mapOf(
+                        ResourceType.ORE to 4_000.0,
+                        ResourceType.ALLOYS to 5_000.0,
+                        ResourceType.COMPONENTS to 1_600.0,
+                        ResourceType.HELIUM3 to 600.0
+                    )
             )
         )
 
@@ -61,7 +72,7 @@ object Landing {
                 silo = CommonSilo.start.copy(shares = CommonSilo.evenShares(arrival.kit.keys)),
                 landedAtSec = state.simTimeSec
             )
-        val learned = state.withBody(settled).copy(knowledge = state.knowledge + arrival.teaches)
+        val learned = state.withBody(settled).copy(knowledge = state.knowledge + setOfNotNull(arrival.teaches))
         return makeRoomAtHome(learned, arrival.world)
     }
 

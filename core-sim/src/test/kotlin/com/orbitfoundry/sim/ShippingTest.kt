@@ -75,6 +75,19 @@ class ShippingTest {
     }
 
     @Test
+    fun `ships leave a project what it waits for, unless the player says otherwise`() {
+        val price = Projects.def(ProjectId.MARS_LANDING).deliveries.first()
+        val nearly = price.mapValues { it.value - 1.0 }
+        val calm = quiet(earthStock = nearly + (ResourceType.FUEL to 20_000.0))
+        val waiting = JourneyState(calm.journey.projects + (ProjectId.FUSION to ProjectState(3, isDone = true)))
+        val start = calm.copy(journey = JourneyState(waiting.projects + (ProjectId.MARS_LANDING to ProjectState())))
+        assertEquals(ProjectId.MARS_LANDING, Projects.current(start, BodyId.EARTH))
+        assertTrue(SimulationEngine.step(start, 1.0).state.shuttles.none { it.resource == ResourceType.ALLOYS })
+        val chosen = TestStates.send(start, SimInputEvent.SendFirst(alloys)).state
+        assertEquals(ResourceType.ALLOYS, SimulationEngine.step(chosen, 1.0).state.shuttles.single().resource)
+    }
+
+    @Test
     fun `a world keeps most of its own goods and never asks for more than it has space for`() {
         val start = quiet(earthStock = mapOf(ResourceType.ALLOYS to 100.0, ResourceType.FUEL to 1_000.0))
         val flown = SimulationEngine.step(start, 1.0).state

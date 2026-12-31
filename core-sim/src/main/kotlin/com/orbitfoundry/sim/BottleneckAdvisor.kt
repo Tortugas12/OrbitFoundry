@@ -9,6 +9,9 @@ sealed interface Problem {
 
     data class Overheating(val district: DistrictId) : Problem
 
+    /** The rock under this miner is nearly empty while there is a new one nobody digs in. */
+    data class EmptyRock(val padIndex: Int, val miner: ModuleType) : Problem
+
     data class MissingInput(val consumer: ModuleType, val resource: ResourceType) : Problem
 
     /** Something makes it, but the common silo has no space for it. */
@@ -56,7 +59,7 @@ object BottleneckAdvisor {
             budget.powerRatio < 1.0 && budget.powerRatio <= (hottest?.thermalRatio ?: 1.0) -> Problem.LowPower
             hottest != null -> Problem.Overheating(hottest.id)
             Nights.isHardTime(body, state) && Nights.slowsDown(body, calm) -> Problem.DarkNight
-            else -> missingInput(body, calm) ?: storageTooSmall(body, calm)
+            else -> Deposits.problemOf(body) ?: missingInput(body, calm) ?: storageTooSmall(body, calm)
         }
     }
 
@@ -126,6 +129,8 @@ object BottleneckAdvisor {
             }
             is Problem.MissingInput ->
                 Catalog.producerOf(problem.resource)?.let { addOrRaise(body, it, body.freePads(), false) }.orEmpty()
+            is Problem.EmptyRock ->
+                Deposits.freshPads(body).map { SimInputEvent.MoveModule(body.id, problem.padIndex, it.index) }
             is Problem.NoSpace -> {
                 val fairShare = CommonSilo.capacity(body.silo) / body.silo.shares.size
                 roomier(body, state, problem.resource, fairShare)
@@ -190,6 +195,7 @@ object BottleneckAdvisor {
                 lift(effect.heat[problem.district], others + listOfNotNull(effect.power))
             }
             is Problem.MissingInput -> effect.rates[problem.resource] ?: 0.0
+            is Problem.EmptyRock -> Deposits.gainOf(effect, problem.miner)
             // A bigger silo gives a resource without any space nothing yet, but then others can spare some. It only
             // comes up when they can't now, so it counts for less than the smallest split worth making.
             is Problem.NoSpace -> (effect.space[problem.resource] ?: 0.0) + effect.storage * LATER_SPACE

@@ -16,6 +16,8 @@ data class BodyDefinition(
     val hasNights: Boolean = false,
     /** Dust storms come and go, see [Weather]. */
     val hasStorms: Boolean = false,
+    /** Its districts lie on rocks that run low, see [Deposits]. */
+    val hasRocks: Boolean = false,
     /** What wind turbines get in calm weather. 0 where there is no air. */
     val windMultiplier: Double = 0.0,
     /** Machines get better with every new world. Everything one makes and works through grows by this. */
@@ -51,6 +53,8 @@ data class ModuleDefinition(
     val worlds: Set<BodyId> = BodyId.entries.toSet(),
     /** Every other factory in its district makes this much more, without using more. The best one counts. */
     val help: Double = 0.0,
+    /** Every other factory in its district needs about this much less. The best one counts. */
+    val saves: Double = 0.0,
     /** Helps every open district of its world. */
     val helpsEverywhere: Boolean = false
 )
@@ -111,6 +115,17 @@ object Catalog {
                     windMultiplier = 0.6,
                     machineScale = 2.2,
                     machineUse = 1.7
+                ),
+            BodyId.BELT to
+                BodyDefinition(
+                    id = BodyId.BELT,
+                    solarMultiplier = 0.45,
+                    coolingMultiplier = 0.75,
+                    launchFuelMultiplier = 0.4,
+                    payloadMultiplier = 1.5,
+                    hasRocks = true,
+                    machineScale = 3.2,
+                    machineUse = 2.2
                 )
         )
 
@@ -224,6 +239,22 @@ object Catalog {
                 heatGenerated = 4.0,
                 requires = TechId.ROBOTICS,
                 help = 0.15
+            ),
+            ModuleDefinition(
+                type = ModuleType.TITANIUM_MINER,
+                baseCost = mapOf(ResourceType.ALLOYS to 120.0, ResourceType.COMPONENTS to 50.0),
+                powerDemand = 7.0,
+                heatGenerated = 3.0,
+                outputsPerSec = mapOf(ResourceType.TITANIUM to 0.25),
+                worlds = setOf(BodyId.BELT)
+            ),
+            ModuleDefinition(
+                type = ModuleType.RECLAIMER,
+                baseCost = mapOf(ResourceType.COMPONENTS to 100.0, ResourceType.TITANIUM to 60.0),
+                powerDemand = 7.0,
+                heatGenerated = 4.0,
+                requires = TechId.RECYCLING,
+                saves = 0.25
             )
         ).associateBy { it.type }
 

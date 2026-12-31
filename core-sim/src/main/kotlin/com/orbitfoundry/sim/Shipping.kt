@@ -229,9 +229,13 @@ object Shipping {
         val requests = requests(state)
         val possible =
             requests.filter { it.key.target != from && !it.isPaused && canSpare(from, it.key.resource, requests) }
+        val saved = savedForProject(state, from)
         val load =
             possible.firstNotNullOfOrNull { request ->
-                val spare = (source.stock(request.key.resource) - fuel) * MAX_STOCK_SHARE
+                val resource = request.key.resource
+                // What the player puts first goes out even while a project waits for it.
+                val kept = if (request.key == state.shipping.first.firstOrNull()) 0.0 else saved[resource] ?: 0.0
+                val spare = minOf((source.stock(resource) - fuel) * MAX_STOCK_SHARE, source.stock(resource) - kept)
                 val amount = minOf(capacity, request.missing, spare)
                 val enough = min(request.missing, capacity * WORTH_FLYING).coerceAtLeast(SMALLEST_LOAD)
                 if (amount >= enough) request.key to amount else null
@@ -254,3 +258,9 @@ object Shipping {
             .copy(shuttles = state.shuttles + shuttle, nextShuttleSeq = state.nextShuttleSeq + 1L)
     }
 }
+
+/** Other worlds would otherwise carry off the goods that a project here is waiting for. */
+private fun savedForProject(
+    state: GameState,
+    world: BodyId
+): Map<ResourceType, Double> = Projects.current(state, world)?.let { Projects.nextDelivery(state, it) }.orEmpty()

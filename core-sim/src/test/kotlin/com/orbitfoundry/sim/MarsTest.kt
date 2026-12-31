@@ -222,7 +222,7 @@ class MarsTest {
     @Test
     fun `a save from before Mars gets the new world`() {
         val state = TestStates.populated()
-        val old = state.copy(bodies = state.bodies - BodyId.MARS)
+        val old = state.copy(bodies = state.bodies.filterKeys { it < BodyId.MARS })
         val read = SaveCodec.decode(SaveCodec.encode(old))
         assertFalse(read.mars().unlocked)
         assertEquals(state.body(BodyId.MOON).pads, read.body(BodyId.MOON).pads)

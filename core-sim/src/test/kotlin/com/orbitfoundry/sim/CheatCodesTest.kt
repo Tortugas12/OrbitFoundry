@@ -61,13 +61,30 @@ class CheatCodesTest {
     @Test
     fun `Mars and the robots can be reached in one go`() {
         val mars = start.enter("MARS")
-        assertTrue(BodyId.entries.all { mars.body(it).unlocked })
+        assertEquals(BodyId.entries - BodyId.BELT, BodyId.entries.filter { mars.body(it).unlocked })
         assertTrue("the Moon is built", mars.body(BodyId.MOON).freePads().isEmpty())
         assertEquals(1, mars.body(BodyId.MARS).builtPads().size)
         val robots = start.enter("ROBOTS")
-        for (world in BodyId.entries) assertTrue(Catalog.isAvailable(ModuleType.ROBOT_HUB, world, robots))
+        assertTrue(BodyId.entries.all { Catalog.isAvailable(ModuleType.ROBOT_HUB, it, robots) })
         assertTrue(robots.body(BodyId.EARTH).stock(ResourceType.SILICA) > 0.0)
         assertTrue(robots.enter("LEVEL 25").body(BodyId.MOON).builtPads().all { it.level == Catalog.MAX_LEVEL })
+    }
+
+    @Test
+    fun `the Belt and the Reclaimers can be reached in one go`() {
+        val belt = start.enter("BELT")
+        assertTrue(BodyId.entries.all { belt.body(it).unlocked })
+        assertTrue("Mars is built", belt.body(BodyId.MARS).freePads().isEmpty())
+        val mars = belt.body(BodyId.MARS)
+        val budget = ThrottleCalculator.computeBodyBudget(mars, belt)
+        val speeds = mars.openDistricts.associateWith { budget.throttleFor(it) }
+        assertTrue("Mars runs: $speeds", speeds.values.all { it > 0.6 })
+        assertFalse(Catalog.isAvailable(ModuleType.RECLAIMER, BodyId.EARTH, belt))
+        val state = start.enter("RECLAIMERS")
+        assertTrue(BodyId.entries.all { Catalog.isAvailable(ModuleType.RECLAIMER, it, state) })
+        assertTrue(state.body(BodyId.EARTH).stock(ResourceType.TITANIUM) > 0.0)
+        // The probe is still to be built, from what the first old rock teaches.
+        assertFalse(state.journey.isDone(ProjectId.PROSPECTOR))
     }
 
     @Test
@@ -96,7 +113,7 @@ class CheatCodesTest {
 
     @Test
     fun `anything else changes nothing`() {
-        for (code in listOf("", "BELT", "LEVEL", "LEVEL 0", "LEVEL 26", "10")) {
+        for (code in listOf("", "EUROPA", "LEVEL", "LEVEL 0", "LEVEL 26", "10")) {
             val result = TestStates.send(start, SimInputEvent.EnterCode(code))
             assertEquals(code, RejectionReason.UNKNOWN_CODE, TestStates.rejection(result))
             assertEquals(code, SimulationEngine.step(start, 0.0).state, result.state)

@@ -23,7 +23,9 @@ data class BuildingReport(
     /** For a Launch Pad, what one ship carries. */
     val cargo: Double = 0.0,
     /** For a Robot Hub, how much more the factories in reach make. */
-    val help: Double = 0.0
+    val help: Double = 0.0,
+    /** For a Reclaimer, how much less the factories in reach need. */
+    val saves: Double = 0.0
 ) {
     companion object {
         private const val NEARLY = 0.99
@@ -44,7 +46,8 @@ data class BuildingReport(
             val work = BodyProductionStep.workloads(body, state).firstOrNull { it.padIndex == padIndex }
             val scale =
                 Catalog.outputScale(pad.level, bodyId) * Overdrive.outputFactor(state, district) *
-                    Weather.workFactor(pad.activeType, body, state)
+                    Weather.workFactor(pad.activeType, body, state) *
+                    Deposits.workFactor(pad.activeType, body, padIndex)
             val boost = DistrictLinks.outputMultiplier(body, padIndex)
             val possible = def.outputsPerSec.mapValues { (_, rate) -> rate * scale * boost }
             val made = possible.mapValues { (resource, _) -> work?.made?.get(resource) ?: 0.0 }
@@ -67,7 +70,8 @@ data class BuildingReport(
                     },
                 storage = load.storage,
                 cargo = Shipping.cargoOf(body, pad),
-                help = DistrictLinks.helpOf(body, pad)
+                help = DistrictLinks.helpOf(body, pad),
+                saves = DistrictLinks.savingOf(body, pad)
             )
         }
 

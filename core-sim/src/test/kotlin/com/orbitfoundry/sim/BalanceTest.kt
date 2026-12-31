@@ -88,7 +88,7 @@ class BalanceTest {
             EvolutionPerk.entries.map { if (perk == it) 1.0 else 0.0 } +
             listOf(def.powerProduced, -def.powerDemand, -def.heatGenerated, def.coolingProvided) +
             listOf(def.coolingProvided * def.sharedCooling, def.storage, launches, perFuel) +
-            listOf(def.help, if (def.helpsEverywhere) 1.0 else 0.0)
+            listOf(def.help, def.saves, if (def.helpsEverywhere) 1.0 else 0.0)
     }
 
     @Test

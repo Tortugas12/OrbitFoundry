@@ -79,6 +79,17 @@ object GoalTracker {
             Step.Open(DistrictId.MARS_PORT)
         )
 
+    private val beltRoad: List<Step> =
+        listOf(
+            Step.Build(ModuleType.TITANIUM_MINER),
+            Step.Build(ModuleType.ORE_EXTRACTOR),
+            Step.Open(DistrictId.BELT_WORKS),
+            Step.Build(ModuleType.ALLOY_SMELTER),
+            Step.Open(DistrictId.BELT_DOCK),
+            Step.Build(ModuleType.LAUNCH_PAD),
+            Step.Open(DistrictId.BELT_FAR_ROCKS)
+        )
+
     /**
      * The next step on one world. Follows from the state alone, so nothing has to be saved and no goal can be missed.
      */
@@ -94,6 +105,7 @@ object GoalTracker {
                 BodyId.EARTH -> earthRoad + listOfNotNull(port)
                 BodyId.MOON -> moonRoad
                 BodyId.MARS -> marsRoad
+                BodyId.BELT -> beltRoad
             }
         val project = Projects.current(state, bodyId)
         return road.firstNotNullOfOrNull { step ->

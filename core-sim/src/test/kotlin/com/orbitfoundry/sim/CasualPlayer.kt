@@ -192,7 +192,12 @@ class CasualPlayer(
         val project = current?.let { Projects.nextDelivery(state, it) }
         val goal = Districts.nextToOpen(body)?.openCost ?: project.orEmpty()
         val cost = ActionProcessor.costOf(state, upgrade)
-        return cost.none { (resource, amount) -> amount > (goal[resource] ?: Double.MAX_VALUE) * SAVING_SHARE }
+        val isFar = state.body(BodyId.MOON).unlocked
+        return cost.none { (resource, amount) ->
+            // By the time they fly to other planets, people know what takes long and save for it.
+            val isShort = isFar && body.stock(resource) < (goal[resource] ?: 0.0) + amount
+            amount > (goal[resource] ?: Double.MAX_VALUE) * if (isShort) TIGHT_SHARE else SAVING_SHARE
+        }
     }
 
     private fun wishlistOf(world: BodyId): List<ModuleType> =
@@ -201,6 +206,7 @@ class CasualPlayer(
                 if (TechId.ROCKETRY in state.knowledge) listOf(ModuleType.LAUNCH_PAD) + wishlist else wishlist
             BodyId.MOON -> moonWishlist
             BodyId.MARS -> marsWishlist
+            BodyId.BELT -> beltWishlist
         }
 
     companion object {
@@ -209,6 +215,7 @@ class CasualPlayer(
         private const val DAY_SEC = 86_400.0
         private const val ACTIONS_PER_MINUTE = 3
         private const val SAVING_SHARE = 0.25
+        private const val TIGHT_SHARE = 0.1
         private const val CARELESS_LIMIT = 0.5
 
         /** Finishing the chain is worth a small slowdown. */
@@ -223,6 +230,15 @@ class CasualPlayer(
                 ModuleType.LAUNCH_PAD,
                 ModuleType.COMPONENT_FAB,
                 ModuleType.FUEL_REFINERY
+            )
+
+        private val beltWishlist =
+            listOf(
+                ModuleType.ORE_EXTRACTOR,
+                ModuleType.TITANIUM_MINER,
+                ModuleType.ALLOY_SMELTER,
+                ModuleType.LAUNCH_PAD,
+                ModuleType.COMPONENT_FAB
             )
 
         private val moonWishlist =

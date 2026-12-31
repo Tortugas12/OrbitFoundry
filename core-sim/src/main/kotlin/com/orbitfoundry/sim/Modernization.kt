@@ -17,7 +17,11 @@ object Modernization {
 
     /** What each new world adds, in the order the crew gets there. */
     private val materials: List<Pair<BodyId, ResourceType>> =
-        listOf(BodyId.MOON to ResourceType.HELIUM3, BodyId.MARS to ResourceType.SILICA)
+        listOf(
+            BodyId.MOON to ResourceType.HELIUM3,
+            BodyId.MARS to ResourceType.SILICA,
+            BodyId.BELT to ResourceType.TITANIUM
+        )
 
     fun costForLevel(
         type: ModuleType,

@@ -14,7 +14,10 @@ enum class ProjectId {
     FUSION,
     MARS_LANDING,
     WEATHER_MAST,
-    ROBOTICS
+    ROBOTICS,
+    BELT_LANDING,
+    PROSPECTOR,
+    RECYCLING
 }
 
 data class ProjectDefinition(
@@ -57,7 +60,12 @@ object Projects {
     private const val CURIOUS_LEVEL = 3
 
     /** What the crew knows once a project is done. */
-    private val teaches = mapOf(ProjectId.FUSION to TechId.FUSION, ProjectId.ROBOTICS to TechId.ROBOTICS)
+    private val teaches =
+        mapOf(
+            ProjectId.FUSION to TechId.FUSION,
+            ProjectId.ROBOTICS to TechId.ROBOTICS,
+            ProjectId.RECYCLING to TechId.RECYCLING
+        )
 
     private val definitions: Map<ProjectId, ProjectDefinition> =
         listOf(
@@ -132,9 +140,9 @@ object Projects {
                 district = DistrictId.EARTH_SPACEPORT,
                 deliveries =
                     listOf(
-                        mapOf(ResourceType.ALLOYS to 80_000.0),
-                        mapOf(ResourceType.COMPONENTS to 35_000.0),
-                        mapOf(ResourceType.HULLS to 20_000.0),
+                        mapOf(ResourceType.ALLOYS to 65_000.0),
+                        mapOf(ResourceType.COMPONENTS to 30_000.0),
+                        mapOf(ResourceType.HULLS to 16_000.0),
                         mapOf(ResourceType.FUEL to 40_000.0, ResourceType.HELIUM3 to 4_000.0)
                     ),
                 after = ProjectId.FUSION
@@ -156,11 +164,46 @@ object Projects {
                 deliveries =
                     listOf(
                         mapOf(ResourceType.SILICA to 400.0),
-                        mapOf(ResourceType.ALLOYS to 60_000.0, ResourceType.COMPONENTS to 40_000.0),
-                        mapOf(ResourceType.SILICA to 2_500.0, ResourceType.HULLS to 10_000.0)
+                        mapOf(ResourceType.ALLOYS to 45_000.0, ResourceType.COMPONENTS to 24_000.0),
+                        mapOf(ResourceType.SILICA to 2_500.0, ResourceType.HULLS to 8_000.0)
                     ),
                 hasLaunch = false,
                 after = ProjectId.MARS_LANDING
+            ),
+            ProjectDefinition(
+                id = ProjectId.BELT_LANDING,
+                district = DistrictId.EARTH_SPACEPORT,
+                deliveries =
+                    listOf(
+                        mapOf(ResourceType.ALLOYS to 80_000.0),
+                        mapOf(ResourceType.COMPONENTS to 36_000.0, ResourceType.SILICA to 3_000.0),
+                        mapOf(ResourceType.HULLS to 20_000.0),
+                        mapOf(ResourceType.FUEL to 50_000.0, ResourceType.HELIUM3 to 4_000.0)
+                    ),
+                after = ProjectId.ROBOTICS
+            ),
+            ProjectDefinition(
+                id = ProjectId.PROSPECTOR,
+                district = DistrictId.BELT_NEAR_ROCKS,
+                deliveries =
+                    listOf(
+                        mapOf(ResourceType.ALLOYS to 6_000.0, ResourceType.COMPONENTS to 1_600.0),
+                        mapOf(ResourceType.TITANIUM to 800.0)
+                    ),
+                hasLaunch = false,
+                after = ProjectId.BELT_LANDING
+            ),
+            ProjectDefinition(
+                id = ProjectId.RECYCLING,
+                district = DistrictId.EARTH_FOUNDRY_ROW,
+                deliveries =
+                    listOf(
+                        mapOf(ResourceType.TITANIUM to 600.0),
+                        mapOf(ResourceType.ALLOYS to 80_000.0, ResourceType.COMPONENTS to 40_000.0),
+                        mapOf(ResourceType.TITANIUM to 3_000.0, ResourceType.HULLS to 10_000.0)
+                    ),
+                hasLaunch = false,
+                after = ProjectId.BELT_LANDING
             )
         ).associateBy { it.id }
 
@@ -227,7 +270,9 @@ object Projects {
             ProjectId.FUSION -> Nights.hasSeenDark(state.body(BodyId.MOON), state)
             ProjectId.WEATHER_MAST -> Weather.hasSeenStorm(state.body(BodyId.MARS), state)
             ProjectId.ROBOTICS -> state.body(BodyId.MARS).stock(ResourceType.SILICA) >= 1.0
-            ProjectId.TEST_ROCKET, ProjectId.SATELLITE, ProjectId.MARS_LANDING ->
+            ProjectId.PROSPECTOR -> Deposits.hasSeenOldRock(state.body(BodyId.BELT))
+            ProjectId.RECYCLING -> state.body(BodyId.BELT).stock(ResourceType.TITANIUM) >= 1.0
+            ProjectId.TEST_ROCKET, ProjectId.SATELLITE, ProjectId.MARS_LANDING, ProjectId.BELT_LANDING ->
                 after != null && state.journey.isDone(after)
         }
     }

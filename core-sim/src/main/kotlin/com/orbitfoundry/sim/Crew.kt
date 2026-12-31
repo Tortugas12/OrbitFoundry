@@ -47,7 +47,14 @@ enum class CrewLine(val speaker: CrewMember) {
     FIRST_SILICA(CrewMember.DOT),
     MAST_DONE(CrewMember.ELLIS),
     ROBOTS_IDEA(CrewMember.ELLIS),
-    ROBOTS_DONE(CrewMember.DOT)
+    ROBOTS_DONE(CrewMember.DOT),
+    BELT_IDEA(CrewMember.JUNO),
+    BELT_DONE(CrewMember.JUNO),
+    FIRST_OLD_ROCK(CrewMember.ELLIS),
+    FIRST_TITANIUM(CrewMember.DOT),
+    PROSPECTOR_DONE(CrewMember.JUNO),
+    RECYCLING_IDEA(CrewMember.DOT),
+    RECYCLING_DONE(CrewMember.ELLIS)
 }
 
 /** Which lines have been said, oldest first, so they can be read again. */
@@ -138,6 +145,24 @@ object Crew {
             CrewLine.MAST_DONE -> journey.isDone(ProjectId.WEATHER_MAST)
             CrewLine.ROBOTS_IDEA -> journey.isKnown(ProjectId.ROBOTICS)
             CrewLine.ROBOTS_DONE -> journey.isDone(ProjectId.ROBOTICS)
+            else -> isBeltLineDue(state, line)
+        }
+    }
+
+    private fun isBeltLineDue(
+        state: GameState,
+        line: CrewLine
+    ): Boolean {
+        val journey = state.journey
+        val belt = state.body(BodyId.BELT)
+        return when (line) {
+            CrewLine.BELT_IDEA -> journey.isKnown(ProjectId.BELT_LANDING)
+            CrewLine.BELT_DONE -> journey.isDone(ProjectId.BELT_LANDING)
+            CrewLine.FIRST_OLD_ROCK -> Deposits.hasSeenOldRock(belt)
+            CrewLine.FIRST_TITANIUM -> belt.stock(ResourceType.TITANIUM) >= 1.0
+            CrewLine.PROSPECTOR_DONE -> journey.isDone(ProjectId.PROSPECTOR)
+            CrewLine.RECYCLING_IDEA -> journey.isKnown(ProjectId.RECYCLING)
+            CrewLine.RECYCLING_DONE -> journey.isDone(ProjectId.RECYCLING)
             else -> false
         }
     }

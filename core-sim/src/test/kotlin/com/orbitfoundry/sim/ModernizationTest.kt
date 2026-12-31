@@ -35,18 +35,21 @@ class ModernizationTest {
     @Test
     fun `from level 11 on every world takes what the newer ones have, one after the other`() {
         val silica = ResourceType.SILICA
+        val titanium = ResourceType.TITANIUM
         for (level in 1..Catalog.MAX_LEVEL) {
             val plain = Catalog.moduleCostForLevel(extractor, level)
             for (world in BodyId.entries) {
                 val wanted =
                     when {
-                        level <= 10 || world == BodyId.MARS -> null
+                        level <= 10 || world == BodyId.BELT -> null
                         world == BodyId.EARTH && level <= 14 -> helium
-                        else -> silica
+                        world == BodyId.EARTH && level <= 18 -> silica
+                        world == BodyId.MOON && level <= 14 -> silica
+                        else -> titanium
                     }
                 val cost = Modernization.costForLevel(extractor, level, world)
                 assertEquals("$world level $level", setOfNotNull(wanted), cost.keys - plain.keys)
-                assertEquals("the rest stays the same", plain, cost - helium - silica)
+                assertEquals("the rest stays the same", plain, cost - helium - silica - titanium)
                 val silo = Modernization.siloCostForLevel(level, world).keys - CommonSilo.costForLevel(level).keys
                 assertEquals(setOfNotNull(wanted), silo)
             }
