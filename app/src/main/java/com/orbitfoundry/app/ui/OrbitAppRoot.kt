@@ -166,6 +166,9 @@ private fun AdaptiveGameScaffold(
         val scale = DisplayScale.forWindow(maxWidth, maxHeight, uiState.gameState.settings.displaySize)
         val isNarrow = WindowLayout.forWidth(maxWidth / scale) == WindowLayout.BOTTOM_SHEET
         val stage = remember { SupplyStage() }
+        val tabs: @Composable (Modifier) -> Unit = {
+            GameTabs(uiState.gameState, uiState.selectedBody, uiState.tab, viewModel.navigation::selectTab, it)
+        }
         ScaledDisplay(scale) {
             Column(modifier = Modifier.fillMaxSize()) {
                 TopHudBar(
@@ -176,7 +179,7 @@ private fun AdaptiveGameScaffold(
                     onTriggerOverdrive = { pushSelectedDistrict(viewModel) },
                     onOpenSettings = { viewModel.openOverlay(ActiveOverlay.SETTINGS) },
                     onOpenSilo = { openSilo(viewModel) },
-                    tabs = { GameTabs(uiState.gameState, uiState.tab, viewModel.navigation::selectTab) }
+                    tabs = { tabs(Modifier) }
                 )
                 val area = Modifier.weight(1f).fillMaxWidth()
                 when (uiState.tab) {
@@ -192,7 +195,7 @@ private fun AdaptiveGameScaffold(
                 }
                 if (isNarrow) {
                     val bar = Modifier.fillMaxWidth()
-                    GameTabs(uiState.gameState, uiState.tab, viewModel.navigation::selectTab, bar)
+                    tabs(bar)
                 }
             }
             SupplyGains(uiState.lastCatch, stage, uiState.gameState.settings.numberFormatMode)

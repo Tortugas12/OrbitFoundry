@@ -70,6 +70,7 @@ class OrbitFoundryInstrumentedTest {
     fun launchesWithTheSceneTheBarAndAGoal() {
         composeRule.onNodeWithTag(OrbitTestTags.TOP_HUD).assertIsDisplayed()
         composeRule.onNodeWithTag(OrbitTestTags.SCENE).assertIsDisplayed()
+        composeRule.onNodeWithTag(OrbitTestTags.DATE_SIGN).assertIsDisplayed()
         composeRule.onNodeWithTag(OrbitTestTags.GOAL_PILL).assertIsDisplayed()
         composeRule.onNodeWithTag(OrbitTestTags.PAD_PANEL).assertDoesNotExist()
     }

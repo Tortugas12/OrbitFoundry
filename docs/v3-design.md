@@ -136,6 +136,9 @@ Factories leave enough stock in place to afford the next level of whatever makes
   on phones.
 - The game draws the ground and the pads itself (`core-ui/.../scene`), so they fit every window. The camera cannot show
   past the edge of the scene.
+- On Earth one hour of play is one day (`GameClock`). The sky, the light and the lamps follow it in every theme, and a
+  sign on the horizon shows the day and the time. It is for looks only: nothing in the factory depends on it. Like the
+  factory, the clock runs on for up to 12 hours while the player is away.
 - The top bar shows power made and needed, in words and as a bar: filled up to what is made, with a pointer at what is
   needed. What is missing is hatched. The scale grows in steps (100, 250, 500 MW and so on). Cards show where both
   would move.

@@ -82,7 +82,11 @@ data class SceneView(
     val connectedPads: Set<Int> = emptySet(),
     /** While a building is being moved, every pad it can go to is lit. */
     val isMoving: Boolean = false,
-    val site: ProjectSite? = null
+    val site: ProjectSite? = null,
+    /** Null on a world without a day of its own. */
+    val light: DayLight? = null,
+    /** The day and the time, for the sign in the sky. */
+    val dateText: String? = null
 )
 
 /** Values that change from frame to frame. */
@@ -159,11 +163,25 @@ fun DrawScope.drawSceneLife(
     tools: SceneTools
 ) {
     val tokens = tools.tokens
-    if (motion.launch != null) {
-        drawLaunch(motion.launch, layout, motion.clock.seconds, tokens)
-    } else if (view.site != null) {
-        drawSite(view.site, layout, tokens)
-    }
+    if (motion.launch != null) drawLaunch(motion.launch, layout, motion.clock.seconds, tokens)
+    inLight(layout, view.light) { drawFactory(layout, view, motion, tools) }
+    view.light?.let { drawLamps(layout, view, it) }
+    drawBuildersAtWork(layout, motion.growth, tools.art)
+    // Last and in full light, so that they can always be read.
+    drawMarks(layout, view, motion, tools)
+    for (plot in layout.plots) drawSign(plot, view.districts.first { it.id == plot.id }, tools.text, tokens)
+    if (view.dateText != null) drawDateSign(view.dateText, layout, tools.text, tokens)
+}
+
+/** Everything that the light of the hour falls on. */
+private fun DrawScope.drawFactory(
+    layout: SceneLayout,
+    view: SceneView,
+    motion: SceneMotion,
+    tools: SceneTools
+) {
+    val tokens = marksOnGround(view.light, tools.tokens)
+    if (motion.launch == null && view.site != null) drawSite(view.site, layout, tokens)
     for (plot in layout.plots) {
         drawDistrictFrame(plot, view.districts.first { it.id == plot.id }, view.selectedDistrict == plot.id, tokens)
     }
@@ -173,9 +191,28 @@ fun DrawScope.drawSceneLife(
     drawSilo(layout, view, motion, tools)
     drawBelts(tools, isInFront = true) { drawSiloGates(layout, view, motion, tools) }
     drawPads(layout.plots - behind.toSet(), layout, view, motion, tools)
-    drawBuildersAtWork(layout, motion.growth, tools.art)
-    // Last, so that nothing stands in front of a name.
-    for (plot in layout.plots) drawSign(plot, view.districts.first { it.id == plot.id }, tools.text, tokens)
+}
+
+/** The levels, and what can be done with a building. */
+private fun DrawScope.drawMarks(
+    layout: SceneLayout,
+    view: SceneView,
+    motion: SceneMotion,
+    tools: SceneTools
+) {
+    val seconds = motion.clock.seconds
+    val radius = layout.padRadius
+    view.buildings.forEachIndexed { pad, building ->
+        if (building != null) {
+            val center = layout.padCenters[pad]
+            drawLevelPlate(center + Offset(0f, radius * SceneGeometry.DROP), building, tools.text, tools.tokens)
+            drawVersionBadge(center, radius, building, seconds, tools.tokens)
+        }
+    }
+    val area = layout.silo
+    val foot = Offset(area.center.x, area.bottom - area.height * SILO_FOOT)
+    drawLevelPlate(area.bottomCenter, view.silo, tools.text, tools.tokens)
+    drawVersionBadge(foot, area.width * SILO_BADGE, view.silo, seconds, tools.tokens)
 }
 
 private fun DrawScope.drawPads(
@@ -202,11 +239,8 @@ private fun DrawScope.drawSilo(
     val area = layout.silo
     val frame = siloFrame(area, growth)
     val foot = Offset(area.center.x, area.bottom - area.height * SILO_FOOT)
-    if (view.isSiloSelected) drawSelection(foot, area.width * SILO_RING, tools.tokens)
+    if (view.isSiloSelected) drawSelection(foot, area.width * SILO_RING, marksOnGround(view.light, tools.tokens))
     drawSprite(tools.art?.silo, frame, growth.flash(), if (view.silo.isRefitting) REFIT_ALPHA else 1f)
-    val badgeReach = area.width * SILO_BADGE
-    drawLevelPlate(area.bottomCenter, view.silo, tools.text, tools.tokens)
-    drawVersionBadge(foot, badgeReach, view.silo, motion.clock.seconds, tools.tokens)
 }
 
 /** It swells a little for a moment after it has grown. */
@@ -357,7 +391,7 @@ private fun DrawScope.drawPad(
     motion: SceneMotion,
     tools: SceneTools
 ) {
-    val tokens = tools.tokens
+    val tokens = marksOnGround(view.light, tools.tokens)
     val center = layout.padCenters[index]
     val radius = layout.padRadius
     val building = view.buildings.getOrNull(index)
@@ -381,8 +415,6 @@ private fun DrawScope.drawPad(
     drawSprite(building.sprite, frame, growing.flash(), if (building.isRefitting) REFIT_ALPHA else 1f)
     if (building.isAnimated && motion.clock.isMoving) drawWork(building, WorkMoment(index, motion.clock), frame)
     if (burst > 0f && burst < 1f) drawSparks(center, radius, burst, tokens)
-    drawLevelPlate(center + Offset(0f, radius * SceneGeometry.DROP), building, tools.text, tokens)
-    drawVersionBadge(center, radius, building, motion.clock.seconds, tokens)
 }
 
 private fun DrawScope.drawEmptyPad(

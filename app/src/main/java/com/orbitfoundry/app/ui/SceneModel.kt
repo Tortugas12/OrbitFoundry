@@ -15,7 +15,9 @@ import com.orbitfoundry.sim.CommonSilo
 import com.orbitfoundry.sim.DistrictId
 import com.orbitfoundry.sim.Districts
 import com.orbitfoundry.sim.Evolutions
+import com.orbitfoundry.sim.GameClock
 import com.orbitfoundry.sim.GameState
+import com.orbitfoundry.sim.GameTime
 import com.orbitfoundry.sim.GoodsFlows
 import com.orbitfoundry.sim.ModuleType
 import com.orbitfoundry.sim.NumberFormatter
@@ -27,10 +29,14 @@ import com.orbitfoundry.sim.StatusHealth
 import com.orbitfoundry.sim.ThrottleCalculator
 import com.orbitfoundry.ui.components.ThermometerReading
 import com.orbitfoundry.ui.scene.BuildingView
+import com.orbitfoundry.ui.scene.DayLight
 import com.orbitfoundry.ui.scene.DistrictView
 import com.orbitfoundry.ui.scene.ProjectSite
 import com.orbitfoundry.ui.scene.SceneView
 import com.orbitfoundry.ui.scene.SignTemperature
+
+private const val TEN = 10
+private const val TENS_PER_HOUR = 6
 
 /** What a pad is called in tooltips and by screen readers. */
 internal data class PadLabel(
@@ -157,7 +163,22 @@ internal fun rememberSceneView(
     val budget = remember(state, body.id) { ThrottleCalculator.computeBodyBudget(body, state) }
     val unit = state.settings.temperatureUnit
     val temperatures = budget.districts.mapValues { temperatureText(it.value.temperature, unit) }
-    return remember(uiState, sprites, names, temperatures) { buildSceneView(uiState, names, temperatures, sprites) }
+    val view =
+        remember(uiState, sprites, names, temperatures) { buildSceneView(uiState, names, temperatures, sprites) }
+    if (body.id != BodyId.EARTH) return view
+    val now = GameClock.of(state.simTimeSec)
+    return view.copy(light = DayLight(now.hour.toFloat()), dateText = dateText(now))
+}
+
+/** The minutes go by in tens, so that the sign doesn't flicker. */
+@Composable
+internal fun dateText(now: GameTime): String {
+    val hour = now.hour.toInt()
+    val minutes = ((now.hour - hour) * TENS_PER_HOUR).toInt() * TEN
+    val half = GameClock.HOURS_PER_DAY.toInt() / 2
+    val onDial = if (hour % half == 0) half else hour % half
+    val time = stringResource(if (hour < half) R.string.time_morning else R.string.time_afternoon, onDial, minutes)
+    return stringResource(R.string.day_and_time, now.day, time)
 }
 
 @Composable

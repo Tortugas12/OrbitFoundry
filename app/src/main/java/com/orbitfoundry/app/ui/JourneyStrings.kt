@@ -3,6 +3,7 @@ package com.orbitfoundry.app.ui
 import androidx.annotation.StringRes
 import com.orbitfoundry.app.R
 import com.orbitfoundry.app.viewmodel.GameTab
+import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.CrewLine
 import com.orbitfoundry.sim.CrewMember
 import com.orbitfoundry.sim.EvolutionOption
@@ -11,9 +12,20 @@ import com.orbitfoundry.sim.ModuleType
 import com.orbitfoundry.sim.ProjectId
 
 @StringRes
-internal fun tabNameRes(tab: GameTab): Int =
+internal fun worldNameRes(id: BodyId): Int =
+    when (id) {
+        BodyId.EARTH -> R.string.world_earth
+        BodyId.MOON -> R.string.world_moon
+    }
+
+/** The factory's tab is called after the world it stands on. */
+@StringRes
+internal fun tabNameRes(
+    tab: GameTab,
+    world: BodyId
+): Int =
     when (tab) {
-        GameTab.FACTORY -> R.string.tab_factory
+        GameTab.FACTORY -> worldNameRes(world)
         GameTab.SOLAR_SYSTEM -> R.string.tab_solar_system
         GameTab.RESEARCH -> R.string.tab_research
     }

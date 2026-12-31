@@ -17,7 +17,6 @@ import androidx.compose.ui.graphics.lerp
 import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.DeterministicRng
 import com.orbitfoundry.sim.DistrictId
-import com.orbitfoundry.ui.canvas.drawProceduralBody
 import com.orbitfoundry.ui.theme.OrbitColorTokens
 import kotlin.math.PI
 import kotlin.math.abs
@@ -26,9 +25,8 @@ import kotlin.math.pow
 import kotlin.math.sign
 import kotlin.math.sin
 
-/** The colors of one world by day. [Tone] fits them to the theme. */
+/** The colors of one world by day. */
 private class Palette(
-    val skyLow: Color,
     val far: Color,
     val near: Color,
     val groundTop: Color,
@@ -41,7 +39,6 @@ private class Palette(
 
 private val EARTH_PALETTE =
     Palette(
-        skyLow = Color(0xFF8FD3E8),
         far = Color(0xFF6F9FB4),
         near = Color(0xFF4F8A78),
         groundTop = Color(0xFF7DB56B),
@@ -53,7 +50,6 @@ private val EARTH_PALETTE =
 
 private val MOON_PALETTE =
     Palette(
-        skyLow = Color(0xFF2A3350),
         far = Color(0xFF8A93A6),
         near = Color(0xFF747E93),
         groundTop = Color(0xFFB4BCCB),
@@ -75,8 +71,12 @@ private val districtGround: Map<DistrictId, Pair<Color, Color>> =
         DistrictId.MOON_BRIGHT_RIDGE to (Color(0xFFE3E6EC) to Color(0xFFB7BECB))
     )
 
-/** Blends a daytime color with the theme: evening for the dark themes, clear morning for the light one. */
-internal class Tone(private val tokens: OrbitColorTokens) {
+/** Puts a color of the land into the light of the hour. Without a day it follows the theme instead. */
+internal class Tone(
+    private val tokens: OrbitColorTokens,
+    light: DayLight?
+) {
+    private val tint = light?.tint
     private val amount =
         when {
             !tokens.isDark -> 0.06f
@@ -84,9 +84,16 @@ internal class Tone(private val tokens: OrbitColorTokens) {
             else -> 0.30f
         }
 
-    fun of(color: Color): Color = lerp(color, tokens.background, amount)
+    fun of(color: Color): Color =
+        if (tint == null) {
+            lerp(color, tokens.background, amount)
+        } else {
+            Color(color.red * tint.red, color.green * tint.green, color.blue * tint.blue, color.alpha)
+        }
 }
 
+private val nightHaze = Color(0xFF16203F)
+private const val HAZE = 0.6f
 private const val OUTLINE_STEPS = 144
 private const val GROUND_LAYERS = 9
 private const val OPEN_LAYER_ALPHA = 0.27f
@@ -100,17 +107,19 @@ private const val PLANTS_PER_CLOSED_PLOT = 14
 private const val TERRACES = 3
 private const val SILO_FOOT = 0.35f
 
-/** Everything that stands still: sky, hills, roads and the ground of each district. */
+/** Everything that stands still below the sky: hills, plants and the ground of each district. */
 fun DrawScope.drawTerrain(
     bodyId: BodyId,
     layout: SceneLayout,
     openDistricts: Set<DistrictId>,
+    light: DayLight?,
     tokens: OrbitColorTokens
 ) {
     val palette = if (bodyId == BodyId.EARTH) EARTH_PALETTE else MOON_PALETTE
-    val tone = Tone(tokens)
-    drawSky(bodyId, layout, palette, tone, tokens)
-    drawRidge(layout, tone.of(palette.far), lift = 0.42f, wobble = 0.20f, waves = 1.6f, shift = 0.7f)
+    val tone = Tone(tokens, light)
+    // Far hills fade into the night sky behind them.
+    val far = lerp(tone.of(palette.far), nightHaze, HAZE * (light?.night ?: 0f))
+    drawRidge(layout, far, lift = 0.42f, wobble = 0.20f, waves = 1.6f, shift = 0.7f)
     drawRidge(layout, tone.of(palette.near), lift = 0.16f, wobble = 0.13f, waves = 2.7f, shift = 2.1f)
     val ground = Rect(0f, layout.horizonY, layout.size.width, layout.size.height)
     drawRect(
@@ -132,46 +141,6 @@ fun DrawScope.drawTerrain(
         if (!open) {
             drawPlants(plot.bounds, PLANTS_PER_CLOSED_PLOT, PLANT_SEED + plot.id.ordinal, palette, tone, layout)
         }
-    }
-}
-
-private fun DrawScope.drawSky(
-    bodyId: BodyId,
-    layout: SceneLayout,
-    palette: Palette,
-    tone: Tone,
-    tokens: OrbitColorTokens
-) {
-    val low = tone.of(palette.skyLow)
-    val high = if (tokens.isDark) tokens.background else lerp(low, tokens.primaryAccent, 0.18f)
-    val sky = Size(layout.size.width, layout.horizonY + 1f)
-    drawRect(brush = Brush.verticalGradient(listOf(high, low), startY = 0f, endY = layout.horizonY), size = sky)
-    if (tokens.isDark) drawStars(layout, tokens)
-    // The next world hangs in the sky from the first minute, out of reach.
-    val neighbor = if (bodyId == BodyId.EARTH) BodyId.MOON else BodyId.EARTH
-    val radius = layout.horizonY * 0.17f
-    val spot = Offset(layout.size.width * 0.86f, layout.horizonY * 0.30f)
-    drawProceduralBody(neighbor, spot, radius, unlocked = true, tokens = tokens)
-}
-
-private fun DrawScope.drawStars(
-    layout: SceneLayout,
-    tokens: OrbitColorTokens
-) {
-    val count = 40
-    val dimmest = 0.18f
-    val range = 0.5f
-    var rng = PLANT_SEED
-    repeat(count) {
-        val (x, afterX) = DeterministicRng.nextDouble(rng)
-        val (y, afterY) = DeterministicRng.nextDouble(afterX)
-        val (glow, next) = DeterministicRng.nextDouble(afterY)
-        rng = next
-        // Fewer and fainter towards the bright horizon.
-        val height = (y * y).toFloat()
-        val alpha = (dimmest + glow.toFloat() * range) * (1f - height)
-        val spot = Offset(x.toFloat() * layout.size.width, height * layout.horizonY)
-        drawCircle(tokens.starTint.copy(alpha = alpha), radius = 0.6f + glow.toFloat(), center = spot)
     }
 }
 

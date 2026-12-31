@@ -12,6 +12,7 @@ object OrbitTestTags {
     const val SCENE = "scene"
     const val GOAL_PILL = "goal_pill"
     const val OVERVIEW_BTN = "overview_btn"
+    const val DATE_SIGN = "date_sign"
     const val THERMOMETER = "thermometer"
     const val PLANET_POWER = "planet_power"
     const val SILO = "silo"
