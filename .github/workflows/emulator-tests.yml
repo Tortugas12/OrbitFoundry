@@ -19,59 +19,41 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - profile: desktop-resizable
-            experiment: none
-            avd_profile: desktop_large
-            density: 240
-            resolution: 1920x1080
-            extra_options: "-no-window -no-audio -gpu swiftshader_indirect -camera-back none"
-          - profile: desktop-resizable
-            experiment: plain-ground
-            avd_profile: desktop_large
-            density: 240
-            resolution: 1920x1080
-            extra_options: "-no-window -no-audio -gpu swiftshader_indirect -camera-back none"
-          - profile: desktop-resizable
-            experiment: no-marks
-            avd_profile: desktop_large
-            density: 240
-            resolution: 1920x1080
-            extra_options: "-no-window -no-audio -gpu swiftshader_indirect -camera-back none"
-          - profile: desktop-resizable
-            experiment: no-work
-            avd_profile: desktop_large
-            density: 240
-            resolution: 1920x1080
-            extra_options: "-no-window -no-audio -gpu swiftshader_indirect -camera-back none"
-          - profile: desktop-resizable
-            experiment: no-gauge
-            avd_profile: desktop_large
-            density: 240
-            resolution: 1920x1080
-            extra_options: "-no-window -no-audio -gpu swiftshader_indirect -camera-back none"
-          - profile: desktop-resizable
-            experiment: no-goods
-            avd_profile: desktop_large
-            density: 240
-            resolution: 1920x1080
-            extra_options: "-no-window -no-audio -gpu swiftshader_indirect -camera-back none"
           - profile: phone-portrait
-            experiment: plain-ground
+            experiment: no-cut
             avd_profile: pixel_6
             density: 420
             resolution: 1080x2400
             extra_options: "-no-window -no-audio -gpu swiftshader_indirect -camera-back none"
           - profile: phone-portrait
-            experiment: no-work
+            experiment: two-colors
             avd_profile: pixel_6
             density: 420
             resolution: 1080x2400
             extra_options: "-no-window -no-audio -gpu swiftshader_indirect -camera-back none"
           - profile: phone-portrait
-            experiment: no-gauge
+            experiment: three-colors
             avd_profile: pixel_6
             density: 420
             resolution: 1080x2400
+            extra_options: "-no-window -no-audio -gpu swiftshader_indirect -camera-back none"
+          - profile: desktop-resizable
+            experiment: no-cut
+            avd_profile: desktop_large
+            density: 240
+            resolution: 1920x1080
+            extra_options: "-no-window -no-audio -gpu swiftshader_indirect -camera-back none"
+          - profile: desktop-resizable
+            experiment: two-colors
+            avd_profile: desktop_large
+            density: 240
+            resolution: 1920x1080
+            extra_options: "-no-window -no-audio -gpu swiftshader_indirect -camera-back none"
+          - profile: desktop-resizable
+            experiment: three-colors
+            avd_profile: desktop_large
+            density: 240
+            resolution: 1920x1080
             extra_options: "-no-window -no-audio -gpu swiftshader_indirect -camera-back none"
 
     steps:
@@ -95,13 +77,11 @@ jobs:
 
       - name: Switch off one part of the drawing
         run: |
-          D=core-ui/src/main/java/com/orbitfoundry/ui/scene
+          F=core-ui/src/main/java/com/orbitfoundry/ui/components/Thermometer.kt
           case "${{ matrix.experiment }}" in
-            plain-ground) sed -i 's/for (layer in 0 until GROUND_LAYERS) drawPath.*/drawRect(brush, plot.bounds.topLeft, plot.bounds.size, alpha)/; s/    if (!open) return$/    if (step > 0f) return/' $D/TerrainDrawing.kt ;;
-            no-marks) sed -i 's/    if (!open) return$/    if (step > 0f) return/' $D/TerrainDrawing.kt ;;
-            no-work) sed -i 's/if (building.isAnimated \&\& /if (radius < 0f \&\& /' $D/SceneDrawing.kt ;;
-            no-gauge) sed -i 's/^    val corner = CornerRadius(bar.height \/ 2f)$/    if (bar.width > 0f) return\n&/' core-ui/src/main/java/com/orbitfoundry/ui/components/Thermometer.kt ;;
-            no-goods) sed -i 's/^    drawGoods(layout.*//' $D/SceneDrawing.kt ;;
+            no-cut) sed -i 's/    clipRect(right = end) {/    if (end > 0f) {/' $F ;;
+            two-colors) sed -i 's/, Color(0xFF45C4C9), Color(0xFFF2B441)//' $F ;;
+            three-colors) sed -i 's/, Color(0xFFF2B441)//' $F ;;
           esac
           git diff --stat -- core-ui
 
