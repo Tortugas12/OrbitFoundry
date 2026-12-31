@@ -14,7 +14,7 @@ import kotlin.coroutines.coroutineContext
 private const val ORBIT_CYCLE_MS = 18_000L
 
 /**
- * Continuous 0..1 phase for ambient cloud drift, asteroid rotation, and ring flow. It rests at 0f while the system's
+ * Continuous 0..1 phase for everything that moves in the scene. It rests at 0f while the system's
  * animations are turned off, and follows that setting when it changes. Read the value only while drawing, so a frame
  * redraws the canvas without recomposing the screen around it. Motion stays smooth across the wrap from 1 to 0 only
  * when the phase is multiplied by a whole number.
@@ -37,10 +37,4 @@ fun rememberAmbientPhase(): State<Float> {
         }
     }
     return phase
-}
-
-/** Helper for coroutine-based animations to inspect the active [MotionDurationScale]. */
-suspend fun isCoroutineMotionEnabled(): Boolean {
-    val scale = coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
-    return scale > 0f
 }

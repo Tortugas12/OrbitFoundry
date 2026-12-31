@@ -3,12 +3,13 @@ package com.orbitfoundry.app
 import com.orbitfoundry.app.viewmodel.ActiveOverlay
 import com.orbitfoundry.app.viewmodel.CloudSession
 import com.orbitfoundry.app.viewmodel.OrbitUiState
+import com.orbitfoundry.app.viewmodel.SaveNotice
 import com.orbitfoundry.platform.gpgs.CloudConflictState
 import com.orbitfoundry.platform.gpgs.CloudFetchResult
 import com.orbitfoundry.platform.gpgs.CloudSyncResult
 import com.orbitfoundry.platform.gpgs.GamesServicesAdapter
 import com.orbitfoundry.platform.gpgs.GamesSignInState
-import com.orbitfoundry.sim.DysonState
+import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.GameState
 import com.orbitfoundry.sim.SimulationEngine
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,6 +56,7 @@ class CloudSessionTest {
                 gamesAdapter = adapter,
                 uiState = ui,
                 openOverlay = { overlay -> ui.update { it.copy(activeOverlay = overlay) } },
+                showNotice = { notice -> ui.update { it.copy(saveNotice = notice) } },
                 replaceGameState = { state -> ui.update { it.copy(gameState = state) } },
                 persist = { saved.add(it) }
             )
@@ -62,17 +64,18 @@ class CloudSessionTest {
 
     private fun save(
         playedSec: Double,
-        segments: Int
-    ): GameState =
-        SimulationEngine.createInitialState().copy(
-            simTimeSec = playedSec,
-            dyson = DysonState(segmentsCompleted = segments, totalSegments = 100)
-        )
+        level: Int
+    ): GameState {
+        val state = SimulationEngine.createInitialState()
+        val body = state.body(BodyId.EARTH)
+        val pads = body.pads.map { if (it.index == 0) it.copy(level = level) else it }
+        return state.copy(simTimeSec = playedSec).withBody(body.copy(pads = pads))
+    }
 
     @Test
     fun aSaveThatIsAheadInEverythingWinsWithoutAsking() =
         runTest {
-            val cloud = save(playedSec = 900.0, segments = 9)
+            val cloud = save(playedSec = 900.0, level = 9)
             val fixture = Fixture(save(100.0, 1), save(100.0, 1), cloud)
             fixture.session.syncOnLaunch()
             assertEquals(ActiveOverlay.NONE, fixture.ui.value.activeOverlay)
@@ -84,8 +87,8 @@ class CloudSessionTest {
     @Test
     fun keepingTheLocalSaveAfterAReinstallKeepsTheUploadedProgress() =
         runTest {
-            val uploaded = save(playedSec = 500.0, segments = 10)
-            val fixture = Fixture(save(5.0, 0), uploaded, save(900.0, 4))
+            val uploaded = save(playedSec = 500.0, level = 10)
+            val fixture = Fixture(save(5.0, 1), uploaded, save(900.0, 4))
             fixture.session.syncOnLaunch()
             assertEquals(ActiveOverlay.CLOUD_CONFLICT, fixture.ui.value.activeOverlay)
             assertEquals(uploaded, fixture.ui.value.conflictState?.localState)
@@ -98,7 +101,7 @@ class CloudSessionTest {
     @Test
     fun theDialogOffersTheRunningGameWhenItIsNewerThanTheUploadedCopy() =
         runTest {
-            val live = save(playedSec = 600.0, segments = 12)
+            val live = save(playedSec = 600.0, level = 12)
             val fixture = Fixture(live, save(500.0, 10), save(900.0, 4))
             fixture.session.syncOnLaunch()
             assertEquals(live, fixture.ui.value.conflictState?.localState)
@@ -106,22 +109,58 @@ class CloudSessionTest {
             assertEquals(listOf(live), fixture.adapter.resolved)
         }
 
+    private class CloudWith(private val fetched: CloudFetchResult) : GamesServicesAdapter {
+        val uploads = mutableListOf<GameState>()
+
+        override suspend fun signInSilently(): GamesSignInState = GamesSignInState.SignedIn("Pilot")
+
+        override suspend fun uploadSnapshot(state: GameState): CloudSyncResult {
+            uploads.add(state)
+            return CloudSyncResult.Synced
+        }
+
+        override suspend fun downloadSnapshot(): CloudFetchResult = fetched
+
+        override suspend fun unlockAchievement(achievementKey: String) = Unit
+    }
+
+    private fun sessionWith(
+        adapter: GamesServicesAdapter,
+        ui: MutableStateFlow<OrbitUiState>
+    ) = CloudSession(
+        gamesAdapter = adapter,
+        uiState = ui,
+        openOverlay = {},
+        showNotice = { notice -> ui.update { it.copy(saveNotice = notice) } },
+        replaceGameState = { error("the running game must stay") },
+        persist = { error("nothing new to write") }
+    )
+
     @Test
-    fun aPendingPerkChoiceLeavesNoOverlayOpenAfterTheConflict() =
+    fun anOutdatedCloudSaveIsReplacedByTheRunningGame() =
         runTest {
-            val cloud = save(playedSec = 900.0, segments = 4).copy(pendingFtlPerkChoice = true)
-            val fixture = Fixture(save(500.0, 10), save(500.0, 10), cloud)
-            fixture.session.syncOnLaunch()
-            fixture.session.resolveConflict(useCloud = true)
-            // The perk picker follows the game state by itself, and only while no other panel is open.
-            assertEquals(ActiveOverlay.NONE, fixture.ui.value.activeOverlay)
-            assertTrue(fixture.ui.value.gameState.pendingFtlPerkChoice)
+            val live = save(playedSec = 10.0, level = 1)
+            val adapter = CloudWith(CloudFetchResult.Outdated)
+            val ui = MutableStateFlow(OrbitUiState(gameState = live, initialized = true))
+            sessionWith(adapter, ui).syncOnLaunch()
+            assertEquals(listOf(live), adapter.uploads)
+            assertEquals(null, ui.value.saveNotice)
+        }
+
+    @Test
+    fun aNewerCloudSaveIsLeftAloneAndThePlayerIsTold() =
+        runTest {
+            val adapter = CloudWith(CloudFetchResult.FromNewerApp)
+            val ui = MutableStateFlow(OrbitUiState(gameState = save(10.0, 1), initialized = true))
+            sessionWith(adapter, ui).syncOnLaunch()
+            assertTrue(adapter.uploads.isEmpty())
+            assertEquals(SaveNotice.NEWER_IN_CLOUD, ui.value.saveNotice)
         }
 
     @Test
     fun aConflictThatKeepsComingBackAsksInsteadOfLooping() =
         runTest {
-            val cloud = save(playedSec = 900.0, segments = 9)
+            val cloud = save(playedSec = 900.0, level = 9)
             val fixture = Fixture(save(100.0, 1), save(100.0, 1), cloud)
             repeat(3) {
                 fixture.adapter.followUps.add(CloudConflictState("c$it", save(100.0, 1), save(950.0, 9)))

@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.orbitfoundry.app.R
+import com.orbitfoundry.app.viewmodel.SaveNotice
 import com.orbitfoundry.sim.GameState
 import com.orbitfoundry.sim.NumberFormatMode
 import com.orbitfoundry.sim.NumberFormatter
@@ -56,8 +57,7 @@ fun OfflineSummaryCard(
             text =
                 stringResource(
                     R.string.offline_duration,
-                    NumberFormatter.formatDuration(summary.simulatedSeconds),
-                    summary.ticksExecuted
+                    NumberFormatter.formatDuration(summary.simulatedSeconds)
                 ),
             style = MaterialTheme.typography.bodyMedium,
             color = tokens.primaryAccent
@@ -66,7 +66,7 @@ fun OfflineSummaryCard(
             Text(
                 text = stringResource(R.string.offline_capped),
                 style = MaterialTheme.typography.labelSmall,
-                color = tokens.warningAmber
+                color = tokens.onSurfaceMuted
             )
         }
         Text(
@@ -89,14 +89,6 @@ fun OfflineSummaryCard(
                 )
             }
         }
-        if (summary.dysonSegmentsGained > 0) {
-            Text(
-                text = stringResource(R.string.offline_dyson_gain, summary.dysonSegmentsGained),
-                style = MaterialTheme.typography.labelMedium,
-                color = tokens.primaryAccent
-            )
-        }
-        AchievedWhileAway(summary)
         if (summary.shuttlesDelivered > 0) {
             Text(
                 text = stringResource(R.string.offline_shuttles_gain, summary.shuttlesDelivered),
@@ -107,19 +99,6 @@ fun OfflineSummaryCard(
         Button(onClick = onContinue, modifier = Modifier.fillMaxWidth().testTag(OrbitTestTags.OVERLAY_CLOSE_BTN)) {
             Text(text = stringResource(R.string.offline_continue))
         }
-    }
-}
-
-@Composable
-private fun AchievedWhileAway(summary: OfflineSummary) {
-    val milestones =
-        summary.milestonesReached.map { stringResource(R.string.msg_milestone, stringResource(milestoneNameRes(it))) }
-    val breakthroughs =
-        summary.retroUpgradesUnlocked.map {
-            stringResource(R.string.offline_retro_gain, stringResource(retroUpgradeNameRes(it)))
-        }
-    for (line in milestones + breakthroughs) {
-        Text(text = line, style = MaterialTheme.typography.labelMedium, color = LocalOrbitColors.current.balanced)
     }
 }
 
@@ -173,7 +152,8 @@ private fun ConflictOptionSummary(
     state: GameState
 ) {
     val tokens = LocalOrbitColors.current
-    val unlockedBodies = state.bodies.values.count { it.unlocked }
+    val levels = state.bodies.values.sumOf { body -> body.pads.sumOf { it.level } }
+    val districts = state.bodies.values.filter { it.unlocked }.sumOf { it.openDistricts.size }
     Column(
         modifier =
             Modifier
@@ -186,17 +166,46 @@ private fun ConflictOptionSummary(
         Text(
             text =
                 stringResource(
-                    R.string.conflict_summary_v2,
-                    state.currentSystem.name,
-                    state.prestige.jumpsCompleted,
-                    unlockedBodies,
-                    state.dyson.segmentsCompleted,
-                    state.dyson.totalSegments,
-                    state.retroUpgradesUnlocked.size,
+                    R.string.conflict_summary,
+                    districts,
+                    levels,
                     NumberFormatter.formatDuration(state.simTimeSec.toLong())
                 ),
             style = MaterialTheme.typography.labelSmall,
             color = tokens.onSurfaceMuted
         )
+    }
+}
+
+@Composable
+internal fun SaveNoticeCard(
+    notice: SaveNotice,
+    onContinue: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalOrbitColors.current
+    val (title, text) =
+        when (notice) {
+            SaveNotice.OUTDATED -> R.string.notice_outdated_title to R.string.notice_outdated_text
+            SaveNotice.NEWER_ON_DEVICE -> R.string.notice_newer_title to R.string.notice_newer_text
+            SaveNotice.NEWER_IN_CLOUD -> R.string.notice_newer_title to R.string.notice_newer_cloud_text
+        }
+    Column(
+        modifier =
+            modifier
+                .widthIn(max = 460.dp)
+                .fillMaxWidth()
+                .testTag(OrbitTestTags.SAVE_NOTICE_CARD)
+                .background(tokens.surface, RoundedCornerShape(14.dp))
+                .border(1.dp, tokens.primaryAccent, RoundedCornerShape(14.dp))
+                .padding(16.dp)
+                .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(stringResource(title), style = MaterialTheme.typography.titleLarge, color = tokens.onSurface)
+        Text(stringResource(text), style = MaterialTheme.typography.bodyMedium, color = tokens.onSurface)
+        Button(onClick = onContinue, modifier = Modifier.fillMaxWidth().testTag(OrbitTestTags.OVERLAY_CLOSE_BTN)) {
+            Text(text = stringResource(R.string.offline_continue))
+        }
     }
 }

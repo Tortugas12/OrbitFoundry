@@ -3,18 +3,14 @@ package com.orbitfoundry.app.viewmodel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.orbitfoundry.app.audio.HapticCue
 import com.orbitfoundry.app.audio.HapticsPlayer
-import com.orbitfoundry.app.audio.SoundCue
 import com.orbitfoundry.app.audio.SoundPlayer
 import com.orbitfoundry.platform.gpgs.GamesServicesAdapter
 import com.orbitfoundry.platform.persistence.SaveLoadResult
 import com.orbitfoundry.platform.persistence.SaveStore
 import com.orbitfoundry.platform.persistence.SaveWriteResult
-import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.GameState
 import com.orbitfoundry.sim.OfflineCatchUpEngine
-import com.orbitfoundry.sim.SimEmittedEvent
 import com.orbitfoundry.sim.SimInputEvent
 import com.orbitfoundry.sim.SimulationEngine
 import kotlinx.coroutines.CoroutineDispatcher
@@ -42,6 +38,8 @@ class OrbitViewModel(
     private val _uiState = MutableStateFlow(restoreNavigationDefaults(savedStateHandle))
     val uiState: StateFlow<OrbitUiState> = _uiState.asStateFlow()
 
+    val navigation = SceneNavigation(savedStateHandle, _uiState, soundPlayer, hapticsPlayer, ::dispatch)
+
     private val feedback =
         GameFeedback(soundPlayer, hapticsPlayer) { achievementId ->
             viewModelScope.launch(mainDispatcher) { gamesAdapter.unlockAchievement(achievementId) }
@@ -51,11 +49,15 @@ class OrbitViewModel(
             gamesAdapter = gamesAdapter,
             uiState = _uiState,
             openOverlay = ::openOverlay,
+            showNotice = ::showNotice,
             replaceGameState = ::replaceGameState,
             persist = { persist(it.copy(lastSavedEpochSec = clockProvider.nowEpochSeconds())) }
         )
     private var tickerJob: Job? = null
     private var pausedAtEpochSec: Long? = null
+
+    /** True while the file on this device belongs to a newer app, so nothing may be written over it. */
+    private var savesBlocked = false
 
     init {
         viewModelScope.launch(mainDispatcher) {
@@ -110,11 +112,6 @@ class OrbitViewModel(
                 statusMessage = message ?: it.statusMessage
             )
         }
-        if (result.emittedEvents.any { it is SimEmittedEvent.FtlJumpCompleted }) {
-            // A new star system starts with only Earth unlocked, so leave whichever ring and panel were open.
-            focusBody(BodyId.EARTH)
-            dismissOverlay()
-        }
         if (_uiState.value.activeOverlay != ActiveOverlay.CLOUD_CONFLICT) {
             persist(result.state.copy(lastSavedEpochSec = clockProvider.nowEpochSeconds()))
         }
@@ -122,63 +119,12 @@ class OrbitViewModel(
 
     /** Finishes the write even if the activity is closing and the ViewModel scope is about to be cancelled. */
     private fun persist(state: GameState) {
+        if (savesBlocked) return
         viewModelScope.launch(mainDispatcher) {
             val result = withContext(NonCancellable) { saveStore.save(state) }
             if (result is SaveWriteResult.Failure) {
-                _uiState.update { it.copy(statusMessage = StatusMessage.SaveFailed) }
+                _uiState.update { it.copy(statusMessage = StatusMessage.SAVE_FAILED) }
             }
-        }
-    }
-
-    fun setZoomLevel(level: ZoomLevel) {
-        savedStateHandle[KEY_ZOOM] = level.name
-        soundPlayer.play(SoundCue.ZOOM, _uiState.value.gameState.settings.sfxMuted)
-        hapticsPlayer.perform(HapticCue.TAP, _uiState.value.gameState.settings.hapticsMuted)
-        _uiState.update { it.copy(zoomLevel = level, movingFromSlot = null) }
-        if (level == ZoomLevel.SOLAR_SYSTEM) {
-            dispatch(SimInputEvent.MarkZoomedOutForFtue)
-        }
-    }
-
-    fun focusBody(
-        bodyId: BodyId,
-        zoomInIfUnlocked: Boolean = false
-    ) {
-        savedStateHandle[KEY_BODY] = bodyId.name
-        savedStateHandle[KEY_SLOT] = null
-        val unlocked = _uiState.value.gameState.bodies.getValue(bodyId).unlocked
-        val nextZoom = if (zoomInIfUnlocked && unlocked) ZoomLevel.PLANET_RING else _uiState.value.zoomLevel
-        savedStateHandle[KEY_ZOOM] = nextZoom.name
-        _uiState.update {
-            it.copy(
-                selectedBody = bodyId,
-                selectedSlotIndex = null,
-                movingFromSlot = null,
-                zoomLevel = nextZoom
-            )
-        }
-        soundPlayer.play(SoundCue.ZOOM, _uiState.value.gameState.settings.sfxMuted)
-    }
-
-    /** Starts moving the module in this slot; the next slot the player picks receives it. Null cancels. */
-    fun setMovingSlot(fromSlot: Int?) {
-        savedStateHandle[KEY_SLOT] = null
-        _uiState.update { it.copy(movingFromSlot = fromSlot, selectedSlotIndex = null) }
-    }
-
-    fun selectSlot(slotIndex: Int?) {
-        val movingFrom = _uiState.value.movingFromSlot
-        if (movingFrom != null) {
-            setMovingSlot(null)
-            if (slotIndex != null && slotIndex != movingFrom) {
-                dispatch(SimInputEvent.MoveModule(_uiState.value.selectedBody, movingFrom, slotIndex))
-            }
-            return
-        }
-        savedStateHandle[KEY_SLOT] = slotIndex
-        _uiState.update { it.copy(selectedSlotIndex = slotIndex) }
-        if (slotIndex != null) {
-            hapticsPlayer.perform(HapticCue.TAP, _uiState.value.gameState.settings.hapticsMuted)
         }
     }
 
@@ -189,12 +135,17 @@ class OrbitViewModel(
 
     fun dismissOverlay() {
         savedStateHandle[KEY_OVERLAY] = ActiveOverlay.NONE.name
+        val state = _uiState.value
+        if (state.activeOverlay == ActiveOverlay.SAVE_NOTICE && state.offlineSummary != null) {
+            _uiState.update { it.copy(activeOverlay = ActiveOverlay.OFFLINE_SUMMARY, saveNotice = null) }
+            return
+        }
         _uiState.update {
             it.copy(
                 activeOverlay = ActiveOverlay.NONE,
                 offlineSummary = null,
-                conflictCloudState = null,
-                conflictState = null
+                conflictState = null,
+                saveNotice = null
             )
         }
     }
@@ -208,25 +159,38 @@ class OrbitViewModel(
             _uiState.value.gameState.copy(lastSavedEpochSec = clockProvider.nowEpochSeconds())
         )
 
+    private fun showNotice(notice: SaveNotice) {
+        _uiState.update { it.copy(saveNotice = notice) }
+        openOverlay(ActiveOverlay.SAVE_NOTICE)
+    }
+
     fun importSaveJson(rawJson: String) {
+        if (savesBlocked) {
+            showNotice(SaveNotice.NEWER_ON_DEVICE)
+            return
+        }
         val result = saveStore.importJson(rawJson)
         if (result.isSuccess) {
             val imported = result.getOrThrow().copy(lastSavedEpochSec = clockProvider.nowEpochSeconds())
             replaceGameState(imported)
-            _uiState.update { it.copy(statusMessage = StatusMessage.SavedImported) }
+            _uiState.update { it.copy(statusMessage = StatusMessage.SAVE_IMPORTED) }
             persist(imported)
         } else {
-            _uiState.update { it.copy(statusMessage = StatusMessage.ImportFailed) }
+            _uiState.update { it.copy(statusMessage = StatusMessage.IMPORT_FAILED) }
         }
     }
 
     fun notifyBackupExported(success: Boolean) {
-        val msg = if (success) StatusMessage.SavedExported else StatusMessage.ExportFailed
+        val msg = if (success) StatusMessage.SAVE_EXPORTED else StatusMessage.EXPORT_FAILED
         _uiState.update { it.copy(statusMessage = msg) }
     }
 
     fun syncCloudSave() {
         if (!_uiState.value.initialized) return
+        if (savesBlocked) {
+            showNotice(SaveNotice.NEWER_ON_DEVICE)
+            return
+        }
         viewModelScope.launch(mainDispatcher) { cloudSession.syncOnRequest() }
     }
 
@@ -239,13 +203,14 @@ class OrbitViewModel(
         val baseState =
             when (loaded) {
                 is SaveLoadResult.Loaded -> loaded.state
-                SaveLoadResult.NotFound, is SaveLoadResult.Corrupted ->
+                SaveLoadResult.NotFound, is SaveLoadResult.Corrupted,
+                SaveLoadResult.Outdated, SaveLoadResult.FromNewerApp ->
                     SimulationEngine.createInitialState(nowEpochSec = clockProvider.nowEpochSeconds())
             }
         val loadMessage =
             when {
-                loaded is SaveLoadResult.Loaded && loaded.recoveredFromBackup -> StatusMessage.RecoveredFromBackup
-                loaded is SaveLoadResult.Corrupted -> StatusMessage.SaveUnreadable
+                loaded is SaveLoadResult.Loaded && loaded.recoveredFromBackup -> StatusMessage.RECOVERED_FROM_BACKUP
+                loaded is SaveLoadResult.Corrupted -> StatusMessage.SAVE_UNREADABLE
                 else -> null
             }
         _uiState.update {
@@ -255,6 +220,16 @@ class OrbitViewModel(
                 initialized = true
             )
         }
+        savesBlocked = loaded == SaveLoadResult.FromNewerApp
+        when (loaded) {
+            SaveLoadResult.Outdated -> {
+                showNotice(SaveNotice.OUTDATED)
+                // Written at once, so the notice appears only this one time.
+                persist(baseState)
+            }
+            SaveLoadResult.FromNewerApp -> showNotice(SaveNotice.NEWER_ON_DEVICE)
+            else -> Unit
+        }
         if (loaded is SaveLoadResult.Loaded && baseState.lastSavedEpochSec > 0L) {
             applyOfflineCatchUp(baseState.lastSavedEpochSec)
         }
@@ -263,23 +238,22 @@ class OrbitViewModel(
             pausedAtEpochSec = clockProvider.nowEpochSeconds()
         }
         // Sign-in can wait on the network, so it must not hold up loading the local save.
-        cloudSession.syncOnLaunch()
+        if (!savesBlocked) cloudSession.syncOnLaunch()
     }
 
     private fun replaceGameState(state: GameState) {
-        savedStateHandle[KEY_SLOT] = null
-        _uiState.update { it.copy(gameState = state, selectedSlotIndex = null, movingFromSlot = null) }
+        navigation.clearSelection()
+        _uiState.update { it.copy(gameState = state) }
     }
 
     private fun applyOfflineCatchUp(savedEpochSec: Long) {
         val elapsed = clockProvider.nowEpochSeconds() - savedEpochSec
         val offline = OfflineCatchUpEngine.simulateOffline(_uiState.value.gameState, elapsed)
         val hasProgress =
-            offline.summary.simulatedSeconds >= MIN_OFFLINE_CARD_SEC &&
-                (offline.summary.resourceDeltas.isNotEmpty() || offline.summary.dysonSegmentsGained > 0)
+            offline.summary.simulatedSeconds >= MIN_OFFLINE_CARD_SEC && offline.summary.resourceDeltas.isNotEmpty()
         val updatedState = offline.state.copy(lastSavedEpochSec = clockProvider.nowEpochSeconds())
-        // An unanswered save conflict stays in front; the summary follows once it is resolved.
-        val showCard = hasProgress && _uiState.value.activeOverlay != ActiveOverlay.CLOUD_CONFLICT
+        // A question or notice about the save stays in front; the summary follows after it.
+        val showCard = hasProgress && _uiState.value.activeOverlay !in saveOverlays
         if (showCard) {
             savedStateHandle[KEY_OVERLAY] = ActiveOverlay.OFFLINE_SUMMARY.name
         }
@@ -293,41 +267,16 @@ class OrbitViewModel(
     }
 
     companion object {
-        const val KEY_ZOOM = "orbit_zoom"
-        const val KEY_BODY = "orbit_body"
-        const val KEY_SLOT = "orbit_slot"
         const val KEY_OVERLAY = "orbit_overlay"
+        private val saveOverlays = setOf(ActiveOverlay.CLOUD_CONFLICT, ActiveOverlay.SAVE_NOTICE)
         private const val TICK_INTERVAL_MS = 1_000L
         private const val MIN_OFFLINE_CARD_SEC = 60L
     }
 }
 
 private fun restoreNavigationDefaults(handle: SavedStateHandle): OrbitUiState {
-    val zoom =
-        handle.get<String>(OrbitViewModel.KEY_ZOOM)?.let { enumByName(ZoomLevel.entries, it) }
-            ?: ZoomLevel.PLANET_RING
-    val body =
-        handle.get<String>(OrbitViewModel.KEY_BODY)?.let { enumByName(BodyId.entries, it) }
-            ?: BodyId.EARTH
-    val slot = handle.get<Int>(OrbitViewModel.KEY_SLOT)
-    val overlay =
-        handle.get<String>(OrbitViewModel.KEY_OVERLAY)?.let { enumByName(ActiveOverlay.entries, it) }
-            ?: ActiveOverlay.NONE
-    val safeOverlay =
-        if (overlay == ActiveOverlay.OFFLINE_SUMMARY || overlay == ActiveOverlay.CLOUD_CONFLICT) {
-            ActiveOverlay.NONE
-        } else {
-            overlay
-        }
-    return OrbitUiState(
-        zoomLevel = zoom,
-        selectedBody = body,
-        selectedSlotIndex = slot,
-        activeOverlay = safeOverlay
-    )
+    val overlay = handle.get<String>(OrbitViewModel.KEY_OVERLAY)
+    // The other overlays need something to show, which is worked out again after a restart.
+    val open = if (overlay == ActiveOverlay.SETTINGS.name) ActiveOverlay.SETTINGS else ActiveOverlay.NONE
+    return SceneNavigation.restore(handle, OrbitUiState(activeOverlay = open))
 }
-
-private fun <T : Enum<T>> enumByName(
-    entries: List<T>,
-    name: String
-): T? = entries.firstOrNull { it.name == name }

@@ -1,0 +1,163 @@
+package com.orbitfoundry.app
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import com.orbitfoundry.sim.BodyId
+import com.orbitfoundry.sim.Districts
+import com.orbitfoundry.ui.scene.SceneCamera
+import com.orbitfoundry.ui.scene.SceneGeometry
+import com.orbitfoundry.ui.scene.SceneLayout
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SceneGeometryTest {
+    private val windows =
+        mapOf(
+            "small phone" to Size(360f, 540f),
+            "phone" to Size(411f, 800f),
+            "phone on its side" to Size(800f, 312f),
+            "foldable" to Size(673f, 760f),
+            "tablet" to Size(1280f, 750f),
+            "tablet upright" to Size(800f, 1230f),
+            "desktop" to Size(1920f, 1030f),
+            "narrow desktop window" to Size(500f, 900f),
+            "ultrawide" to Size(2560f, 700f)
+        )
+
+    private fun forEachLayout(check: (String, SceneLayout) -> Unit) {
+        for ((name, size) in windows) {
+            for (body in BodyId.entries) check("$name, $body", SceneGeometry.layout(body, size))
+        }
+    }
+
+    private fun footprint(
+        layout: SceneLayout,
+        pad: Int
+    ): Rect {
+        val center = layout.padCenters[pad]
+        val radius = layout.padRadius
+        return Rect(
+            center.x - radius,
+            center.y - radius * SceneGeometry.RISE,
+            center.x + radius,
+            center.y + radius * SceneGeometry.DROP
+        )
+    }
+
+    @Test
+    fun buildingsNeverOverlapAndStayInsideTheirDistrict() =
+        forEachLayout { name, layout ->
+            assertTrue("$name: pads are too small", layout.padRadius >= 14f)
+            for (plot in layout.plots) {
+                val inside = plot.bounds.inflate(0.5f)
+                for (pad in plot.padIndices) {
+                    val print = footprint(layout, pad)
+                    assertTrue(
+                        "$name: pad $pad leaves ${plot.id}",
+                        inside.contains(print.topLeft) && inside.contains(print.bottomRight - Offset(0.1f, 0.1f))
+                    )
+                }
+            }
+            val prints = layout.padCenters.indices.map { footprint(layout, it).deflate(0.05f) }
+            for (a in prints.indices) {
+                for (b in a + 1 until prints.size) {
+                    assertTrue("$name: pads $a and $b overlap", !prints[a].overlaps(prints[b]))
+                }
+            }
+        }
+
+    @Test
+    fun districtsFillTheLandWithoutOverlapping() =
+        forEachLayout { name, layout ->
+            val window = Rect(Offset.Zero, layout.size)
+            assertEquals(name, Districts.forBody(layout.plots.first().id.bodyId).size, layout.plots.size)
+            for (plot in layout.plots) {
+                assertTrue("$name: ${plot.id} is under the horizon", plot.bounds.top >= layout.horizonY)
+                assertTrue("$name: ${plot.id} is on screen", window.contains(plot.bounds.topLeft))
+                assertTrue("$name: ${plot.id} is on screen", window.contains(plot.bounds.bottomRight))
+            }
+            for ((nth, plot) in layout.plots.withIndex()) {
+                assertTrue(name, layout.plots.drop(nth + 1).none { it.bounds.overlaps(plot.bounds) })
+            }
+        }
+
+    @Test
+    fun everyPadCanBeHitWhereItIsDrawn() =
+        forEachLayout { name, layout ->
+            for ((pad, center) in layout.padCenters.withIndex()) {
+                assertEquals("$name: pad $pad", pad, SceneGeometry.padAt(layout, center, scale = 1f))
+                assertEquals(
+                    "$name: pad $pad",
+                    Districts.districtOf(layout.plots.first().id.bodyId, pad),
+                    SceneGeometry.districtAt(layout, center)
+                )
+            }
+        }
+
+    /** The void beside the planet on tablets came from a picture that ended before the window did. */
+    private fun assertCovers(
+        message: String,
+        camera: SceneCamera,
+        scene: Size,
+        visible: Size
+    ) {
+        val slack = 0.01f
+        val end = camera.toScreen(Offset(scene.width, scene.height))
+        assertTrue("$message: left ${camera.offset}", camera.offset.x <= slack && camera.offset.y <= slack)
+        assertTrue("$message: right $end", end.x >= visible.width - slack && end.y >= visible.height - slack)
+    }
+
+    @Test
+    fun theCameraNeverShowsPastTheEdgeOfTheScene() =
+        forEachLayout { name, layout ->
+            val scene = layout.size
+            val panels =
+                listOf(scene, scene.copy(width = scene.width - 340f), scene.copy(height = scene.height * 0.44f))
+            for (visible in panels.filter { it.width > 0f }) {
+                for (plot in layout.plots) {
+                    val focused = SceneCamera.focusOn(plot.bounds, scene, visible)
+                    assertCovers("$name focus", focused, scene, visible)
+                    for (push in listOf(Offset(9_999f, 9_999f), Offset(-9_999f, -9_999f))) {
+                        val pushed = SceneCamera.clamp(focused.copy(offset = focused.offset + push), scene, visible)
+                        assertCovers("$name pan", pushed, scene, visible)
+                    }
+                    for (factor in listOf(0.01f, 0.8f, 1.3f, 100f)) {
+                        val pivot = Offset(visible.width * 0.9f, visible.height * 0.1f)
+                        assertCovers(
+                            "$name zoom",
+                            SceneCamera.zoom(focused, factor, pivot, scene, visible),
+                            scene,
+                            visible
+                        )
+                    }
+                }
+            }
+        }
+
+    @Test
+    fun focusBringsTheWholeDistrictIntoView() {
+        val layout = SceneGeometry.layout(BodyId.EARTH, Size(1280f, 750f))
+        val visible = Size(940f, 750f)
+        for (plot in layout.plots) {
+            val camera = SceneCamera.focusOn(plot.bounds, layout.size, visible)
+            val topLeft = camera.toScreen(plot.bounds.topLeft)
+            val bottomRight = camera.toScreen(plot.bounds.bottomRight)
+            assertTrue("${plot.id} $topLeft", topLeft.x >= 0f && topLeft.y >= 0f)
+            assertTrue("${plot.id} $bottomRight", bottomRight.x <= visible.width && bottomRight.y <= visible.height)
+        }
+    }
+
+    @Test
+    fun zoomingKeepsThePointUnderTheFingerInPlace() {
+        val scene = Size(1280f, 750f)
+        val pivot = Offset(600f, 400f)
+        val before = SceneCamera(2f, Offset(-500f, -300f))
+        val after = SceneCamera.zoom(before, 1.2f, pivot, scene, scene)
+        val was = before.toScene(pivot)
+        val now = after.toScene(pivot)
+        assertEquals(was.x, now.x, 0.01f)
+        assertEquals(was.y, now.y, 0.01f)
+    }
+}

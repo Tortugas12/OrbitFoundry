@@ -2,6 +2,8 @@
 
 This file is the **single source of truth** for all automated agents and contributors working in `Tortugas12/OrbitFoundry` (`com.orbitfoundry.app`).
 
+The game itself is specified in **[docs/v3-design.md](docs/v3-design.md)**, which wins over `orbit-foundry-v1-plan.md` and `docs/v2-design.md` wherever they differ.
+
 ## 1. Workflow & Branching
 
 - **Initial Bootstrap (Stage 2, empty repo only):** Antigravity (Gemini 4 Neon Medium) pushes the initial v1 scaffold, implementation, docs, guardrails, and workflows straight to `main`.
@@ -30,10 +32,11 @@ This file is the **single source of truth** for all automated agents and contrib
 
 - **Offline Cap:** Strictly clamped to `43,200` seconds (**12 hours**). Negative clock skew clamps to `0`.
 - **Coarse Tick Resolution:** 1-minute deterministic ticks (`deltaSec = 60`, max 720 ticks + remainder).
-- **Strict Accumulation Only:** Offline ticks may accumulate resources, evaluate soft-throttling, launch scheduled cargo routes, and deliver Dyson resources. Offline ticks must perform **zero** auto-upgrades, **zero** auto-builds, **zero** tech selections, and **zero** FTL jumps.
-- **100% Dismantle / Swap Refund:** Removing or swapping a ring module must always restore 100% of its build cost.
-- **Soft-Throttling Floor:** `throttleFactor = min(powerRatio, thermalRatio)` clamped to a safe `minFloor > 0` (e.g., `0.25`) so no planet ever deadlocks at zero output.
-- **Ring Links & Body Rules:** `docs/v2-design.md` is the specification. Links only add output (never input demand or a penalty), and storms and veins are pure functions of simulation time, system seed, and saved vein usage, so offline equals online.
+- **Strict Accumulation Only:** Offline ticks may accumulate resources, evaluate soft-throttling, and carry on deliveries that are already set up. Offline ticks must perform **zero** auto-upgrades, **zero** auto-builds, and **zero** decisions that belong to the player.
+- **100% Dismantle / Swap Refund:** Removing or swapping a building must always restore 100% of its build and level costs. Moving is free.
+- **Soft-Throttling Floor:** `throttle = min(planet power, district heat)` clamped to a safe floor (`0.25`), so no planet ever deadlocks at zero output.
+- **Districts & Links:** Power is shared by the planet, heat stays in its district. Links and fit bonuses only add output, never input demand or a penalty.
+- **Honest Previews & Advice:** Every previewed number comes from carrying the action out on a copy of the game. Advice only names actions the rules allow right now, and the goal pill never shows a time.
 - **No Forbidden Features:** Zero enemies/combat, zero ads/IAP, zero conveyor-belt tile grids, zero dedicated backend servers.
 
 ## 5. Compose & UI Trap Checklist (Mandatory Pre-Commit / Audit)
@@ -43,7 +46,8 @@ This file is the **single source of truth** for all automated agents and contrib
 3. **Overlay & sheet clearance:** Suppress persistent HUD overlays/docks over open drawers or modal sheets, and enforce shared-wrapper bottom clearance rather than per-screen hacks.
 4. **Pager/carousel safety (if added):** Filter `settledPage` by `!isScrollInProgress`, never abort `animateScrollToPage` on `isScrollInProgress`, and cover rapid back-to-back input with Compose UI tests.
 5. **Centralized strings:** Put every user-facing label, badge description, tooltip, FTUE hint, empty state, and Settings string in `res/values/strings.xml` from day 1. Run `rg` sweeps after any rename.
-6. **Colorblind-safe indicators & 3-theme parity:** Every bottleneck/status badge pairs color with a distinct geometric shape/icon. Theme tokens (Deep Space Indigo default, OLED Neon, NASA Ceramic), number formatting (Short-Suffix / Scientific), and mute toggles apply uniformly across Solar System, Planet Ring, Inspector, Offline Summary, and Settings.
+6. **Colorblind-safe indicators & 3-theme parity:** Every bottleneck/status badge pairs color with a distinct geometric shape/icon. Theme tokens (Deep Space Indigo default, OLED Neon, NASA Ceramic), number formatting (Short-Suffix / Scientific), and mute toggles apply uniformly across the scene, panels, offline summary, and Settings.
+7. **Scene coverage:** The camera must never show past the edge of the scene, and buildings must never overlap in any window. `SceneGeometryTest` checks both; keep it passing for new layouts.
 
 ## 6. Play Desktop & Adaptive UI Rules
 
@@ -55,11 +59,12 @@ This file is the **single source of truth** for all automated agents and contrib
   - `<uses-feature android:name="android.hardware.type.pc" android:required="false" />`
   - `android:configChanges="orientation|screenLayout|screenSize|smallestScreenSize"`
 - State must survive resize and config changes via `ViewModel` + `SavedStateHandle`. Multi-resume safe.
-- Support touch, mouse (hover tooltips, scroll-wheel zoom, right-click quick inspect/upgrade), and keyboard (`Space` overdrive, `1`–`5` body focus, `Esc` zoom out, `Tab`/Arrows + `Enter` traversal).
+- Support touch, mouse (hover tooltips, scroll-wheel zoom, right-click quick upgrade), and keyboard (`Space` overdrive, `Esc` step back, `Tab`/Arrows + `Enter` traversal).
 
 ## 7. Persistence & GPGS v2
 
 - Local saves use atomic write-to-temp + flush + rename (`orbit_foundry_save.json` + `.bak.json`).
+- Saves from before schema 3 start a fresh game with one notice. Saves from a **newer** app must never be overwritten, locally or in the cloud.
 - GPGS v2 Snapshots auto-merge when one save strictly dominates; present a clean Pick Save dialog on divergence.
 - Provide a graceful `LocalOnlyGamesAdapter` fallback whenever Play Console IDs are unconfigured (debug builds, headless CI, emulators without Play Store).
 - Provide SAF JSON export/import in Settings.

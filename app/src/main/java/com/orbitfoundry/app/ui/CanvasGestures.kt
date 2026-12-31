@@ -1,5 +1,6 @@
 package com.orbitfoundry.app.ui
 
+import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.ui.Modifier
@@ -10,25 +11,23 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.unit.IntSize
+import kotlin.math.pow
 import kotlin.math.roundToInt
 
-private const val PINCH_OUT_RATIO = 1.15f
-private const val PINCH_IN_RATIO = 0.85f
-private const val MAX_PAN_FRACTION = 0.35f
+private const val WHEEL_STEP = 1.18f
 private const val TOOLTIP_GAP_PX = 14
 
-/** What a map canvas reacts to. Positions are in canvas pixels. */
+/** What the scene reacts to. Positions are in canvas pixels. */
 internal class CanvasGestureHandlers(
     val onTap: (Offset) -> Unit,
     val onSecondaryTap: (Offset) -> Unit,
     val onHover: (Offset?) -> Unit,
     val onPan: (Offset) -> Unit,
-    val onZoomIn: () -> Unit,
-    val onZoomOut: () -> Unit
+    /** A factor and the point that should stay where it is. */
+    val onZoom: (Float, Offset) -> Unit
 )
 
-/** Touch, mouse and trackpad input for the two map canvases: tap, right-click, hover, wheel, pinch and drag. */
+/** Touch, mouse and trackpad input for the scene: tap, right-click, hover, wheel, pinch and drag. */
 internal suspend fun PointerInputScope.detectCanvasGestures(handlers: CanvasGestureHandlers) {
     awaitPointerEventScope {
         while (true) {
@@ -38,39 +37,10 @@ internal suspend fun PointerInputScope.detectCanvasGestures(handlers: CanvasGest
                 PointerEventType.Enter, PointerEventType.Move -> handlers.onHover(change.position)
                 PointerEventType.Exit -> handlers.onHover(null)
                 PointerEventType.Scroll ->
-                    if (change.scrollDelta.y > 0f) {
-                        handlers.onZoomOut()
-                    } else if (change.scrollDelta.y < 0f) {
-                        handlers.onZoomIn()
-                    }
+                    handlers.onZoom(WHEEL_STEP.pow(-change.scrollDelta.y), change.position)
                 PointerEventType.Press -> trackPress(event, handlers)
                 else -> Unit
             }
-        }
-    }
-}
-
-/** Running totals for one press, from first contact to the last finger or button up. */
-private class PressTracker(private val touchSlop: Float) {
-    var isTap = true
-        private set
-    private var travel = Offset.Zero
-    private var pinch = 1f
-    private var zoomFired = false
-
-    fun update(
-        event: PointerEvent,
-        handlers: CanvasGestureHandlers
-    ) {
-        val pan = event.calculatePan()
-        travel += pan
-        pinch *= event.calculateZoom()
-        if (event.changes.size > 1 || travel.getDistance() > touchSlop) isTap = false
-        if (!isTap) handlers.onPan(pan)
-        if (!zoomFired && pinch !in PINCH_IN_RATIO..PINCH_OUT_RATIO) {
-            // Once per pinch: the zoom switches between two views, it is not continuous.
-            zoomFired = true
-            if (pinch > 1f) handlers.onZoomIn() else handlers.onZoomOut()
         }
     }
 }
@@ -80,27 +50,25 @@ private suspend fun AwaitPointerEventScope.trackPress(
     press: PointerEvent,
     handlers: CanvasGestureHandlers
 ) {
-    val tracker = PressTracker(viewConfiguration.touchSlop)
+    var travel = Offset.Zero
+    var isTap = true
     var event: PointerEvent
     var cancelled: Boolean
     do {
         event = awaitPointerEvent()
-        tracker.update(event, handlers)
         cancelled = event.changes.any { it.isConsumed }
+        val pan = event.calculatePan()
+        travel += pan
+        if (event.changes.size > 1 || travel.getDistance() > viewConfiguration.touchSlop) isTap = false
+        if (!isTap && !cancelled) {
+            handlers.onPan(pan)
+            val zoom = event.calculateZoom()
+            if (zoom != 1f) handlers.onZoom(zoom, event.calculateCentroid())
+        }
     } while (!cancelled && event.changes.any { it.pressed })
-    if (cancelled || !tracker.isTap) return
+    if (cancelled || !isTap) return
     val start = press.changes.first().position
     if (press.buttons.isSecondaryPressed) handlers.onSecondaryTap(start) else handlers.onTap(start)
-}
-
-/** Keeps most of the map on screen however far the player drags. */
-internal fun clampPan(
-    pan: Offset,
-    size: IntSize
-): Offset {
-    val maxX = size.width * MAX_PAN_FRACTION
-    val maxY = size.height * MAX_PAN_FRACTION
-    return Offset(pan.x.coerceIn(-maxX, maxX), pan.y.coerceIn(-maxY, maxY))
 }
 
 /** Places a tooltip beside the pointer without letting it leave the parent. */

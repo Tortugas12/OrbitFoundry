@@ -8,8 +8,8 @@ import com.orbitfoundry.app.audio.SoundPlayer
 import com.orbitfoundry.app.viewmodel.ActiveOverlay
 import com.orbitfoundry.app.viewmodel.ClockProvider
 import com.orbitfoundry.app.viewmodel.OrbitViewModel
+import com.orbitfoundry.app.viewmodel.SaveNotice
 import com.orbitfoundry.app.viewmodel.StatusMessage
-import com.orbitfoundry.app.viewmodel.ZoomLevel
 import com.orbitfoundry.platform.gpgs.CloudFetchResult
 import com.orbitfoundry.platform.gpgs.CloudSyncResult
 import com.orbitfoundry.platform.gpgs.GamesServicesAdapter
@@ -18,8 +18,7 @@ import com.orbitfoundry.platform.persistence.SaveLoadResult
 import com.orbitfoundry.platform.persistence.SaveStore
 import com.orbitfoundry.platform.persistence.SaveWriteResult
 import com.orbitfoundry.sim.BodyId
-import com.orbitfoundry.sim.DysonState
-import com.orbitfoundry.sim.FtueStep
+import com.orbitfoundry.sim.DistrictId
 import com.orbitfoundry.sim.GameState
 import com.orbitfoundry.sim.ModuleType
 import com.orbitfoundry.sim.NumberFormatMode
@@ -49,15 +48,19 @@ class OrbitViewModelTest {
         private val loadDelayMs: Long = 0L
     ) : SaveStore {
         var failWrites = false
+        var loadResult: SaveLoadResult? = null
+        var writes = 0
 
         override suspend fun load(): SaveLoadResult {
             delay(loadDelayMs)
+            loadResult?.let { return it }
             return saved?.let { SaveLoadResult.Loaded(it, recoveredFromBackup = false) } ?: SaveLoadResult.NotFound
         }
 
         override suspend fun save(state: GameState): SaveWriteResult {
             if (failWrites) return SaveWriteResult.Failure("disk full")
             saved = state
+            writes += 1
             return SaveWriteResult.Success
         }
 
@@ -129,7 +132,7 @@ class OrbitViewModelTest {
     }
 
     @Test
-    fun buildUpgradeDismantleAndFtueFlowWorkAndPersist() =
+    fun buildAndDismantleWorkAndPersist() =
         runTest {
             val dispatcher = StandardTestDispatcher(testScheduler)
             val store = FakeSaveStore()
@@ -146,17 +149,15 @@ class OrbitViewModelTest {
                     mainDispatcher = dispatcher
                 )
             advanceUntilIdle()
-            assertEquals(FtueStep.BUILD_ORE_EXTRACTOR, vm.uiState.value.gameState.ftueStep)
 
             vm.dispatch(SimInputEvent.BuildModule(BodyId.EARTH, 1, ModuleType.ORE_EXTRACTOR))
             advanceUntilIdle()
-            assertEquals(FtueStep.BUILD_ALLOY_SMELTER, vm.uiState.value.gameState.ftueStep)
             assertNotNull(store.saved)
 
             val beforeOre = vm.uiState.value.gameState.bodies.getValue(BodyId.EARTH).stockpiles
             vm.dispatch(SimInputEvent.DismantleModule(BodyId.EARTH, 1))
             advanceUntilIdle()
-            assertNull(vm.uiState.value.gameState.bodies.getValue(BodyId.EARTH).slots[1].moduleType)
+            assertNull(vm.uiState.value.gameState.body(BodyId.EARTH).pads[1].moduleType)
             val afterOre = vm.uiState.value.gameState.bodies.getValue(BodyId.EARTH).stockpiles
             assertTrue(
                 (afterOre[com.orbitfoundry.sim.ResourceType.ORE] ?: 0.0) >
@@ -206,14 +207,11 @@ class OrbitViewModelTest {
             assertTrue(exported.contains("NASA_CERAMIC"))
 
             vm.importSaveJson("bad-json")
-            assertEquals(StatusMessage.ImportFailed, vm.uiState.value.statusMessage)
+            assertEquals(StatusMessage.IMPORT_FAILED, vm.uiState.value.statusMessage)
             vm.importSaveJson(exported)
             advanceUntilIdle()
-            assertEquals(StatusMessage.SavedImported, vm.uiState.value.statusMessage)
+            assertEquals(StatusMessage.SAVE_IMPORTED, vm.uiState.value.statusMessage)
             assertEquals(ThemeId.NASA_CERAMIC, vm.uiState.value.gameState.settings.themeId)
-
-            vm.setZoomLevel(ZoomLevel.SOLAR_SYSTEM)
-            assertEquals(ZoomLevel.SOLAR_SYSTEM, vm.uiState.value.zoomLevel)
         }
 
     @Test
@@ -221,15 +219,9 @@ class OrbitViewModelTest {
         runTest {
             val dispatcher = StandardTestDispatcher(testScheduler)
             val local =
-                SimulationEngine.createInitialState().copy(
-                    dyson = DysonState(segmentsCompleted = 10, totalSegments = 100),
-                    simTimeSec = 100.0
-                )
+                atLevel(10, playedSec = 100.0)
             val cloud =
-                SimulationEngine.createInitialState().copy(
-                    dyson = DysonState(segmentsCompleted = 4, totalSegments = 100),
-                    simTimeSec = 900.0
-                )
+                atLevel(4, playedSec = 900.0)
             val games =
                 FakeGamesAdapter(
                     signIn = GamesSignInState.SignedIn("Commander"),
@@ -250,7 +242,7 @@ class OrbitViewModelTest {
             vm.resolveCloudConflict(useCloud = true)
             advanceUntilIdle()
             assertEquals(ActiveOverlay.NONE, vm.uiState.value.activeOverlay)
-            assertEquals(4, vm.uiState.value.gameState.dyson.segmentsCompleted)
+            assertEquals(4, vm.uiState.value.gameState.body(BodyId.EARTH).pads[0].level)
             assertEquals(cloud, games.uploaded)
         }
 
@@ -292,7 +284,7 @@ class OrbitViewModelTest {
             val afterLoad = vm.uiState.value.gameState
             assertEquals(
                 ModuleType.ORE_EXTRACTOR,
-                afterLoad.bodies.getValue(BodyId.EARTH).slots[1].moduleType
+                afterLoad.body(BodyId.EARTH).pads[1].moduleType
             )
             // Resuming in the same second must not grant the offline hour a second time.
             vm.onLifecycleResumed()
@@ -309,7 +301,7 @@ class OrbitViewModelTest {
             store.failWrites = true
             vm.dispatch(SimInputEvent.BuildModule(BodyId.EARTH, 1, ModuleType.ORE_EXTRACTOR))
             advanceUntilIdle()
-            assertEquals(StatusMessage.SaveFailed, vm.uiState.value.statusMessage)
+            assertEquals(StatusMessage.SAVE_FAILED, vm.uiState.value.statusMessage)
         }
 
     @Test
@@ -322,7 +314,7 @@ class OrbitViewModelTest {
             vm.syncCloudSave()
             advanceUntilIdle()
             assertNull(games.uploaded)
-            assertEquals(StatusMessage.CloudSyncFailed, vm.uiState.value.statusMessage)
+            assertEquals(StatusMessage.CLOUD_SYNC_FAILED, vm.uiState.value.statusMessage)
         }
 
     @Test
@@ -340,7 +332,7 @@ class OrbitViewModelTest {
             vm.dispatch(SimInputEvent.DismantleModule(BodyId.EARTH, 1))
             advanceUntilIdle()
             assertNotNull(games.uploaded)
-            assertNull(vm.uiState.value.gameState.bodies.getValue(BodyId.EARTH).slots[1].moduleType)
+            assertNull(vm.uiState.value.gameState.body(BodyId.EARTH).pads[1].moduleType)
         }
 
     @Test
@@ -354,54 +346,85 @@ class OrbitViewModelTest {
             assertEquals(earned.achievements.unlockedIds.toSet(), games.unlocked.toSet())
         }
 
-    @Test
-    fun ftlJumpReturnsToTheHomeRing() =
-        runTest {
-            val finished =
-                SimulationEngine.createInitialState().copy(
-                    dyson = DysonState(segmentsCompleted = 100, totalSegments = 100)
-                )
-            val vm = viewModel(FakeSaveStore(saved = finished))
-            advanceUntilIdle()
-            vm.focusBody(BodyId.MOON)
-            vm.openOverlay(ActiveOverlay.DYSON_FTL)
-            vm.dispatch(SimInputEvent.TriggerFtlJump)
-            advanceUntilIdle()
-            assertEquals(1, vm.uiState.value.gameState.prestige.archivedSystems.size)
-            assertEquals(BodyId.EARTH, vm.uiState.value.selectedBody)
-            assertEquals(ActiveOverlay.NONE, vm.uiState.value.activeOverlay)
-        }
+    private fun atLevel(
+        level: Int,
+        playedSec: Double
+    ): GameState {
+        val state = SimulationEngine.createInitialState()
+        val body = state.body(BodyId.EARTH)
+        val pads = body.pads.map { if (it.index == 0) it.copy(level = level) else it }
+        return state.copy(simTimeSec = playedSec).withBody(body.copy(pads = pads))
+    }
 
     @Test
-    fun pickingASlotWhileMovingMovesTheModuleAndCancellingDoesNot() =
+    fun pickingAPadWhileMovingMovesTheBuildingAndCancellingDoesNot() =
         runTest {
             val vm = viewModel(FakeSaveStore(saved = builtState()))
             advanceUntilIdle()
 
             fun typeAt(index: Int) =
-                vm.uiState.value.gameState.bodies
-                    .getValue(BodyId.EARTH)
-                    .slots[index]
+                vm.uiState.value.gameState
+                    .body(BodyId.EARTH)
+                    .pads[index]
                     .moduleType
 
-            vm.selectSlot(1)
-            vm.setMovingSlot(1)
-            assertNull(vm.uiState.value.selectedSlotIndex)
-            vm.setMovingSlot(null)
-            vm.selectSlot(5)
-            assertEquals(5, vm.uiState.value.selectedSlotIndex)
+            vm.navigation.selectPad(1)
+            vm.navigation.startMove(1)
+            assertNull(vm.uiState.value.selectedPad)
+            vm.navigation.cancelMove()
+            vm.navigation.selectPad(3)
+            assertEquals(3, vm.uiState.value.selectedPad)
             assertEquals(ModuleType.ORE_EXTRACTOR, typeAt(1))
 
-            vm.setMovingSlot(1)
-            vm.selectSlot(5)
+            vm.navigation.startMove(1)
+            vm.navigation.selectDistrict(DistrictId.EARTH_QUARRY)
+            assertEquals("only a pad ends the move", 1, vm.uiState.value.movingFromPad)
+            vm.navigation.selectPad(3)
             advanceUntilIdle()
-            assertEquals(ModuleType.ORE_EXTRACTOR, typeAt(5))
+            assertEquals(ModuleType.ORE_EXTRACTOR, typeAt(3))
             assertNull(typeAt(1))
-            assertNull(vm.uiState.value.movingFromSlot)
-            assertNull(vm.uiState.value.selectedSlotIndex)
+            assertNull(vm.uiState.value.movingFromPad)
+            assertEquals("the building stays selected", 3, vm.uiState.value.selectedPad)
+        }
 
-            vm.setMovingSlot(5)
-            vm.focusBody(BodyId.MOON)
-            assertNull("a pending move must not carry over to another ring", vm.uiState.value.movingFromSlot)
+    @Test
+    fun aPadInAClosedDistrictLeadsToThatDistrict() =
+        runTest {
+            val vm = viewModel(FakeSaveStore())
+            advanceUntilIdle()
+            vm.navigation.selectPad(4)
+            assertNull(vm.uiState.value.selectedPad)
+            assertEquals(DistrictId.EARTH_FOUNDRY_ROW, vm.uiState.value.selectedDistrict)
+        }
+
+    @Test
+    fun anOutdatedSaveStartsFreshAndSaysSoOnlyOnce() =
+        runTest {
+            val store = FakeSaveStore().apply { loadResult = SaveLoadResult.Outdated }
+            val vm = viewModel(store)
+            advanceUntilIdle()
+            assertEquals(SaveNotice.OUTDATED, vm.uiState.value.saveNotice)
+            assertEquals(ActiveOverlay.SAVE_NOTICE, vm.uiState.value.activeOverlay)
+            assertNotNull("the fresh game replaces the old file right away", store.saved)
+            vm.dismissOverlay()
+            assertNull(vm.uiState.value.saveNotice)
+        }
+
+    @Test
+    fun aSaveFromANewerAppIsNeverWrittenOverOrSynced() =
+        runTest {
+            val store = FakeSaveStore().apply { loadResult = SaveLoadResult.FromNewerApp }
+            val games = FakeGamesAdapter(signIn = GamesSignInState.SignedIn("Commander"))
+            val vm = viewModel(store, games)
+            advanceUntilIdle()
+            assertEquals(SaveNotice.NEWER_ON_DEVICE, vm.uiState.value.saveNotice)
+            vm.dismissOverlay()
+            vm.dispatch(SimInputEvent.BuildModule(BodyId.EARTH, 1, ModuleType.ORE_EXTRACTOR))
+            vm.importSaveJson(SaveCodec.encode(builtState()))
+            vm.syncCloudSave()
+            vm.onLifecyclePaused()
+            advanceUntilIdle()
+            assertEquals(0, store.writes)
+            assertNull(games.uploaded)
         }
 }

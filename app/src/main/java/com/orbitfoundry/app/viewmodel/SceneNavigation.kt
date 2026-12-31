@@ -1,0 +1,92 @@
+package com.orbitfoundry.app.viewmodel
+
+import androidx.lifecycle.SavedStateHandle
+import com.orbitfoundry.app.audio.HapticCue
+import com.orbitfoundry.app.audio.HapticsPlayer
+import com.orbitfoundry.app.audio.SoundCue
+import com.orbitfoundry.app.audio.SoundPlayer
+import com.orbitfoundry.sim.DistrictId
+import com.orbitfoundry.sim.Districts
+import com.orbitfoundry.sim.SimInputEvent
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+
+/** What is selected in the scene, what is being moved, and whether the view is close up. */
+class SceneNavigation internal constructor(
+    private val savedStateHandle: SavedStateHandle,
+    private val uiState: MutableStateFlow<OrbitUiState>,
+    private val soundPlayer: SoundPlayer,
+    private val hapticsPlayer: HapticsPlayer,
+    private val dispatch: (SimInputEvent) -> Unit
+) {
+    /** Selects a pad, or drops the building being moved there. */
+    fun selectPad(padIndex: Int) {
+        val state = uiState.value
+        val body = state.gameState.body(state.selectedBody)
+        if (!body.isPadOpen(padIndex)) {
+            Districts.districtOf(body.id, padIndex)?.let { selectDistrict(it) }
+            return
+        }
+        val movingFrom = state.movingFromPad
+        if (movingFrom != null && movingFrom != padIndex) {
+            dispatch(SimInputEvent.MoveModule(body.id, movingFrom, padIndex))
+        }
+        select(pad = padIndex, district = null)
+    }
+
+    fun selectDistrict(districtId: DistrictId) {
+        // While a building is being moved, only a pad is an answer.
+        if (uiState.value.movingFromPad == null) select(pad = null, district = districtId)
+    }
+
+    /** Closes the side panel but leaves the view where it is. */
+    fun clearSelection() = select(pad = null, district = null)
+
+    private fun select(
+        pad: Int?,
+        district: DistrictId?
+    ) {
+        savedStateHandle[KEY_PAD] = pad
+        savedStateHandle[KEY_DISTRICT] = district?.name
+        uiState.update { it.copy(selectedPad = pad, selectedDistrict = district, movingFromPad = null) }
+        if (pad != null || district != null) {
+            hapticsPlayer.perform(HapticCue.TAP, uiState.value.gameState.settings.hapticsMuted)
+        }
+    }
+
+    /** The next pad the player picks receives the building from [fromPad]. */
+    fun startMove(fromPad: Int) {
+        clearSelection()
+        uiState.update { it.copy(movingFromPad = fromPad) }
+        showOverview()
+    }
+
+    fun cancelMove() {
+        uiState.update { it.copy(movingFromPad = null) }
+    }
+
+    fun setZoomedIn(zoomedIn: Boolean) {
+        uiState.update { it.copy(isZoomedIn = zoomedIn) }
+    }
+
+    fun showOverview() {
+        val state = uiState.value
+        if (state.isZoomedIn) soundPlayer.play(SoundCue.ZOOM, state.gameState.settings.sfxMuted)
+        uiState.update { it.copy(overviewRequests = it.overviewRequests + 1) }
+    }
+
+    internal companion object {
+        private const val KEY_PAD = "orbit_pad"
+        private const val KEY_DISTRICT = "orbit_district"
+
+        fun restore(
+            handle: SavedStateHandle,
+            state: OrbitUiState
+        ): OrbitUiState =
+            state.copy(
+                selectedPad = handle.get<Int>(KEY_PAD),
+                selectedDistrict =
+                    handle.get<String>(KEY_DISTRICT)?.let { name -> DistrictId.entries.firstOrNull { it.name == name } }
+            )
+    }
+}
