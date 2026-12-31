@@ -266,7 +266,7 @@ private fun ActiveRouteRow(
     val mode = gameState.settings.numberFormatMode
     val destName = destinationLabel(route.destination)
     val sourceBody = gameState.bodies.getValue(route.sourceBody)
-    val effectiveBatch = CargoLogisticsStep.payloadCapacity(sourceBody, route.batchSize)
+    val effectiveBatch = CargoLogisticsStep.payloadCapacity(sourceBody, route.batchSize, gameState.dyson)
     Column(
         modifier =
             Modifier

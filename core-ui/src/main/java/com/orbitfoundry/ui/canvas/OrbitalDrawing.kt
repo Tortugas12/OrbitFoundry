@@ -2,10 +2,8 @@ package com.orbitfoundry.ui.canvas
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import com.orbitfoundry.sim.BodyId
@@ -21,8 +19,6 @@ private const val STAR_COUNT = 54
 private const val HEX_SIDES = 6
 private const val HEX_ANGLE_STEP = 60.0
 private const val DEGREES_TO_RAD = PI / 180.0
-private const val FULL_CIRCLE_DEG = 360f
-private const val DYSON_START_DEG = -90f
 
 fun DrawScope.drawStarfield(tokens: OrbitColorTokens) {
     var rng = STAR_SEED
@@ -37,53 +33,6 @@ fun DrawScope.drawStarfield(tokens: OrbitColorTokens) {
             color = tokens.starTint.copy(alpha = alpha),
             radius = radius,
             center = Offset(nx.toFloat() * size.width, ny.toFloat() * size.height)
-        )
-    }
-}
-
-fun DrawScope.drawSunAndDysonRing(
-    center: Offset,
-    sunRadius: Float,
-    dysonFraction: Float,
-    tokens: OrbitColorTokens
-) {
-    drawCircle(
-        brush =
-            Brush.radialGradient(
-                colors =
-                    listOf(
-                        tokens.warningAmber.copy(alpha = 0.55f),
-                        tokens.warningAmber.copy(alpha = 0.08f),
-                        Color.Transparent
-                    ),
-                center = center,
-                radius = sunRadius * 2.8f
-            ),
-        radius = sunRadius * 2.8f,
-        center = center
-    )
-    drawCircle(
-        color = tokens.warningAmber,
-        radius = sunRadius,
-        center = center
-    )
-    val ringRadius = sunRadius * 1.48f
-    drawCircle(
-        color = tokens.ringLine.copy(alpha = 0.5f),
-        radius = ringRadius,
-        center = center,
-        style = Stroke(width = sunRadius * 0.18f)
-    )
-    val sweep = FULL_CIRCLE_DEG * dysonFraction.coerceIn(0f, 1f)
-    if (sweep > 0f) {
-        drawArc(
-            color = tokens.primaryAccent,
-            startAngle = DYSON_START_DEG,
-            sweepAngle = sweep,
-            useCenter = false,
-            topLeft = Offset(center.x - ringRadius, center.y - ringRadius),
-            size = Size(ringRadius * 2f, ringRadius * 2f),
-            style = Stroke(width = sunRadius * 0.2f, cap = StrokeCap.Round)
         )
     }
 }

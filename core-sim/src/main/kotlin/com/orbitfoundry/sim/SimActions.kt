@@ -92,6 +92,8 @@ sealed interface SimEmittedEvent {
 
     data class DysonSegmentCompleted(val completed: Int, val total: Int) : SimEmittedEvent
 
+    data class DysonMilestoneReached(val milestone: DysonMilestone) : SimEmittedEvent
+
     data class TechSelected(val techChoiceId: TechChoiceId) : SimEmittedEvent
 
     data object OverdriveActivated : SimEmittedEvent

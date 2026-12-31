@@ -46,6 +46,11 @@ internal class GameFeedback(
                     hapticsPlayer.perform(HapticCue.MILESTONE, settings.hapticsMuted)
                     message = StatusMessage.FtlArrived(event.newSystemName)
                 }
+                is SimEmittedEvent.DysonMilestoneReached -> {
+                    soundPlayer.play(SoundCue.UPGRADE, settings.sfxMuted)
+                    hapticsPlayer.perform(HapticCue.MILESTONE, settings.hapticsMuted)
+                    message = StatusMessage.MilestoneReached(event.milestone)
+                }
                 is SimEmittedEvent.AchievementUnlocked -> {
                     onAchievement(event.achievementId)
                 }

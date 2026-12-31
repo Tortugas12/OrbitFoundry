@@ -1,4 +1,4 @@
-# Orbit Foundry v2 design: ring links and body rules
+# Orbit Foundry v2 design: ring links, body rules, pacing and the solar map
 
 This extends `orbit-foundry-v1-plan.md`. Where the two differ, this document wins. Everything else in the v1 plan still
 applies: no combat, ads, purchases or tile grids, a throttle floor, full refunds, and offline equal to online.
@@ -35,6 +35,42 @@ Rules:
 | Mars | Dust storms cut solar power by 60% and raise Silica output by 50%. One 20-minute storm falls in every 2-hour window, at a time set by the system seed. The ring shows a countdown. |
 | Asteroid Belt | Each slot has a rich vein that doubles Ore or Titanium. It lasts 2 to 5 hours for a level 1 miner at full speed, less for a faster one. It refills over 12 hours while no miner works that slot. A spent vein leaves normal output. |
 | Europa | Nothing overheats, but every module draws 50% more power, and there is almost no sunlight. |
+
+## Pacing
+
+The v1 plan asks for one to two weeks of casual play to the first jump. The first release took 2.5 days and about 5
+hours of play. Body and segment prices and the upgrade cost growth (2.5 per level, was 1.65) now meet the plan.
+
+`CasualPlayer` in the tests plays two hours a day and is away the rest of the time. Offline progress stops after 12
+hours, so one long sitting a day is slower than two shorter ones. Approximate day each step is reached:
+
+| Sessions a day | Mars | Belt | Europa | Dyson 10% | 25% | 50% | 75% | First jump |
+|---|---|---|---|---|---|---|---|---|
+| 1 x 2 h | 1 | 3 | 4 | 6 | 7 | 10 | 12 | 14 |
+| 2 x 1 h | 1 | 1.5 | 2.5 | 3.5 | 4.5 | 5.5 | 6.5 | 7 |
+| 4 x 30 min | 0.5 | 1.3 | 2.3 | 3 | 3.8 | 5.3 | 6.5 | 7.5 |
+
+`PacingTest` keeps the first jump within 7 to 14.5 days and every gap within 3 days.
+
+## Dyson milestones
+
+| Built | Name | Effect |
+|---|---|---|
+| 10% | First Light | +50% Solar Array power |
+| 25% | Power Beams | +15% output |
+| 50% | Half Shell | +50% cargo per shuttle |
+| 75% | Stellar Furnace | Another +25% output |
+
+They apply to every body in the current star system and end with the jump. They need no new save data, because they
+follow from the number of finished segments. They also start during offline time, and the return summary lists them.
+
+## Solar map
+
+- Each finished Dyson segment is one plate in front of the sun, placed from the equator to the poles. The newest glows.
+- Shuttles glide between the one-second game steps, point where they are going and leave a fading trail.
+- A ring spreads from the target when cargo lands. Offline landings and jumps show none.
+- Only the traffic layer redraws on every frame, and only while the map is open. With system animations turned off it
+  updates once a second.
 
 ## Hints
 

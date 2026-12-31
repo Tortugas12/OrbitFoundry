@@ -2,6 +2,7 @@ package com.orbitfoundry.app.viewmodel
 
 import com.orbitfoundry.platform.gpgs.GamesSignInState
 import com.orbitfoundry.sim.BodyId
+import com.orbitfoundry.sim.DysonMilestone
 import com.orbitfoundry.sim.GameState
 import com.orbitfoundry.sim.OfflineSummary
 import com.orbitfoundry.sim.SimulationEngine
@@ -22,31 +23,36 @@ enum class ActiveOverlay {
 }
 
 sealed interface StatusMessage {
-    data object SavedExported : StatusMessage
+    /** A fixed text without anything to fill in. */
+    sealed interface Simple : StatusMessage
 
-    data object SavedImported : StatusMessage
+    data object SavedExported : Simple
 
-    data object ImportFailed : StatusMessage
+    data object SavedImported : Simple
 
-    data object ExportFailed : StatusMessage
+    data object ImportFailed : Simple
 
-    data object RecoveredFromBackup : StatusMessage
+    data object ExportFailed : Simple
 
-    data object CloudSynced : StatusMessage
+    data object RecoveredFromBackup : Simple
 
-    data object CloudLocalOnly : StatusMessage
+    data object CloudSynced : Simple
 
-    data object CloudSyncFailed : StatusMessage
+    data object CloudLocalOnly : Simple
 
-    data object SaveFailed : StatusMessage
+    data object CloudSyncFailed : Simple
 
-    data object SaveUnreadable : StatusMessage
+    data object SaveFailed : Simple
 
-    data object InsufficientResources : StatusMessage
+    data object SaveUnreadable : Simple
 
-    data object ActionRejected : StatusMessage
+    data object InsufficientResources : Simple
+
+    data object ActionRejected : Simple
 
     data class FtlArrived(val systemName: String) : StatusMessage
+
+    data class MilestoneReached(val milestone: DysonMilestone) : StatusMessage
 }
 
 data class OrbitUiState(

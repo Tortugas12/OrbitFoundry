@@ -19,6 +19,7 @@ object OrbitTestTags {
     const val SOLAR_SYSTEM_VIEW = "solar_system_view"
     const val INSPECTOR_PANEL = "inspector_panel"
     const val SETTINGS_PANEL = "settings_panel"
+    const val DYSON_MILESTONES = "dyson_milestones"
     const val MOVE_BTN = "move_btn"
     const val MOVE_BANNER = "move_banner"
     const val RING_HINT = "ring_hint"

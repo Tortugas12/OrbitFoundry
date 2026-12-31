@@ -79,8 +79,10 @@ class OrbitViewModel(
                     delay(TICK_INTERVAL_MS)
                     if (!_uiState.value.initialized) continue
                     val step = SimulationEngine.step(_uiState.value.gameState, 1.0)
-                    feedback.handle(step.emittedEvents, step.state)
-                    _uiState.update { it.copy(gameState = step.state) }
+                    val message = feedback.handle(step.emittedEvents, step.state)
+                    _uiState.update {
+                        it.copy(gameState = step.state, statusMessage = message ?: it.statusMessage)
+                    }
                 }
             }
     }
