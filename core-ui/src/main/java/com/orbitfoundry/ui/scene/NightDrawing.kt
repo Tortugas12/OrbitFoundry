@@ -25,6 +25,7 @@ private val paleMark = Color(0xFFF1F5F9)
 /** How far the lamps of a building bring back its daylight colors. One that stands still leaves few of them on. */
 private const val IDLE_LAMP = 0.45f
 private const val LAMP_POWER = 0.88f
+private const val PADLOCK_LINE = 1.5f
 private const val POOL_REACH = 1.6f
 private const val POOL_POWER = 0.40f
 private const val SILO_REACH = 0.72f
@@ -131,4 +132,16 @@ internal fun DrawScope.drawDateSign(
     drawRoundRect(tokens.surface.copy(alpha = boardAlpha), origin, board, corner)
     drawRoundRect(tokens.border, origin, board, corner, Stroke(1f))
     drawText(label, tokens.onSurface, origin + Offset(padding, 2f))
+}
+
+internal fun DrawScope.drawPadlock(
+    center: Offset,
+    color: Color
+) {
+    val body = Size(9f, 7f)
+    drawRoundRect(color, center - Offset(body.width / 2f, 1f), body, CornerRadius(PADLOCK_LINE))
+    val shackle = Size(5.6f, 7f)
+    val top = center - Offset(shackle.width / 2f, 5f)
+    val half = 180f
+    drawArc(color, half, half, useCenter = false, topLeft = top, size = shackle, style = Stroke(PADLOCK_LINE))
 }

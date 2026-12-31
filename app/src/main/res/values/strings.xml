@@ -158,6 +158,15 @@
   <string name="action_move">Move</string>
   <string name="action_swap">Swap for another building</string>
   <string name="action_dismantle">Dismantle</string>
+  <string name="action_keep">Keep it</string>
+  <string name="dismantle_title">Without this building</string>
+  <string name="dismantle_refund">You get back</string>
+  <string name="dismantle_no_change">Nothing else on the planet changes.</string>
+  <string name="dismantle_choice">What you paid for its version or specialty is not refunded.</string>
+  <string name="dismantle_overfills">That is more than your silo has space for. Nothing gets lost.</string>
+  <string name="planet_goods">The whole planet</string>
+  <string name="planet_power_made">Power made</string>
+  <string name="planet_power_needed">Power needed</string>
   <string name="action_open_district">Open district</string>
   <string name="note_milestone">Big jump in output at level %1$d.</string>
   <string name="note_storage">The silo has no room for a price like this. Give it more space or upgrade the silo.</string>

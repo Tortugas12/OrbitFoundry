@@ -391,18 +391,6 @@ private fun DrawScope.drawSignGauge(
     drawLine(tokens.onSurface, from, to, needle, StrokeCap.Round)
 }
 
-private fun DrawScope.drawPadlock(
-    center: Offset,
-    color: Color
-) {
-    val body = Size(9f, 7f)
-    drawRoundRect(color, center - Offset(body.width / 2f, 1f), body, CornerRadius(LINE))
-    val shackle = Size(5.6f, 7f)
-    val top = center - Offset(shackle.width / 2f, 5f)
-    val half = 180f
-    drawArc(color, half, half, useCenter = false, topLeft = top, size = shackle, style = Stroke(LINE))
-}
-
 private fun DrawScope.drawPad(
     index: Int,
     layout: SceneLayout,
