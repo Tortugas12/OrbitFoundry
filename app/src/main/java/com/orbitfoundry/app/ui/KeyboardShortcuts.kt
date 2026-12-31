@@ -45,6 +45,7 @@ internal fun stepBack(viewModel: OrbitViewModel): Boolean {
     val state = viewModel.uiState.value
     when {
         state.activeOverlay != ActiveOverlay.NONE -> viewModel.dismissOverlay()
+        state.movingFromSlot != null -> viewModel.setMovingSlot(null)
         state.selectedSlotIndex != null -> viewModel.selectSlot(null)
         state.zoomLevel == ZoomLevel.PLANET_RING -> viewModel.setZoomLevel(ZoomLevel.SOLAR_SYSTEM)
         else -> return false

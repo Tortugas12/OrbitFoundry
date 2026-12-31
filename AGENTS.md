@@ -33,6 +33,7 @@ This file is the **single source of truth** for all automated agents and contrib
 - **Strict Accumulation Only:** Offline ticks may accumulate resources, evaluate soft-throttling, launch scheduled cargo routes, and deliver Dyson resources. Offline ticks must perform **zero** auto-upgrades, **zero** auto-builds, **zero** tech selections, and **zero** FTL jumps.
 - **100% Dismantle / Swap Refund:** Removing or swapping a ring module must always restore 100% of its build cost.
 - **Soft-Throttling Floor:** `throttleFactor = min(powerRatio, thermalRatio)` clamped to a safe `minFloor > 0` (e.g., `0.25`) so no planet ever deadlocks at zero output.
+- **Ring Links & Body Rules:** `docs/v2-design.md` is the specification. Links only add output (never input demand or a penalty), and storms and veins are pure functions of simulation time, system seed, and saved vein usage, so offline equals online.
 - **No Forbidden Features:** Zero enemies/combat, zero ads/IAP, zero conveyor-belt tile grids, zero dedicated backend servers.
 
 ## 5. Compose & UI Trap Checklist (Mandatory Pre-Commit / Audit)

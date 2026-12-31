@@ -32,33 +32,50 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import com.orbitfoundry.app.R
+import com.orbitfoundry.sim.BodyId
+import com.orbitfoundry.sim.BodyRules
 import com.orbitfoundry.sim.BodyState
 import com.orbitfoundry.sim.Catalog
-import com.orbitfoundry.sim.FtueStep
 import com.orbitfoundry.sim.GameState
 import com.orbitfoundry.sim.ModuleType
 import com.orbitfoundry.sim.NumberFormatter
+import com.orbitfoundry.sim.RingAdjacency
 import com.orbitfoundry.sim.StatusHealth
 import com.orbitfoundry.sim.ThrottleCalculator
 import com.orbitfoundry.ui.canvas.PlanetRingGeometry
 import com.orbitfoundry.ui.canvas.PlanetRingLayout
+import com.orbitfoundry.ui.canvas.drawDustStorm
+import com.orbitfoundry.ui.canvas.drawSlotLink
 import com.orbitfoundry.ui.canvas.drawStarfield
 import com.orbitfoundry.ui.canvas.drawStatusShapeOnCanvas
 import com.orbitfoundry.ui.canvas.drawStylizedBody
+import com.orbitfoundry.ui.canvas.drawVeinGauge
 import com.orbitfoundry.ui.components.HoverTooltipCard
 import com.orbitfoundry.ui.components.colorForStatus
 import com.orbitfoundry.ui.theme.LocalOrbitColors
 import com.orbitfoundry.ui.theme.OrbitColorTokens
+
+private const val SLOT_LABEL_RATIO = 0.42f
+private const val SLOT_LABEL_DROP = 0.32f
+private const val BADGE_LIFT = 0.34f
+private const val BADGE_RATIO = 0.28f
 
 @Composable
 fun PlanetRingView(
     body: BodyState,
     gameState: GameState,
     selectedSlotIndex: Int?,
+    movingFromSlot: Int?,
     onSelectSlot: (Int) -> Unit,
+    onCancelMove: () -> Unit,
     onQuickUpgradeSlot: (Int) -> Unit,
     onZoomOut: () -> Unit,
     modifier: Modifier = Modifier
@@ -76,9 +93,13 @@ fun PlanetRingView(
                 .padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        if (gameState.ftueStep != FtueStep.COMPLETE) {
-            DiegeticFtueBanner(step = gameState.ftueStep, modifier = Modifier.align(Alignment.CenterHorizontally))
-        }
+        RingAdvisory(
+            body = body,
+            gameState = gameState,
+            movingType = movingFromSlot?.let { body.slots.getOrNull(it)?.moduleType },
+            onCancelMove = onCancelMove,
+            modifier = Modifier.align(Alignment.CenterHorizontally)
+        )
         Box(
             modifier =
                 Modifier
@@ -87,9 +108,9 @@ fun PlanetRingView(
         ) {
             PlanetRingCanvas(
                 body = body,
-                selectedSlotIndex = selectedSlotIndex,
+                gameState = gameState,
+                selectedSlotIndex = movingFromSlot ?: selectedSlotIndex,
                 status = budget.statusHealth,
-                holdingCargo = gameState.routes.any { it.sourceBody == body.id && it.holding },
                 tokens = tokens,
                 onPointerHover = { slot, pos ->
                     hoveredSlot = slot
@@ -123,9 +144,9 @@ fun PlanetRingView(
 @Composable
 private fun PlanetRingCanvas(
     body: BodyState,
+    gameState: GameState,
     selectedSlotIndex: Int?,
     status: StatusHealth,
-    holdingCargo: Boolean,
     tokens: OrbitColorTokens,
     onPointerHover: (Int?, Offset) -> Unit,
     onTapSlot: (Int) -> Unit,
@@ -138,6 +159,21 @@ private fun PlanetRingCanvas(
     val latestZoomOut by rememberUpdatedState(onZoomOutGesture)
     val latestCount by rememberUpdatedState(body.slotCount)
     var pan by remember { mutableStateOf(Offset.Zero) }
+    val textMeasurer = rememberTextMeasurer()
+    val labels = body.slots.map { slot -> slot.moduleType?.let { stringResource(moduleShortNameRes(it)) } }
+    val scene =
+        RingScene(
+            selectedSlotIndex = selectedSlotIndex,
+            status = status,
+            holdingCargo = gameState.routes.any { it.sourceBody == body.id && it.holding },
+            storming = body.id == BodyId.MARS && BodyRules.marsForecast(gameState).active,
+            veinFractions =
+                if (body.id == BodyId.ASTEROID_BELT) {
+                    body.slots.map { BodyRules.veinRemainingFraction(body, gameState, it.index).toFloat() }
+                } else {
+                    emptyList()
+                }
+        )
 
     Canvas(
         modifier =
@@ -166,7 +202,38 @@ private fun PlanetRingCanvas(
         drawStarfield(tokens)
         val layout = PlanetRingGeometry.computeLayout(size, body.slotCount)
         translate(pan.x, pan.y) {
-            drawRingScene(layout, body, selectedSlotIndex, status, holdingCargo, tokens)
+            drawRingScene(layout, body, scene, tokens)
+            drawSlotLabels(layout, labels, textMeasurer, tokens)
+        }
+    }
+}
+
+private class RingScene(
+    val selectedSlotIndex: Int?,
+    val status: StatusHealth,
+    val holdingCargo: Boolean,
+    val storming: Boolean,
+    val veinFractions: List<Float>
+)
+
+private fun DrawScope.drawSlotLabels(
+    layout: PlanetRingLayout,
+    labels: List<String?>,
+    textMeasurer: TextMeasurer,
+    tokens: OrbitColorTokens
+) {
+    val style =
+        TextStyle(
+            color = tokens.onSurface,
+            fontSize = (layout.slotRadius * SLOT_LABEL_RATIO).toSp(),
+            fontWeight = FontWeight.SemiBold
+        )
+    for ((idx, label) in labels.withIndex()) {
+        val center = layout.slotCenters.getOrNull(idx)
+        if (label != null && center != null) {
+            val text = textMeasurer.measure(label, style)
+            val top = center.y + layout.slotRadius * SLOT_LABEL_DROP - text.size.height / 2f
+            drawText(textLayoutResult = text, topLeft = Offset(center.x - text.size.width / 2f, top))
         }
     }
 }
@@ -174,11 +241,10 @@ private fun PlanetRingCanvas(
 private fun DrawScope.drawRingScene(
     layout: PlanetRingLayout,
     body: BodyState,
-    selectedSlotIndex: Int?,
-    status: StatusHealth,
-    holdingCargo: Boolean,
+    scene: RingScene,
     tokens: OrbitColorTokens
 ) {
+    val status = scene.status
     val throttled = status != StatusHealth.BALANCED && status != StatusHealth.HOLDING_CARGO
     val ringColor = if (throttled) tokens.warningAmber.copy(alpha = 0.72f) else tokens.ringLine
     drawCircle(
@@ -188,23 +254,39 @@ private fun DrawScope.drawRingScene(
         style = Stroke(width = if (throttled) 5f else 3f)
     )
     drawStylizedBody(body.id, layout.center, layout.planetRadius, body.unlocked, tokens)
+    if (scene.storming) {
+        drawDustStorm(layout.center, layout.planetRadius, tokens)
+    }
+    // Matching neighbours link both ways, but one line between them is enough.
+    for (link in RingAdjacency.allLinks(body).distinctBy { setOf(it.slotIndex, it.neighborIndex) }) {
+        drawSlotLink(
+            kind = link.kind,
+            from = layout.slotCenters[link.neighborIndex],
+            to = layout.slotCenters[link.slotIndex],
+            slotRadius = layout.slotRadius,
+            tokens = tokens
+        )
+    }
     for (idx in layout.slotCenters.indices) {
         val moduleType = body.slots.getOrNull(idx)?.moduleType
         val badgeStatus =
             when {
-                holdingCargo && moduleType == ModuleType.LAUNCH_PAD -> StatusHealth.HOLDING_CARGO
+                scene.holdingCargo && moduleType == ModuleType.LAUNCH_PAD -> StatusHealth.HOLDING_CARGO
                 throttled -> status
                 else -> StatusHealth.BALANCED
             }
         drawSlotNode(
             center = layout.slotCenters[idx],
             radius = layout.slotRadius,
-            isSelected = selectedSlotIndex == idx,
+            isSelected = scene.selectedSlotIndex == idx,
             occupied = moduleType != null,
             badgeStatus = badgeStatus,
             throttled = throttled,
             tokens = tokens
         )
+        scene.veinFractions.getOrNull(idx)?.let { fraction ->
+            drawVeinGauge(layout.slotCenters[idx], layout.slotRadius, fraction, tokens)
+        }
     }
 }
 
@@ -230,8 +312,8 @@ private fun DrawScope.drawSlotNode(
     if (occupied) {
         drawStatusShapeOnCanvas(
             status = badgeStatus,
-            center = center,
-            radius = radius * 0.36f,
+            center = Offset(center.x, center.y - radius * BADGE_LIFT),
+            radius = radius * BADGE_RATIO,
             color = colorForStatus(badgeStatus, tokens)
         )
     }
@@ -253,8 +335,11 @@ private fun SlotHoverOverlay(
         } else {
             stringResource(R.string.inspector_title, slotIndex + 1)
         }
+    val links = RingAdjacency.linksFor(body, slotIndex)
     val detail =
-        if (slot.moduleType != null) {
+        if (links.isNotEmpty()) {
+            linkText(links.maxBy { it.bonus })
+        } else if (slot.moduleType != null) {
             stringResource(R.string.tooltip_occupied_slot)
         } else {
             stringResource(R.string.tooltip_empty_slot)
@@ -325,11 +410,14 @@ private fun KeyboardSlotStrip(
         for (slot in body.slots) {
             val isSelected = selectedSlotIndex == slot.index
             val chipLabel =
-                if (slot.moduleType != null) {
-                    stringResource(R.string.hud_slot_short_level, slot.index + 1, slot.level)
-                } else {
-                    stringResource(R.string.hud_slot_short, slot.index + 1)
-                }
+                slot.moduleType?.let {
+                    stringResource(
+                        R.string.hud_slot_short_level,
+                        slot.index + 1,
+                        stringResource(moduleNameRes(it)),
+                        slot.level
+                    )
+                } ?: stringResource(R.string.hud_slot_short, slot.index + 1)
             Text(
                 text = chipLabel,
                 style = MaterialTheme.typography.labelSmall,

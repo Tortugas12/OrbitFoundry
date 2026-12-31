@@ -1,5 +1,6 @@
 package com.orbitfoundry.sim
 
+import kotlin.math.max
 import kotlin.math.min
 
 data class BodyBudget(
@@ -56,15 +57,18 @@ object ThrottleCalculator {
         return ratio.coerceIn(THROTTLE_MIN_FLOOR, 1.0)
     }
 
+    /** [intervalSec] averages weather over the coming tick; zero gives the budget at this instant. */
     fun computeBodyBudget(
         body: BodyState,
-        state: GameState
+        state: GameState,
+        intervalSec: Double = 0.0
     ): BodyBudget {
         val bodyDef = Catalog.bodyDef(body.id)
-        val accum = accumulateSlotStats(body, bodyDef, state)
-        val coolingAdjusted =
+        val accum = accumulateSlotStats(body, bodyDef, state, intervalSec)
+        val builtCooling =
             BASE_PASSIVE_COOLING * bodyDef.coolingMultiplier +
                 accum.coolingProvided * silicaCoolingMultiplier(body)
+        val coolingAdjusted = if (bodyDef.freeCooling) max(builtCooling, accum.heatGenerated) else builtCooling
         val powerRatio = computeRatio(accum.powerProduced, accum.powerDemand)
         val thermalRatio = computeRatio(coolingAdjusted, accum.heatGenerated)
         val powerThrottle = computeSoftThrottleFromRatio(powerRatio)
@@ -111,13 +115,16 @@ object ThrottleCalculator {
     private fun accumulateSlotStats(
         body: BodyState,
         bodyDef: BodyDefinition,
-        state: GameState
+        state: GameState,
+        intervalSec: Double
     ): SlotAccumulator {
         val acc = SlotAccumulator()
         val ctx =
             SlotContext(
                 bodyDef = bodyDef,
-                solarBonus = state.currentSystem.solarBonus,
+                solarBonus =
+                    state.currentSystem.solarBonus *
+                        BodyRules.solarFactor(BodyRules.stormFraction(body.id, state, intervalSec)),
                 hasHelium3 = (body.stockpiles[ResourceType.HELIUM3] ?: 0.0) > 0.0,
                 hasCryo = (body.stockpiles[ResourceType.CRYO_ICE] ?: 0.0) > 0.0,
                 solarTech = if (TechChoiceId.SOLAR_SUPERCONDUCTORS in state.selectedTechs) SOLAR_TECH_BONUS else 1.0,
@@ -130,7 +137,7 @@ object ThrottleCalculator {
             )
         for (slot in body.slots) {
             if (slot.moduleType != null && slot.level > 0) {
-                addSlotContribution(acc, slot, ctx)
+                addSlotContribution(acc, slot, ctx, RingAdjacency.slotMultiplier(body, slot.index))
             }
         }
         return acc
@@ -139,7 +146,8 @@ object ThrottleCalculator {
     private fun addSlotContribution(
         acc: SlotAccumulator,
         slot: RingSlot,
-        ctx: SlotContext
+        ctx: SlotContext,
+        linkMult: Double
     ) {
         val moduleType = slot.moduleType ?: return
         val def = Catalog.moduleDef(moduleType)
@@ -152,12 +160,13 @@ object ThrottleCalculator {
             }
         val fusionMult = if (moduleType == ModuleType.FUSION_REACTOR && ctx.hasHelium3) HELIUM3_FUSION_BONUS else 1.0
         val heatMult = if (moduleType == ModuleType.FUSION_REACTOR) ctx.fusionHeatTech else 1.0
+        val coolingLinkMult = if (RingAdjacency.isCooler(moduleType)) linkMult else 1.0
         val cryoMult = if (moduleType == ModuleType.CRYO_SINK && ctx.hasCryo) CRYO_SINK_BONUS else 1.0
 
-        acc.powerProduced += def.powerProduced * utilityScale * solarMult * fusionMult
-        acc.powerDemand += def.powerDemand * utilityScale
+        acc.powerProduced += def.powerProduced * utilityScale * solarMult * fusionMult * linkMult
+        acc.powerDemand += def.powerDemand * utilityScale * ctx.bodyDef.powerDemandMultiplier
         acc.heatGenerated += def.heatGenerated * utilityScale * heatMult
-        acc.coolingProvided += def.coolingProvided * utilityScale * cryoMult
+        acc.coolingProvided += def.coolingProvided * utilityScale * cryoMult * coolingLinkMult
         acc.storageCap += def.storageBonus * slot.level
         if (moduleType == ModuleType.LAUNCH_PAD) {
             acc.launchPads += 1

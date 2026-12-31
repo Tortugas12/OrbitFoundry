@@ -231,13 +231,13 @@ object CargoLogisticsStep {
         return Catalog.BASE_LAUNCH_FUEL * bodyMult * techMult
     }
 
-    /** Cargo one shuttle can lift: the scheduled batch, scaled by the best Launch Pad level on the source ring. */
+    /** Cargo one shuttle can lift: the scheduled batch, scaled by the best Launch Pad level and local gravity. */
     fun payloadCapacity(
         source: BodyState,
         batchSize: Double
     ): Double {
         val padLevel = source.slots.filter { it.moduleType == ModuleType.LAUNCH_PAD }.maxOfOrNull { it.level } ?: 1
-        return batchSize * Catalog.productionLevelScale(padLevel)
+        return batchSize * Catalog.productionLevelScale(padLevel) * Catalog.bodyDef(source.id).payloadMultiplier
     }
 
     /** A finished Dyson Sphere needs nothing more, so its routes stand by instead of burning fuel and cargo. */

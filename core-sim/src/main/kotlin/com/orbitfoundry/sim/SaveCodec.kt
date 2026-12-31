@@ -58,6 +58,7 @@ object SaveCodec {
             body.slots.size != body.slotCount || body.slotCount !in slotRange(id) -> "bad slot count on $id"
             body.slots.withIndex().any { (idx, slot) -> !isValidSlot(id, idx, slot) } -> "bad slot on $id"
             !body.stockpiles.values.all { isValidAmount(it) } -> "stockpile out of range on $id"
+            !body.veinUsedSec.values.all { isValidAmount(it) } -> "vein out of range on $id"
             else -> null
         }
 

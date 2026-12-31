@@ -10,7 +10,15 @@ data class BodyDefinition(
     val coolingMultiplier: Double,
     val launchFuelMultiplier: Double,
     val unlockCost: Map<ResourceType, Double>,
-    val specialtyResource: ResourceType?
+    val specialtyResource: ResourceType?,
+    /** Earth's industry: neighbouring supply links are worth this much more. */
+    val supplyLinkMultiplier: Double = 1.0,
+    /** The Moon's weak gravity: shuttles lift this much more cargo. */
+    val payloadMultiplier: Double = 1.0,
+    /** Europa's ice is hard work: every module draws this much more power. */
+    val powerDemandMultiplier: Double = 1.0,
+    /** Europa's ocean absorbs any amount of heat. */
+    val freeCooling: Boolean = false
 )
 
 data class ModuleDefinition(
@@ -66,7 +74,8 @@ object Catalog {
                     coolingMultiplier = 1.0,
                     launchFuelMultiplier = 1.0,
                     unlockCost = emptyMap(),
-                    specialtyResource = null
+                    specialtyResource = null,
+                    supplyLinkMultiplier = 2.0
                 ),
             BodyId.MOON to
                 BodyDefinition(
@@ -82,7 +91,8 @@ object Catalog {
                             ResourceType.ALLOYS to 60.0,
                             ResourceType.FUEL to 30.0
                         ),
-                    specialtyResource = ResourceType.HELIUM3
+                    specialtyResource = ResourceType.HELIUM3,
+                    payloadMultiplier = 1.5
                 ),
             BodyId.MARS to
                 BodyDefinition(
@@ -133,7 +143,9 @@ object Catalog {
                             ResourceType.TITANIUM to 100.0,
                             ResourceType.FUEL to 180.0
                         ),
-                    specialtyResource = ResourceType.CRYO_ICE
+                    specialtyResource = ResourceType.CRYO_ICE,
+                    powerDemandMultiplier = 1.5,
+                    freeCooling = true
                 )
         )
 
@@ -291,6 +303,9 @@ object Catalog {
         val restricted = moduleDef(type).restrictedBody
         return restricted == null || restricted == bodyId
     }
+
+    fun producerOf(resource: ResourceType): ModuleType? =
+        ModuleType.entries.firstOrNull { resource in moduleDef(it).outputsPerSec }
 
     fun moduleCostForLevel(
         type: ModuleType,
