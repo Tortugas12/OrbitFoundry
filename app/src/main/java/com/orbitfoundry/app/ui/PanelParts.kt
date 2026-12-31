@@ -9,9 +9,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -19,42 +21,82 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.orbitfoundry.app.R
 import com.orbitfoundry.sim.ActionEffect
 import com.orbitfoundry.sim.ActionProcessor
 import com.orbitfoundry.sim.BodyBudget
+import com.orbitfoundry.sim.GameState
+import com.orbitfoundry.sim.Modernization
 import com.orbitfoundry.sim.NumberFormatMode
 import com.orbitfoundry.sim.NumberFormatter
 import com.orbitfoundry.sim.ResourceType
 import com.orbitfoundry.sim.SettingsState
+import com.orbitfoundry.sim.SimInputEvent
 import com.orbitfoundry.ui.components.PowerBar
 import com.orbitfoundry.ui.components.PowerReading
 import com.orbitfoundry.ui.theme.LocalOrbitColors
 import kotlin.math.ceil
+
+/** The ways out of a menu. */
+internal class MenuExits(
+    /** One step: to the menu this one was opened from, if there is one. */
+    val onBack: () -> Unit,
+    val onClose: () -> Unit
+)
+
+/** Lets the empty edge of a button reach into the margin beside it, so that its picture lines up with the rest. */
+private fun Modifier.pulledLeft(by: Dp) =
+    layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        val shift = by.roundToPx()
+        layout(placeable.width - shift, placeable.height) { placeable.placeRelative(-shift, 0) }
+    }
+
+@Composable
+internal fun BackButton(
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val label = stringResource(R.string.action_back)
+    IconButton(
+        onClick = onBack,
+        modifier = modifier.testTag(OrbitTestTags.BACK_BTN).semantics { contentDescription = label }
+    ) {
+        BackIcon()
+    }
+}
 
 @Composable
 internal fun PanelHeader(
     title: String,
     subtitle: String?,
     closeTag: String,
-    onClose: () -> Unit
+    exits: MenuExits
 ) {
     val tokens = LocalOrbitColors.current
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
+        BackButton(exits.onBack, Modifier.pulledLeft(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(text = title, style = MaterialTheme.typography.titleLarge, color = tokens.onSurface)
             if (subtitle != null) {
                 Text(text = subtitle, style = MaterialTheme.typography.labelSmall, color = tokens.onSurfaceMuted)
             }
         }
-        TextButton(onClick = onClose, modifier = Modifier.testTag(closeTag)) {
+        TextButton(
+            onClick = exits.onClose,
+            contentPadding = PaddingValues(horizontal = 4.dp),
+            modifier = Modifier.widthIn(min = 44.dp).testTag(closeTag)
+        ) {
             Text(
                 text = stringResource(R.string.action_close),
                 style = MaterialTheme.typography.labelMedium,
@@ -67,8 +109,8 @@ internal fun PanelHeader(
 @Composable
 internal fun OverlayHeader(
     title: String,
-    onClose: () -> Unit
-) = PanelHeader(title = title, subtitle = null, closeTag = OrbitTestTags.OVERLAY_CLOSE_BTN, onClose = onClose)
+    exits: MenuExits
+) = PanelHeader(title = title, subtitle = null, closeTag = OrbitTestTags.OVERLAY_CLOSE_BTN, exits = exits)
 
 /** A button that says what it costs. Whatever is short stands out and says how much is missing. */
 @Composable
@@ -155,7 +197,7 @@ internal fun PowerPreview(
     effect: ActionEffect
 ) {
     if (NumberFormatter.shownPowerChange(effect.sparePower) == 0.0) return
-    val made = budget.powerProduced
+    val made = budget.powerFromAll
     val needed = budget.powerDemand
     PowerBar(PowerReading.of(made, needed, made + effect.powerProduced, needed + effect.powerNeeded))
 }
@@ -190,6 +232,11 @@ private fun effectLines(
     if (effect.storage != 0.0) {
         val label = stringResource(R.string.effect_storage)
         lines += EffectLine("${signed(effect.storage, mode)} $label", effect.storage > 0.0)
+    }
+    if (effect.battery != 0.0) {
+        val sign = if (effect.battery > 0.0) "+" else ""
+        val label = stringResource(R.string.effect_battery)
+        lines += EffectLine("$sign${energyText(effect.battery, mode)} $label", effect.battery > 0.0)
     }
     return lines
 }
@@ -228,6 +275,32 @@ private fun EffectLines(
             )
         }
     }
+}
+
+/** Why the next level takes Helium-3, for a building on Earth that hasn't had any yet. */
+@Composable
+internal fun HeliumNote(
+    state: GameState,
+    upgrade: SimInputEvent,
+    isModern: Boolean
+) {
+    if (isModern || ResourceType.HELIUM3 !in ActionProcessor.costOf(state, upgrade)) return
+    val tokens = LocalOrbitColors.current
+    val canGet = Modernization.isWithinReach(state, upgrade)
+    Text(
+        text = stringResource(if (canGet) R.string.note_modern else R.string.note_needs_moon),
+        style = MaterialTheme.typography.labelMedium,
+        color = if (canGet) tokens.balanced else tokens.warningAmber
+    )
+}
+
+@Composable
+internal fun SunlightNote() {
+    Text(
+        text = stringResource(R.string.note_in_sunlight),
+        style = MaterialTheme.typography.labelSmall,
+        color = LocalOrbitColors.current.onSurfaceMuted
+    )
 }
 
 @Composable

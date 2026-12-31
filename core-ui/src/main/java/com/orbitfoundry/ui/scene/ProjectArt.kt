@@ -72,6 +72,7 @@ internal object ProjectArt {
             ProjectId.TEST_ROCKET -> listOf(ArtPiece(JourneyPicture.TEST_ROCKET, height = 1f))
             ProjectId.SATELLITE -> listOf(ArtPiece(JourneyPicture.SATELLITE, height = 0.63f, bottom = 0.815f))
             ProjectId.MOON_LANDING -> lander
+            ProjectId.FUSION -> listOf(ArtPiece(JourneyPicture.REACTOR, height = 1f))
         }
 
     /** What stands on the horizon meanwhile. A satellite and a lander travel inside a rocket. */

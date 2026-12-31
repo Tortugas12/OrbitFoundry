@@ -15,7 +15,18 @@ where you keep everything you know but some of your old answers stop working.
 4. **Heavy, Dim and Fever.** Three universes, each with one changed rule and another sphere.
 5. **Home.** The first factory is as you left it, see [the ending](#the-ending).
 
-The game never punishes. A poor setup runs slowly, nothing breaks, and being away never costs anything.
+The game never punishes. A poor setup runs slowly, nothing breaks, and being away never costs anything. Factories work at
+a quarter of their speed while the player is away, for up to 12 hours.
+
+### What comes next
+
+1. Balance of Earth and the Moon
+2. The rest of the solar system, through the Dyson Sphere
+3. Balance again
+4. The three universes, one at a time
+5. Balance again
+6. The ending
+7. Difficulty settings and challenge modes
 
 ### The ending
 
@@ -30,15 +41,15 @@ The game never punishes. A poor setup runs slowly, nothing breaks, and being awa
 
 The buildings tell the same story on the way: Earth looks old and used, and each world after it cleaner and finer.
 
-## What exists now (Milestone 1, steps 1 and 2: Earth, up to the first landing)
+## What exists now (Milestone 1: Earth and the Moon)
 
 | Step | Content | State |
 |---|---|---|
 | 1 | New rules, new Earth, new screen | **Done** |
 | 2 | Living scene, thermometers, shuttles, projects, evolutions, first launch, satellite | **Done** |
-| 3 | The Moon: day and night, batteries, fusion, shipping | Next |
+| 3 | The Moon: day and night, batteries, fusion, shipping, the flight there | **Done**, to be played before Milestone 2 |
 
-Until step 3 is done the app ends on Earth, so it should not go out as a store release.
+The app ends on the Moon until Milestone 2, so it should not go out as a store release.
 
 ### Districts
 
@@ -47,20 +58,25 @@ A planet has 3 or 4 districts. Any building may stand anywhere.
 | Earth | Pads | Fits | Price |
 |---|---|---|---|
 | Quarry | 4 | Ore Extractor | open from the start |
-| Foundry Row | 5 | Smelter, Fab, Shipyard | 250 Alloys |
-| Power Ridge | 4 | Solar Array | 1,200 Alloys, 600 Components |
-| Spaceport | 3 | Refinery, Launch Pad | 4,000 Components, 900 Hulls |
+| Foundry Row | 5 | Smelter, Fab, Shipyard | 150 Alloys |
+| Power Ridge | 4 | Solar Array, Radiator Fin | 1,000 Alloys, 300 Components |
+| Spaceport | 3 | Refinery, Launch Pad | 2,500 Components, 500 Hulls |
 
 - A building that **fits** makes 25% more.
 - Buildings in one district **feed each other**: +15% (Earth +30%) for each input made there. It counts once per input.
 - Both bonuses only ever raise output, never what a building uses.
 - **Power** is shared by the whole planet. **Heat** stays in its district, and each has some free cooling.
+- Heat slows everything in a district, solar panels too.
+- The Power Ridge is windy: 30% of the cooling made there also reaches every other district. So its four pads are as
+  good for cooling as for power.
 - Speed is the lower of power and cooling, and never less than 25%.
 
 ### Levels
 
 - 25 levels. Each costs 1.5 times the one before and adds 20% of the first level's output.
-- Output jumps by half at levels 5 and 10 and doubles at 20.
+- Output jumps by half at levels 5 and 10 and doubles at 20. What a building uses, its power and its heat grow by the
+  same factor, so power and cooling matter as much at level 20 as at level 1.
+- From level 6 on an upgrade also takes Components, and from level 9 Hulls.
 - Moving is free. Swapping and dismantling give back everything that was spent.
 
 ### The common silo and the conveyors
@@ -82,6 +98,25 @@ moved or taken down, and there are no others.
   Turns are curves. A sorter stands only where three or four belts meet, with an open front if a belt comes out there.
 - `BeltTraffic.kt` sends goods as often as they are really made and used. In a big factory one picture stands for many.
 
+A resource gets some space by itself the first time something can make it or bring it (`StoragePlanner.withRoomFor`). It
+comes from space nobody needs, and from everyone only where there is too little of that. No goods are lost.
+
+### The Moon
+
+- **Night:** an hour of light, then an hour of dark (`Nights.kt`), in game time, so it goes on while the player is away.
+  Solar makes nothing in the dark. The factory slows down to its floor and nothing breaks.
+- **Several good answers:** Battery Banks, the two always sunny pads on Bright Ridge, versions that need little power, or
+  slow nights. `MoonTest` keeps them close to each other.
+- The Moon has its own silo and its own split. The first lander brings a small kit and a Solar Array (`Landing.kt`).
+- **Shipping** (`Shipping.kt`): each world asks for what it needs and can't make. The player picks what goes first and
+  what stays. Ships start by themselves from Launch Pads and need fuel.
+- **Fusion:** Helium-3 shipped home finishes the project. A Solar Array then converts into a Fusion Reactor and keeps its
+  level. It burns Helium-3, and still makes a little without.
+- **Helium-3 on Earth** (`Modernization.kt`): from level 11 on every upgrade there needs some, that of the silo too. The
+  first one rebuilds the building, and from then on it looks like its counterpart on the Moon. The sorters follow the silo.
+- Every change between two worlds is flown: a liftoff, the way through space, a landing. The first trip to a world is
+  longer and ends with a celebration. It can always be skipped.
+
 ### Ideas and projects
 
 `Projects.kt`. Doing things gives the crew ideas, an idea becomes a project, and a project takes 2 to 4 deliveries. It
@@ -93,7 +128,7 @@ takes shape on the horizon. Ideas that haven't come yet are silhouettes with a c
 | Engine test stand | The Spaceport and 400 Fuel | The first engine test |
 | Test rocket | The engine test | The first launch. It falls short half the time, and the next try always works |
 | Satellite | The test rocket | The Solar System |
-| Moon landing | The satellite and Hulls in stock | Step 3 |
+| Moon landing | The satellite and Hulls in stock | The Moon |
 
 Ideas follow from what the player has, so they can come late but can't be missed. They may come while the player is
 away. Deliveries, launches and choices are always the player's.
@@ -106,11 +141,24 @@ level 10 it picks a specialty.
 - The fee is a quarter of what the building costs up to that level. It is the same whenever the choice is made, so
   rebuilding never saves anything, and it is never refunded.
 - Changing costs the fee again and 10 minutes at a standstill.
-- A choice that waits never blocks an upgrade. Neither version is best everywhere (`EvolutionTest`).
+- A choice that waits never blocks an upgrade. `BalanceTest` holds every pair to this: neither option is simply
+  bigger, and each one wins somewhere.
+
+| Building | First specialty | Second specialty |
+|---|---|---|
+| Ore Extractor, Helium-3 Harvester | Half as much again, more power, twice the heat | Less, with Alloys or Ore on the side |
+| Smelter, Fab | Half as much again for 80% more input and more power | The same from half the input |
+| Hull Shipyard | Half as much again for 80% more input and more power | Projects cost 20% less, 30% fewer Hulls |
+| Fuel Refinery | 60% more Fuel for more power | Little Fuel, and power like a Solar Array |
+| Solar, Fusion | 20% more power all the time | Overdrive reaches every district |
+| Radiator | 40% more cooling at home | Less at home, 40% of it in every other district |
+| Launch Pad | Big ships that save Fuel | Quick ships that carry more in the same time |
+| Battery | Holds 60% more | Makes a little power of its own |
 
 ### Overdrive
 
-One district makes twice as much for 30 seconds and gives off half as much heat again, then 90 seconds of rest. The
+One district makes twice as much for 30 seconds and gives off half as much heat again. The next push can start 90
+seconds after the last one did. With a Reserve it reaches every district, and each further Reserve adds 5 seconds. The
 button at the top picks the selected district, or else the one that gets the most out of it.
 
 ### The crew
@@ -134,6 +182,9 @@ Factories leave enough stock in place to afford the next level of whatever makes
 
 - The scene fills the window. A panel opens only for a selected pad or district: beside the scene from 600 dp, below it
   on phones.
+- A tap on empty space closes the open menu: beside a panel or beside a card such as Settings. A district's sign still
+  opens it then. Every menu and tab has a back arrow, which goes one step back like Esc and the back gesture: to the
+  menu it was opened from, or else it closes.
 - The game draws the ground and the pads itself (`core-ui/.../scene`), so they fit every window. The camera cannot show
   past the edge of the scene.
 - On Earth one hour of play is one day (`GameClock`). The sky, the light and the lamps follow it in every theme, and a
@@ -163,7 +214,7 @@ Factories leave enough stock in place to afford the next level of whatever makes
   device, everything stands still.
 - Touch: tap, drag, pinch. Mouse: click, right-click to upgrade, wheel to zoom, hover for names. Keyboard: Tab, arrows
   and Enter to pick, Space for Overdrive, C to catch the shuttle, Esc to step back.
-- Tabs: Factory, Solar System, Research, or keys 1 to 3. Each appears once there is something in it.
+- Tabs: one per world, then Solar System and Research, or keys 1 to 4. Each appears once there is something in it.
 
 ### Saves
 
@@ -172,18 +223,37 @@ Factories leave enough stock in place to afford the next level of whatever makes
   save.
 - A save from a newer app is never written over, on the device or in the cloud.
 
+### Cheat codes
+
+`CheatCodes.kt`, typed into the settings. For play testing: a new world or feature gets a code when it is built.
+
+| Code | What happens |
+|---|---|
+| `SPACEPORT` | All of Earth is open and built at level 10, with the way to space still ahead |
+| `LIFTOFF` | The same, and the Moon rocket stands ready to launch |
+| `MOON` | The crew lands on the Moon |
+| `FUSION` | The same, and Fusion Reactors can be built |
+| `LEVEL 1` to `LEVEL 25` | Every building and silo is at this level |
+| `FILL` | Every silo is full |
+| `HOUR` | One hour goes by at full speed |
+
+Codes belong to the standard game only. Difficulty settings and challenge modes, once they exist, must not accept them.
+
 ## Pacing
 
 `PacingTest` plays five days with simulated players of different styles and habits. Counted in minutes of actual play:
 
 | Moment | Planned |
 |---|---|
-| Foundry Row opens | 6–20 |
+| Foundry Row opens | 6–28 |
 | First building at level 5 | 12–60 |
 | Power Ridge opens | 25–120 |
 | Spaceport opens | 25–150 |
 
-The satellite is up around the end of the first day, on the second to fourth day for players who stay at level 6. Every
+The satellite is up on the second or third day. Every
 play style gets every idea and reaches the Moon.
 
-Until the satellite something new happens at least every 45 minutes, and nobody has everything at level 25 after five days.
+The Moon takes 6 to 8 hours of a running factory for players who raise everything. Hours away count
+for a quarter. On the way there are never more than 50 minutes without anything to build, raise or deliver.
+
+Until the satellite something new happens at least every 50 minutes, and nobody has everything at level 25 after five days.

@@ -9,6 +9,7 @@ import com.orbitfoundry.platform.gpgs.GamesServicesAdapter
 import com.orbitfoundry.platform.persistence.SaveLoadResult
 import com.orbitfoundry.platform.persistence.SaveStore
 import com.orbitfoundry.platform.persistence.SaveWriteResult
+import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.CrewLine
 import com.orbitfoundry.sim.GameState
 import com.orbitfoundry.sim.OfflineCatchUpEngine
@@ -92,6 +93,7 @@ class OrbitViewModel(
                             crewLines = it.crewLines + newLines(step)
                         )
                     }
+                    navigation.flyToNewWorld(step.emittedEvents)
                 }
             }
     }
@@ -125,6 +127,9 @@ class OrbitViewModel(
             )
         }
         if (launched != null) navigation.watchLaunch()
+        // The settings make way for what a code has done. After a mistyped one they stay open.
+        if (SimEmittedEvent.CodeWorked in result.emittedEvents) dismissOverlay()
+        navigation.flyToNewWorld(result.emittedEvents)
         if (_uiState.value.activeOverlay != ActiveOverlay.CLOUD_CONFLICT) {
             persist(result.state.copy(lastSavedEpochSec = clockProvider.nowEpochSeconds()))
         }
@@ -163,7 +168,10 @@ class OrbitViewModel(
 
     fun openOverlay(overlay: ActiveOverlay) {
         savedStateHandle[KEY_OVERLAY] = overlay.name
-        _uiState.update { it.copy(activeOverlay = overlay) }
+        _uiState.update {
+            val isInside = overlay == ActiveOverlay.CREW_LOG && it.activeOverlay == ActiveOverlay.SETTINGS
+            it.copy(activeOverlay = overlay, overlayBehind = if (isInside) it.activeOverlay else ActiveOverlay.NONE)
+        }
     }
 
     fun dismissOverlay() {
@@ -176,6 +184,7 @@ class OrbitViewModel(
         _uiState.update {
             it.copy(
                 activeOverlay = ActiveOverlay.NONE,
+                overlayBehind = ActiveOverlay.NONE,
                 offlineSummary = null,
                 conflictState = null,
                 saveNotice = null
@@ -249,6 +258,7 @@ class OrbitViewModel(
         _uiState.update {
             it.copy(
                 gameState = baseState,
+                selectedBody = it.selectedBody.orHome(baseState),
                 statusMessage = loadMessage,
                 initialized = true
             )
@@ -276,12 +286,21 @@ class OrbitViewModel(
 
     private fun replaceGameState(state: GameState) {
         navigation.clearSelection()
-        _uiState.update { it.copy(gameState = state, launch = null, crewLines = emptyList()) }
+        _uiState.update {
+            it.copy(
+                gameState = state,
+                launch = null,
+                voyage = null,
+                selectedBody = it.selectedBody.orHome(state),
+                crewLines = emptyList()
+            )
+        }
     }
 
     private fun applyOfflineCatchUp(savedEpochSec: Long) {
         val elapsed = clockProvider.nowEpochSeconds() - savedEpochSec
-        val offline = OfflineCatchUpEngine.simulateOffline(_uiState.value.gameState, elapsed)
+        val before = _uiState.value.gameState
+        val offline = OfflineCatchUpEngine.simulateOffline(before, elapsed)
         val hasProgress =
             offline.summary.simulatedSeconds >= MIN_OFFLINE_CARD_SEC && offline.summary.resourceDeltas.isNotEmpty()
         val updatedState = offline.state.copy(lastSavedEpochSec = clockProvider.nowEpochSeconds())
@@ -297,6 +316,8 @@ class OrbitViewModel(
                 activeOverlay = if (showCard) ActiveOverlay.OFFLINE_SUMMARY else it.activeOverlay
             )
         }
+        val reached = updatedState.bodies.values.firstOrNull { it.unlocked && !before.body(it.id).unlocked }
+        if (reached != null) navigation.flyToNewWorld(listOf(SimEmittedEvent.WorldReached(reached.id)))
     }
 
     companion object {
@@ -307,6 +328,9 @@ class OrbitViewModel(
         private const val MIN_OFFLINE_CARD_SEC = 60L
     }
 }
+
+/** A save from before the landing has only one world to show. */
+private fun BodyId.orHome(state: GameState): BodyId = if (state.body(this).unlocked) this else BodyId.EARTH
 
 private fun restoreNavigationDefaults(handle: SavedStateHandle): OrbitUiState {
     val overlay = handle.get<String>(OrbitViewModel.KEY_OVERLAY)

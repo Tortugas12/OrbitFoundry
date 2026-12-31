@@ -32,32 +32,33 @@ private const val SILO_REACH = 0.72f
 
 /** Close to white, so that the pictures keep their own colors. */
 private val warmLight = Color(0xFFFFEFD9)
+private val coldLight = Color(0xFFEAFBFF)
 
 /** The color of the light that falls on a building. By day all of them stand in the same light. */
 fun SceneView.lightOn(pad: Int): Color {
     val building = buildings.getOrNull(pad)
     return when {
-        light == null -> Color.White
+        pad !in shadyPads -> Color.White
         building == null -> light.tint
         else -> light.withLamps(building)
     }
 }
 
-internal fun SceneView.lightOnSilo(): Color = light?.withLamps(silo) ?: Color.White
+internal fun SceneView.lightOnSilo(): Color = light.withLamps(silo)
 
-private fun DayLight.withLamps(building: BuildingView): Color {
+private fun SceneLight.withLamps(building: BuildingView): Color {
     if (building.isRefitting) return tint
     val power = IDLE_LAMP + (LAMP_POWER - IDLE_LAMP) * building.activity.coerceIn(0f, 1f)
-    return lerp(tint, warmLight, power * night)
+    return lerp(tint, if (building.isModern) coldLight else warmLight, power * night)
 }
 
 /** Dims everything that [draw] draws, and nothing behind it. */
 internal fun DrawScope.inLight(
     layout: SceneLayout,
-    light: DayLight?,
+    light: SceneLight,
     draw: DrawScope.() -> Unit
 ) {
-    if (light == null || light.brightness >= 1f) {
+    if (light.brightness >= 1f) {
         draw()
         return
     }
@@ -67,10 +68,10 @@ internal fun DrawScope.inLight(
 
 /** The light theme marks things on the ground in a dark color, which can't be seen at night. */
 internal fun marksOnGround(
-    light: DayLight?,
+    light: SceneLight,
     tokens: OrbitColorTokens
 ): OrbitColorTokens =
-    if (light == null || tokens.isDark || light.night < DARK_ENOUGH) {
+    if (tokens.isDark || light.night < DARK_ENOUGH) {
         tokens
     } else {
         tokens.copy(
@@ -89,16 +90,16 @@ internal fun DrawScope.drawLightOnGround(
     layout: SceneLayout,
     view: SceneView
 ) {
-    val night = view.light?.night ?: 0f
+    val night = view.light.night
     if (night < DIMMEST_LAMP) return
     val reach = layout.padRadius * POOL_REACH
     view.buildings.forEachIndexed { pad, building ->
-        if (building != null && !building.isRefitting) {
-            drawPool(layout.padCenters[pad], reach, warmLight, night)
+        if (building != null && !building.isRefitting && pad in view.shadyPads) {
+            drawPool(layout.padCenters[pad], reach, if (building.isModern) coldLight else warmLight, night)
         }
     }
     val silo = layout.silo
-    drawPool(silo.center, silo.width * SILO_REACH, warmLight, night)
+    drawPool(silo.center, silo.width * SILO_REACH, if (view.silo.isModern) coldLight else warmLight, night)
 }
 
 private fun DrawScope.drawPool(
@@ -134,6 +135,7 @@ internal fun DrawScope.drawDateSign(
     drawText(label, tokens.onSurface, origin + Offset(padding, 2f))
 }
 
+/** On the sign of a district that isn't open yet. */
 internal fun DrawScope.drawPadlock(
     center: Offset,
     color: Color

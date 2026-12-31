@@ -22,8 +22,9 @@ import com.orbitfoundry.ui.R
 import com.orbitfoundry.ui.theme.resourcePicture
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.lang.ref.WeakReference
 
-/** The pictures that every planet uses: the silo, the belts, what they carry and the builder drone. */
+/** The pictures that a world uses apart from its buildings: the silo, the belts, what they carry and the drone. */
 class SceneArt internal constructor(
     val silo: ImageBitmap,
     val drone: ImageBitmap,
@@ -43,15 +44,22 @@ class SceneArt internal constructor(
         private fun repeating(picture: ImageBitmap) =
             ShaderBrush(ImageShader(picture, TileMode.Repeated, TileMode.Clamp))
 
-        internal fun load(context: Context): SceneArt {
+        /** Kept while something still shows it, so that a world seen a moment ago is there at once. */
+        internal val decoded = mutableMapOf<Boolean, WeakReference<SceneArt>>()
+
+        internal fun load(
+            context: Context,
+            isModern: Boolean
+        ): SceneArt {
             fun picture(
                 @DrawableRes id: Int
             ) = ImageBitmap.imageResource(context.resources, id)
             return SceneArt(
-                silo = picture(R.drawable.bld_earth_common_silo),
+                silo = picture(if (isModern) R.drawable.bld_moon_common_silo else R.drawable.bld_earth_common_silo),
                 drone = picture(R.drawable.drone_builder),
-                sorter = picture(R.drawable.belt_sorter),
-                closedSorter = picture(R.drawable.belt_sorter_closed),
+                sorter = picture(if (isModern) R.drawable.belt_moon_sorter else R.drawable.belt_sorter),
+                closedSorter =
+                    picture(if (isModern) R.drawable.belt_moon_sorter_closed else R.drawable.belt_sorter_closed),
                 cargo = ResourceType.entries.associateWith { picture(resourcePicture(it)) },
                 rails = picture(R.drawable.belt_rails),
                 tread = picture(R.drawable.belt_tread)
@@ -60,12 +68,17 @@ class SceneArt internal constructor(
     }
 }
 
-/** Decodes the pictures off the main thread. Null until they are ready. */
+/**
+ * Decodes the pictures off the main thread. Null until they are ready. The sorters are built along with the silo, so
+ * they look as modern as it does.
+ */
 @Composable
-fun rememberSceneArt(): State<SceneArt?> {
+fun rememberSceneArt(isModern: Boolean): State<SceneArt?> {
     val context = LocalContext.current
-    return produceState<SceneArt?>(null, context) {
-        value = withContext(Dispatchers.IO) { SceneArt.load(context) }
+    return produceState(SceneArt.decoded[isModern]?.get(), context, isModern) {
+        val art = SceneArt.decoded[isModern]?.get()
+        value = art ?: withContext(Dispatchers.IO) { SceneArt.load(context, isModern) }
+        SceneArt.decoded[isModern] = WeakReference(value)
     }
 }
 

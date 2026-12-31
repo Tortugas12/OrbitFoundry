@@ -1,11 +1,16 @@
 package com.orbitfoundry.app
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.luminance
 import com.orbitfoundry.app.ui.PillLogic
 import com.orbitfoundry.app.ui.PillTarget
 import com.orbitfoundry.app.ui.PillTopic
+import com.orbitfoundry.app.ui.SceneActions
 import com.orbitfoundry.app.ui.buildOptions
 import com.orbitfoundry.app.ui.buildSceneView
+import com.orbitfoundry.app.ui.hit
 import com.orbitfoundry.app.viewmodel.OrbitUiState
 import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.BottleneckAdvisor
@@ -21,7 +26,11 @@ import com.orbitfoundry.sim.SiloInputEvent
 import com.orbitfoundry.sim.SimInputEvent
 import com.orbitfoundry.sim.SimulationEngine
 import com.orbitfoundry.sim.StatusHealth
+import com.orbitfoundry.ui.scene.BuildingPictures
 import com.orbitfoundry.ui.scene.DayLight
+import com.orbitfoundry.ui.scene.DistrictPlot
+import com.orbitfoundry.ui.scene.SceneGeometry
+import com.orbitfoundry.ui.scene.SceneLayout
 import com.orbitfoundry.ui.scene.SceneView
 import com.orbitfoundry.ui.scene.lightOn
 import org.junit.Assert.assertEquals
@@ -118,7 +127,11 @@ class PillAndMenuTest {
                 SimInputEvent.OpenDistrict(DistrictId.EARTH_FOUNDRY_ROW),
                 build(0, ModuleType.SOLAR_ARRAY),
                 build(1, ModuleType.SOLAR_ARRAY),
-                build(5, ModuleType.COMPONENT_FAB)
+                build(5, ModuleType.COMPONENT_FAB),
+                SiloInputEvent.AssignSpace(
+                    BodyId.EARTH,
+                    mapOf(ResourceType.ORE to 0.5, ResourceType.ALLOYS to 0.5, ResourceType.COMPONENTS to 0.0)
+                )
             )
         val topic = PillLogic.topic(built, BodyId.EARTH)
         assertEquals(Problem.NoSpace(ResourceType.COMPONENTS), (topic as PillTopic.Fix).advice.problem)
@@ -157,7 +170,7 @@ class PillAndMenuTest {
 
     private fun scene(state: GameState): SceneView {
         val temperatures = names.mapValues { "${it.value} degrees" }
-        return buildSceneView(OrbitUiState(gameState = state), names, temperatures, emptyMap())
+        return buildSceneView(OrbitUiState(gameState = state), names, temperatures, BuildingPictures())
     }
 
     @Test
@@ -177,5 +190,81 @@ class PillAndMenuTest {
         assertTrue("a small lamp stays on", at(0f, activity = 0f) > dark)
         assertTrue("work needs light", at(0f, activity = 1f) > at(0f, activity = 0f))
         assertTrue("it is still night", at(0f, activity = 1f) < 1f)
+    }
+
+    @Test
+    fun onlyWhatWasRaisedWithHeliumLooksModernOnEarth() {
+        val start = stocked(5_000.0).act(build(1, ModuleType.ORE_EXTRACTOR), build(2, ModuleType.ALLOY_SMELTER))
+        val earth = start.body(BodyId.EARTH)
+        val pads = earth.pads.map { if (it.index == 1) it.copy(level = 10) else it }
+        val rich = ResourceType.entries.associateWith { 1e6 }
+        val ready = start.withBody(earth.copy(pads = pads, stockpiles = rich))
+        assertFalse(checkNotNull(scene(ready).buildings[1]).isModern)
+        val raised = scene(ready.act(SimInputEvent.UpgradeModule(BodyId.EARTH, 1)))
+        assertTrue(checkNotNull(raised.buildings[1]).isModern)
+        assertFalse(checkNotNull(raised.buildings[2]).isModern)
+        assertFalse(raised.silo.isModern)
+    }
+
+    @Test
+    fun aTapOnEmptyGroundClosesAnOpenMenu() {
+        val view = scene(stocked(5_000.0).act(build(1, ModuleType.ORE_EXTRACTOR)))
+        val open = view.copy(selectedPad = 1)
+        for (size in listOf(Size(411f, 700f), Size(1280f, 720f), Size(800f, 300f))) {
+            val layout = SceneGeometry.layout(BodyId.EARTH, size)
+
+            fun tap(
+                view: SceneView,
+                at: Offset
+            ): String {
+                var answer = "nothing"
+                val actions =
+                    SceneActions(
+                        onPad = { answer = "pad $it" },
+                        onDistrict = { answer = it.name },
+                        onSilo = { answer = "silo" },
+                        onQuickUpgrade = {},
+                        onSky = { answer = "sky" },
+                        onOutside = { answer = "close" },
+                        onProject = { answer = "project" },
+                        onLaunchShown = {},
+                        onZoomedIn = {}
+                    )
+                actions.hit(layout, view, at, 1f)
+                return answer
+            }
+            for (plot in layout.plots) {
+                val bare = bareSpot(layout, plot)
+                assertEquals("$size: no menu", plot.id.name, tap(view, bare))
+                assertEquals("$size: over a menu", "close", tap(open, bare))
+                val inward = if (plot.signEndsHere) -12f else 12f
+                val sign = plot.sign + Offset(inward, 0f)
+                if (SceneGeometry.padAt(layout, sign, 1f) == null) {
+                    assertEquals("$size: the sign", plot.id.name, tap(open, sign))
+                }
+            }
+            assertEquals("$size: another building", "pad 2", tap(open, layout.padCenters[2]))
+        }
+    }
+
+    private fun bareSpot(
+        layout: SceneLayout,
+        plot: DistrictPlot
+    ): Offset {
+        val area = plot.bounds.deflate(1f)
+        val spots = (0..STEPS).flatMap { x -> (0..STEPS).map { y -> area.spot(x, y) } }
+        return spots.first {
+            SceneGeometry.padAt(layout, it, 1f) == null && !SceneGeometry.isSiloAt(layout, it) &&
+                !SceneGeometry.isSignAt(plot, it)
+        }
+    }
+
+    private fun Rect.spot(
+        x: Int,
+        y: Int
+    ) = Offset(left + width * x / STEPS, top + height * y / STEPS)
+
+    private companion object {
+        const val STEPS = 12
     }
 }

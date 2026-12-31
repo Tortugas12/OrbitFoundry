@@ -15,7 +15,7 @@ data class DistrictBudget(
         get() = thermalRatio < 1.0
 }
 
-/** Power is one grid for the whole planet. Heat stays in the district that makes it. */
+/** Power is one grid for the whole planet. Heat stays in its district and slows everything there, solar panels too. */
 data class BodyBudget(
     val bodyId: BodyId,
     val powerProduced: Double,
@@ -23,11 +23,19 @@ data class BodyBudget(
     val powerRatio: Double,
     val powerThrottle: Double,
     val districts: Map<DistrictId, DistrictBudget>,
-    val statusHealth: StatusHealth
+    val statusHealth: StatusHealth,
+    /** All the energy the batteries can hold, in power for one second. */
+    val batteryCapacity: Double = 0.0,
+    /** Going into the batteries, or coming out of them when negative. */
+    val batteryFlow: Double = 0.0
 ) {
     /** What is left over. Negative when the planet needs more than it makes. */
     val sparePower: Double
         get() = powerProduced - powerDemand
+
+    /** With what comes out of the batteries. */
+    val powerFromAll: Double
+        get() = powerProduced + (-batteryFlow).coerceAtLeast(0.0)
 
     val hotDistricts: List<DistrictId>
         get() = districts.values.filter { it.isHot }.map { it.id }
@@ -37,12 +45,15 @@ data class BodyBudget(
 
 /** The share of one building in the power, heat and cooling around it. */
 internal data class PadLoad(
+    /** Before heat takes its share. */
     val produced: Double,
     val demand: Double,
     val heat: Double,
     val cooling: Double,
     /** Cooling that also reaches the other districts. */
-    val shared: Double
+    val shared: Double,
+    /** Energy it can hold. */
+    val storage: Double
 )
 
 object ThrottleCalculator {
@@ -64,12 +75,17 @@ object ThrottleCalculator {
     fun computeSoftThrottleFromRatio(ratio: Double): Double =
         if (ratio.isNaN()) THROTTLE_MIN_FLOOR else ratio.coerceIn(THROTTLE_MIN_FLOOR, 1.0)
 
+    /** Batteries and reactors have to last for all of [deltaSec]. */
     fun computeBodyBudget(
         body: BodyState,
-        state: GameState
+        state: GameState,
+        deltaSec: Double = 1.0
     ): BodyBudget {
-        val loads = Districts.forBody(body.id).filter { it.id in body.openDistricts }.map { loadOf(body, state, it.id) }
-        val produced = loads.sumOf { it.produced }
+        val fueled = Fusion.fueledShare(body, state, deltaSec)
+        val loads =
+            Districts.forBody(body.id)
+                .filter { it.id in body.openDistricts }
+                .map { loadOf(body, state, it.id, fueled) }
         val demand = loads.sumOf { it.demand }
         val piped = loads.sumOf { it.shared }
         val districts =
@@ -80,7 +96,12 @@ object ThrottleCalculator {
                 val temperature = Temperature.of(body.id, load.heat, cooling)
                 load.id to DistrictBudget(load.id, load.heat, cooling, ratio, throttle, temperature)
             }
-        val powerRatio = computeRatio(produced, demand)
+        val produced = loads.sumOf { it.produced * districts.getValue(it.id).thermalThrottle }
+        val capacity = loads.sumOf { it.storage }
+        val charge = min(body.charge, capacity)
+        val spare = produced - demand
+        val flow = if (spare >= 0.0) min(spare, (capacity - charge) / deltaSec) else -min(-spare, charge / deltaSec)
+        val powerRatio = computeRatio(produced + (-flow).coerceAtLeast(0.0), demand)
         return BodyBudget(
             bodyId = body.id,
             powerProduced = produced,
@@ -92,8 +113,10 @@ object ThrottleCalculator {
                 resolveStatusHealth(
                     lowPower = powerRatio < 1.0,
                     hot = districts.values.any { it.isHot },
-                    holdingCargo = state.routes.any { it.holding && it.sourceBody == body.id }
-                )
+                    holdingCargo = state.shuttles.any { it.remainingSec <= 0.0 && it.target == body.id }
+                ),
+            batteryCapacity = capacity,
+            batteryFlow = flow
         )
     }
 
@@ -105,23 +128,26 @@ object ThrottleCalculator {
 
         /** Cooling that also reaches the other districts. */
         var shared = 0.0
+        var storage = 0.0
     }
 
     private fun loadOf(
         body: BodyState,
         state: GameState,
-        district: DistrictId
+        district: DistrictId,
+        fueled: Double
     ): Load {
         val bodyDef = Catalog.bodyDef(body.id)
         val load = Load(district)
         load.cooling = FREE_DISTRICT_COOLING * bodyDef.coolingMultiplier
         for (pad in Districts.openPads(body, district)) {
-            val own = padLoad(body, state, pad) ?: continue
+            val own = padLoad(body, state, pad, fueled) ?: continue
             load.produced += own.produced
             load.demand += own.demand
             load.heat += own.heat
             load.cooling += own.cooling
             load.shared += own.shared
+            load.storage += own.storage
         }
         return load
     }
@@ -130,20 +156,27 @@ object ThrottleCalculator {
     internal fun padLoad(
         body: BodyState,
         state: GameState,
-        pad: Pad
+        pad: Pad,
+        fueled: Double = Fusion.fueledShare(body, state)
     ): PadLoad? {
         val def = Evolutions.workingDef(pad) ?: return null
         val district = Districts.districtOf(body.id, pad.index)
-        val made = Catalog.outputScale(pad.level) * DistrictLinks.outputMultiplier(body, pad.index)
-        val used = Catalog.demandScale(pad.level)
-        val sun = Catalog.bodyDef(body.id).solarMultiplier
+        val used = Catalog.levelScale(pad.level)
+        val made = used * DistrictLinks.outputMultiplier(body, pad.index)
+        val source =
+            when (def.type) {
+                ModuleType.SOLAR_ARRAY -> Nights.sunAt(body, state, district)
+                ModuleType.FUSION_REACTOR -> Fusion.outputWith(fueled)
+                else -> 1.0
+            }
         val cooling = def.coolingProvided * made
         return PadLoad(
-            produced = def.powerProduced * made * sun * Overdrive.outputFactor(state, district),
+            produced = def.powerProduced * made * source * Overdrive.outputFactor(state, district),
             demand = def.powerDemand * used,
             heat = def.heatGenerated * used * Overdrive.heatFactor(state, district),
             cooling = cooling,
-            shared = cooling * def.sharedCooling
+            shared = cooling * (def.sharedCooling + (district?.let { Districts.def(it).windShare } ?: 0.0)),
+            storage = def.storage * made
         )
     }
 

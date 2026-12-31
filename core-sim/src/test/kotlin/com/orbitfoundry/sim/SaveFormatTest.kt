@@ -17,7 +17,7 @@ class SaveFormatTest {
 
     @Test
     fun `a save survives the round trip, waiting universe included`() {
-        val parked = mapOf(UniverseId.HOME to ParkedUniverse(12.0, state.bodies, state.routes))
+        val parked = mapOf(UniverseId.HOME to ParkedUniverse(12.0, state.bodies, state.shipping))
         val full = state.copy(parkedUniverses = parked, achievements = AchievementFlags(setOf("first_module")))
         assertEquals(full, SaveCodec.decode(SaveCodec.encode(full)))
     }
@@ -45,6 +45,18 @@ class SaveFormatTest {
             state.copy(journey = JourneyState(), crew = CrewLog()),
             SaveCodec.decode(JsonObject(old).toString())
         )
+    }
+
+    @Test
+    fun `a save from before the Moon loads with everything in place`() {
+        val now = Json.parseToJsonElement(SaveCodec.encode(state)).jsonObject
+        val bodies =
+            now.getValue("bodies").jsonObject.mapValues { (_, value) ->
+                val body = value.jsonObject
+                val silo = JsonObject(body.getValue("silo").jsonObject - "isModern")
+                JsonObject(body - setOf("landedAtSec", "charge", "requests") + ("silo" to silo))
+            }
+        assertEquals(state, SaveCodec.decode(JsonObject(now + ("bodies" to JsonObject(bodies))).toString()))
     }
 
     @Test

@@ -59,7 +59,7 @@ class BuildingReportTest {
                 assertEquals("$resource", back, report.refund[resource] ?: 0.0, delta)
             }
             val budget = ThrottleCalculator.computeBodyBudget(after, gone)
-            assertEquals(budget.powerProduced, report.powerMade.after, delta)
+            assertEquals(budget.powerFromAll, report.powerMade.after, delta)
             assertEquals(budget.powerDemand, report.powerNeeded.after, delta)
             val rates = BodyProductionStep.observedRatesPerSec(after.copy(stockpiles = before.stockpiles), gone)
             for ((resource, change) in report.rates) {

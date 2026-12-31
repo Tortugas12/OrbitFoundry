@@ -49,16 +49,7 @@ internal object TestStates {
             body(BodyId.MOON, 0 to ModuleType.SOLAR_ARRAY, 1 to ModuleType.ORE_EXTRACTOR)
         ).copy(
             knowledge = TechId.entries.toSet(),
-            routes =
-                listOf(
-                    CargoRoute(
-                        "route_1",
-                        BodyId.EARTH,
-                        RouteDestination.BodyTarget(BodyId.MOON),
-                        ResourceType.ALLOYS,
-                        batchSize = 20.0
-                    )
-                )
+            journey = JourneyState(mapOf(ProjectId.MOON_LANDING to ProjectState(delivered = 4, isDone = true)))
         )
 
     fun send(

@@ -5,8 +5,10 @@ import com.orbitfoundry.app.audio.HapticCue
 import com.orbitfoundry.app.audio.HapticsPlayer
 import com.orbitfoundry.app.audio.SoundCue
 import com.orbitfoundry.app.audio.SoundPlayer
+import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.DistrictId
 import com.orbitfoundry.sim.Districts
+import com.orbitfoundry.sim.SimEmittedEvent
 import com.orbitfoundry.sim.SimInputEvent
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -77,11 +79,54 @@ class SceneNavigation internal constructor(
         uiState.update { it.copy(isZoomedIn = zoomedIn) }
     }
 
-    fun selectTab(tab: GameTab) {
+    /** [fromPad] is the building whose menu led there. */
+    fun selectTab(
+        tab: GameTab,
+        fromPad: Int? = null
+    ) {
         savedStateHandle[KEY_TAB] = tab.name
         clearSelection()
-        uiState.update { it.copy(selectedTab = tab) }
+        uiState.update { it.copy(selectedTab = tab, padBehind = fromPad) }
     }
+
+    fun selectEntry(entry: TabEntry) {
+        if (entry.world == null) selectTab(entry.tab) else travelTo(entry.world)
+    }
+
+    /** Every way to another world is flown. */
+    fun travelTo(world: BodyId) {
+        val state = uiState.value
+        selectTab(GameTab.FACTORY)
+        if (state.voyage == null && world != state.selectedBody && state.gameState.body(world).unlocked) {
+            startVoyage(Voyage(state.selectedBody, world, isFirst = false))
+        }
+    }
+
+    /** The launch that leads to a new world goes on until the crew stands on it. */
+    internal fun flyToNewWorld(events: List<SimEmittedEvent>) {
+        val reached = events.filterIsInstance<SimEmittedEvent.WorldReached>().lastOrNull() ?: return
+        startVoyage(Voyage(uiState.value.selectedBody, reached.bodyId, isFirst = true))
+    }
+
+    private fun startVoyage(voyage: Voyage) {
+        selectTab(GameTab.FACTORY)
+        uiState.update { it.copy(voyage = voyage, launch = null, movingFromPad = null) }
+        playCue(SoundCue.OVERDRIVE)
+    }
+
+    fun touchedDown() {
+        val isFirst = uiState.value.voyage?.isFirst == true
+        playCue(if (isFirst) SoundCue.UPGRADE else SoundCue.BUILD)
+        hapticsPlayer.perform(HapticCue.MILESTONE, uiState.value.gameState.settings.hapticsMuted)
+    }
+
+    fun finishVoyage() {
+        val voyage = uiState.value.voyage ?: return
+        savedStateHandle[KEY_BODY] = voyage.to.name
+        uiState.update { it.copy(voyage = null, selectedBody = voyage.to, isZoomedIn = false) }
+    }
+
+    private fun playCue(cue: SoundCue) = soundPlayer.play(cue, uiState.value.gameState.settings.sfxMuted)
 
     /** The whole planet, with nothing in front of the horizon. */
     internal fun watchLaunch() {
@@ -91,12 +136,13 @@ class SceneNavigation internal constructor(
 
     fun showOverview() {
         val state = uiState.value
-        if (state.isZoomedIn) soundPlayer.play(SoundCue.ZOOM, state.gameState.settings.sfxMuted)
+        if (state.isZoomedIn) playCue(SoundCue.ZOOM)
         uiState.update { it.copy(overviewRequests = it.overviewRequests + 1) }
     }
 
     internal companion object {
         private const val KEY_TAB = "orbit_tab"
+        private const val KEY_BODY = "orbit_body"
         private const val KEY_PAD = "orbit_pad"
         private const val KEY_DISTRICT = "orbit_district"
         private const val KEY_SILO = "orbit_silo"
@@ -106,6 +152,8 @@ class SceneNavigation internal constructor(
             state: OrbitUiState
         ): OrbitUiState =
             state.copy(
+                selectedBody =
+                    BodyId.entries.firstOrNull { it.name == handle.get<String>(KEY_BODY) } ?: BodyId.EARTH,
                 selectedTab =
                     GameTab.entries.firstOrNull { it.name == handle.get<String>(KEY_TAB) } ?: GameTab.FACTORY,
                 selectedPad = handle.get<Int>(KEY_PAD),

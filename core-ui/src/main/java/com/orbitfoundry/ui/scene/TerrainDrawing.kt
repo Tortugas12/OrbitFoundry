@@ -17,7 +17,7 @@ import androidx.compose.ui.graphics.lerp
 import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.DeterministicRng
 import com.orbitfoundry.sim.DistrictId
-import com.orbitfoundry.ui.theme.OrbitColorTokens
+import com.orbitfoundry.sim.Districts
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -71,26 +71,13 @@ private val districtGround: Map<DistrictId, Pair<Color, Color>> =
         DistrictId.MOON_BRIGHT_RIDGE to (Color(0xFFE3E6EC) to Color(0xFFB7BECB))
     )
 
-/** Puts a color of the land into the light of the hour. Without a day it follows the theme instead. */
-internal class Tone(
-    private val tokens: OrbitColorTokens,
-    light: DayLight?
-) {
-    private val tint = light?.tint
-    private val amount =
-        when {
-            !tokens.isDark -> 0.06f
-            tokens.background == Color.Black -> 0.42f
-            else -> 0.30f
-        }
-
+/** Puts a color of the land into the light of the hour. */
+internal class Tone(private val tint: Color) {
     fun of(color: Color): Color =
-        if (tint == null) {
-            lerp(color, tokens.background, amount)
-        } else {
-            Color(color.red * tint.red, color.green * tint.green, color.blue * tint.blue, color.alpha)
-        }
+        Color(color.red * tint.red, color.green * tint.green, color.blue * tint.blue, color.alpha)
 }
+
+private val sunlit = Tone(Color.White)
 
 private val nightHaze = Color(0xFF16203F)
 private const val HAZE = 0.6f
@@ -112,13 +99,12 @@ fun DrawScope.drawTerrain(
     bodyId: BodyId,
     layout: SceneLayout,
     openDistricts: Set<DistrictId>,
-    light: DayLight?,
-    tokens: OrbitColorTokens
+    light: SceneLight
 ) {
     val palette = if (bodyId == BodyId.EARTH) EARTH_PALETTE else MOON_PALETTE
-    val tone = Tone(tokens, light)
+    val tone = Tone(light.tint)
     // Far hills fade into the night sky behind them.
-    val far = lerp(tone.of(palette.far), nightHaze, HAZE * (light?.night ?: 0f))
+    val far = lerp(tone.of(palette.far), nightHaze, HAZE * light.night)
     drawRidge(layout, far, lift = 0.42f, wobble = 0.20f, waves = 1.6f, shift = 0.7f)
     drawRidge(layout, tone.of(palette.near), lift = 0.16f, wobble = 0.13f, waves = 2.7f, shift = 2.1f)
     val ground = Rect(0f, layout.horizonY, layout.size.width, layout.size.height)
@@ -137,7 +123,8 @@ fun DrawScope.drawTerrain(
     drawFloor(Offset(silo.center.x, silo.bottom - silo.height * SILO_FOOT), silo.width / 2f, tone.of(palette.floor))
     for (plot in layout.plots) {
         val open = plot.id in openDistricts
-        drawPlot(plot, open, palette, tone, layout)
+        val plotTone = if (Districts.def(plot.id).isAlwaysSunny) sunlit else tone
+        drawPlot(plot, open, palette, plotTone, layout)
         if (!open) {
             drawPlants(plot.bounds, PLANTS_PER_CLOSED_PLOT, PLANT_SEED + plot.id.ordinal, palette, tone, layout)
         }

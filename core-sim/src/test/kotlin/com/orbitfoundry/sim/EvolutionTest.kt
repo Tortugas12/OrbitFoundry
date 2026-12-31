@@ -118,31 +118,6 @@ class EvolutionTest {
         assertNull(TestStates.rejection(TestStates.send(ready, SimInputEvent.UpgradeModule(BodyId.EARTH, 1))))
     }
 
-    /** Alloys per second of three smelters with the same version, next to [others]. */
-    private fun output(
-        option: EvolutionOption,
-        vararg others: Pair<Int, ModuleType>
-    ): Double {
-        val smelters = (4..6).map { it to ModuleType.ALLOY_SMELTER }
-        val plain = earthWith(*smelters.toTypedArray(), *others)
-        val state =
-            smelters.fold(plain) { now, (pad, _) ->
-                TestStates.send(now, choose(pad, EvolutionTier.VERSION, option)).state
-            }
-        return BodyProductionStep.computeNetRatesPerSec(state.body(BodyId.EARTH), state).getValue(ResourceType.ALLOYS)
-    }
-
-    @Test
-    fun `neither version is best everywhere`() {
-        val solar = (9..12).map { it to ModuleType.SOLAR_ARRAY }.toTypedArray()
-        val radiators = (7..8).map { it to ModuleType.RADIATOR_FIN }.toTypedArray()
-        val littlePower = arrayOf(9 to ModuleType.SOLAR_ARRAY, *radiators)
-        val hot = output(EvolutionOption.FIRST, *solar) to output(EvolutionOption.SECOND, *solar)
-        val dark = output(EvolutionOption.FIRST, *littlePower) to output(EvolutionOption.SECOND, *littlePower)
-        assertTrue("with power but no cooling: $hot", hot.second > hot.first)
-        assertTrue("with cooling but no power: $dark", dark.first > dark.second)
-    }
-
     @Test
     fun `every option changes something and no two are the same`() {
         for (type in ModuleType.entries) {

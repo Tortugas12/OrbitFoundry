@@ -18,6 +18,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.orbitfoundry.app.ui.OrbitTestTags
@@ -180,8 +182,22 @@ class OrbitFoundryInstrumentedTest {
         composeRule.onNodeWithTag(OrbitTestTags.CREW_SWITCH).assertIsOff().performClick()
         tapInPanel(OrbitTestTags.CREW_LOG_BTN)
         composeRule.onNodeWithTag(OrbitTestTags.CREW_LOG).assertIsDisplayed()
-        composeRule.onNodeWithTag(OrbitTestTags.OVERLAY_CLOSE_BTN).performClick()
+        composeRule.onNodeWithTag(OrbitTestTags.BACK_BTN).performClick()
         composeRule.onNodeWithTag(OrbitTestTags.CREW_LOG).assertDoesNotExist()
+        composeRule.onNodeWithTag(OrbitTestTags.SETTINGS_PANEL).assertIsDisplayed()
+        composeRule.onNodeWithTag(OrbitTestTags.BACK_BTN).performClick()
+        composeRule.onNodeWithTag(OrbitTestTags.SETTINGS_PANEL).assertDoesNotExist()
+    }
+
+    @Test
+    fun aCodeClosesTheSettingsOnlyWhenItWorks() {
+        tap(OrbitTestTags.SETTINGS_BTN)
+        composeRule.onNodeWithTag(OrbitTestTags.CODE_FIELD).performScrollTo().performTextInput("NOPE")
+        tapInPanel(OrbitTestTags.CODE_BTN)
+        composeRule.onNodeWithTag(OrbitTestTags.SETTINGS_PANEL).assertExists()
+        composeRule.onNodeWithTag(OrbitTestTags.CODE_FIELD).performScrollTo().performTextReplacement("hour")
+        tapInPanel(OrbitTestTags.CODE_BTN)
+        composeRule.onNodeWithTag(OrbitTestTags.SETTINGS_PANEL).assertDoesNotExist()
     }
 
     @Test

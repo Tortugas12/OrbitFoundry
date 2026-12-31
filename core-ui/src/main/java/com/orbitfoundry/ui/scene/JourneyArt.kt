@@ -36,13 +36,16 @@ internal enum class JourneyPicture(
     BOOSTER(R.drawable.prj_booster, Nozzle(0.98f, 0.75f)),
     SATELLITE(R.drawable.prj_satellite),
     LANDER(R.drawable.prj_moon_lander, Nozzle(0.90f, 0.19f)),
+    REACTOR(R.drawable.bld_moon_fusion_reactor),
     PARACHUTE(R.drawable.prj_parachute),
     FLAG(R.drawable.prj_flag),
+    EARTH_SHIP(R.drawable.ship_cargo_earth, Nozzle(0.92f, 0.30f)),
+    MOON_SHIP(R.drawable.ship_cargo_moon, Nozzle(0.96f, 0.45f)),
     EARTH(R.drawable.planet_earth),
     MOON(R.drawable.planet_moon)
 }
 
-/** The pictures of rockets, landers, projects and worlds. */
+/** The pictures of rockets, landers, cargo ships, projects and worlds. */
 class JourneyArt internal constructor(private val pictures: Map<JourneyPicture, ImageBitmap>) {
     internal fun of(picture: JourneyPicture): ImageBitmap = pictures.getValue(picture)
 

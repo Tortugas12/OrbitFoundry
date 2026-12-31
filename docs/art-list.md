@@ -54,8 +54,10 @@ district itself and needs only the landscape behind it.
 ## 3. For step 2: the road to orbit
 
 Done: the drill rig, the engine test stand, the test rocket with its parachute, the launch table, the Moon rocket and its
-booster, the satellite, the lander, the flag, Earth, the Moon and the three portraits. The originals
+booster, the satellite, the lander, the flag, both cargo ships, Earth, the Moon and the three portraits. The originals
 are in `art/objects/`. In the game they are cut out tightly, so the bottom edge of a picture stands on the ground.
+
+The hatch of a cargo ship stays empty in the picture. The game puts what is inside on it.
 
 ### Evolved buildings
 
@@ -77,18 +79,13 @@ The common silo has two versions as well: `bld_earth_common_silo_vault.png` (the
 `bld_earth_common_silo_depot.png` (the same silo with robot arms and open racks). The four conveyor openings must stay
 where they are.
 
-## 4. For step 3: the Moon
+## 4. The Moon
 
-| File | Prompt |
-|---|---|
-| `bld_moon_common_silo.png` | As on Earth, in Moon colors, with the four conveyor openings in the same places |
-| `bld_moon_hull_shipyard.png` | As on Earth, in Moon colors |
-| `bld_moon_fuel_refinery.png` | As on Earth, in Moon colors |
-| `bld_moon_helium3_harvester.png` | A wide harvester scooping grey dust, with a glowing cyan tank |
-| `bld_moon_battery_bank.png` | A block of large battery cells with cyan charge lights |
+The silo, Hull Shipyard, Fuel Refinery, Helium-3 Harvester, Battery Bank, Launch Pad and both sorters are in the game. The
+originals are in `art/moon/`. They also stand on Earth once a building there was raised with Helium-3.
 
 ## Shelved
 
-`art/shelved/` holds the pictures for Mars, the Belt and Europa, the older backgrounds, and two Earth buildings from
+`art/shelved/` holds the pictures for Mars, the Belt and Europa, the older backgrounds, and a few buildings from
 before version 3. They are not part of the app.
 The buildings return with their worlds.

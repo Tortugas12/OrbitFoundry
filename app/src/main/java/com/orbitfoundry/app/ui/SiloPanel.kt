@@ -25,6 +25,7 @@ import com.orbitfoundry.sim.Catalog
 import com.orbitfoundry.sim.CommonSilo
 import com.orbitfoundry.sim.EvolutionOption
 import com.orbitfoundry.sim.GameState
+import com.orbitfoundry.sim.Modernization
 import com.orbitfoundry.sim.NumberFormatter
 import com.orbitfoundry.sim.SiloInputEvent
 import com.orbitfoundry.sim.SiloState
@@ -42,7 +43,7 @@ internal fun SiloPanel(
     state: GameState,
     body: BodyState,
     onAction: (SimInputEvent) -> Unit,
-    onClose: () -> Unit
+    exits: MenuExits
 ) {
     val silo = body.silo
     val tokens = LocalOrbitColors.current
@@ -54,7 +55,7 @@ internal fun SiloPanel(
     ) {
         val room = stringResource(R.string.silo_capacity, NumberFormatter.format(CommonSilo.capacity(silo), mode))
         val title = stringResource(R.string.building_level, siloName(silo), silo.level)
-        PanelHeader(title, room, OrbitTestTags.PANEL_CLOSE_BTN, onClose)
+        PanelHeader(title, room, OrbitTestTags.PANEL_CLOSE_BTN, exits)
         Column(
             modifier = Modifier.weight(1f, fill = false).verticalScroll(remember { ScrollState(0) }),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -126,5 +127,6 @@ private fun SiloUpgrade(
             tag = OrbitTestTags.UPGRADE_BTN,
             onClick = { onAction(action) }
         )
+        HeliumNote(state, action, isModern = Modernization.isModern(body))
     }
 }

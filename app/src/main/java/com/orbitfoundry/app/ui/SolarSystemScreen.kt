@@ -2,6 +2,7 @@ package com.orbitfoundry.app.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -30,14 +31,18 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.orbitfoundry.app.R
+import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.GameState
 import com.orbitfoundry.sim.ProjectId
+import com.orbitfoundry.sim.ShuttleInFlight
 import com.orbitfoundry.sim.SimInputEvent
+import com.orbitfoundry.ui.canvas.ShipOnMap
 import com.orbitfoundry.ui.canvas.SkyLabels
 import com.orbitfoundry.ui.canvas.drawSolarSystem
 import com.orbitfoundry.ui.canvas.rememberSceneClock
 import com.orbitfoundry.ui.scene.rememberJourneyArt
 import com.orbitfoundry.ui.theme.LocalOrbitColors
+import com.orbitfoundry.ui.theme.resourceColor
 
 private const val CARD_SHARE = 0.5f
 
@@ -45,22 +50,34 @@ private const val CARD_SHARE = 0.5f
 @Composable
 internal fun SolarSystemScreen(
     state: GameState,
+    here: BodyId,
     onAction: (SimInputEvent) -> Unit,
+    onTravel: (BodyId) -> Unit,
+    onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalOrbitColors.current
+    val card: @Composable (Modifier) -> Unit = {
+        if (state.journey.isDone(ProjectId.MOON_LANDING)) {
+            ShippingPanel(state, here, onAction, onTravel, it)
+        } else {
+            Column(modifier = it.verticalScroll(rememberScrollState()).padding(12.dp)) {
+                ProjectCard(state, ProjectId.MOON_LANDING, onAction)
+            }
+        }
+    }
     BoxWithConstraints(modifier = modifier.background(tokens.background).testTag(OrbitTestTags.SOLAR_SYSTEM_SCREEN)) {
         if (WindowLayout.forWidth(maxWidth) == WindowLayout.SIDE_PANEL) {
             val side = WindowLayout.sidePanelWidth(maxWidth)
             Row(modifier = Modifier.fillMaxSize()) {
-                SolarMap(state, Modifier.weight(1f).fillMaxHeight())
-                MoonCard(state, onAction, Modifier.width(side))
+                SolarMap(state, onBack, Modifier.weight(1f).fillMaxHeight())
+                card(Modifier.width(side))
             }
         } else {
             val cardHeight = maxHeight * CARD_SHARE
             Column(modifier = Modifier.fillMaxSize()) {
-                SolarMap(state, Modifier.weight(1f).fillMaxWidth())
-                MoonCard(state, onAction, Modifier.heightIn(max = cardHeight))
+                SolarMap(state, onBack, Modifier.weight(1f).fillMaxWidth())
+                card(Modifier.heightIn(max = cardHeight))
             }
         }
     }
@@ -69,6 +86,7 @@ internal fun SolarSystemScreen(
 @Composable
 private fun SolarMap(
     state: GameState,
+    onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalOrbitColors.current
@@ -83,10 +101,11 @@ private fun SolarMap(
             unknown = stringResource(R.string.world_unknown)
         )
     val description = stringResource(R.string.solar_map_description)
+    val ships = state.shuttles.map { shipOnMap(it) }
     val hasLanded = state.journey.isDone(ProjectId.MOON_LANDING)
     Box(modifier = modifier.clipToBounds()) {
         Canvas(modifier = Modifier.fillMaxSize().semantics { contentDescription = description }) {
-            drawSolarSystem(art, clock.seconds, hasLanded, tokens) { place, spot ->
+            drawSolarSystem(art, clock.seconds, hasLanded, ships, tokens) { place, spot ->
                 val text =
                     measurer.measure(
                         text = labels.of(place),
@@ -99,31 +118,23 @@ private fun SolarMap(
                 drawText(text, color, Offset(x, spot.y))
             }
         }
-        Text(
-            text = stringResource(R.string.solar_title),
-            style = MaterialTheme.typography.titleLarge,
-            color = tokens.onBackground,
-            modifier = Modifier.align(Alignment.TopStart).padding(14.dp)
-        )
-    }
-}
-
-@Composable
-private fun MoonCard(
-    state: GameState,
-    onAction: (SimInputEvent) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val tokens = LocalOrbitColors.current
-    Column(modifier = modifier.verticalScroll(rememberScrollState()).padding(12.dp)) {
-        ProjectCard(state, ProjectId.MOON_LANDING, onAction)
-        if (state.journey.isDone(ProjectId.MOON_LANDING)) {
+        Row(
+            modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            BackButton(onBack)
             Text(
-                text = stringResource(R.string.moon_next),
-                style = MaterialTheme.typography.bodyMedium,
-                color = tokens.onBackground,
-                modifier = Modifier.padding(top = 10.dp)
+                text = stringResource(R.string.solar_title),
+                style = MaterialTheme.typography.titleLarge,
+                color = tokens.onBackground
             )
         }
     }
+}
+
+private fun shipOnMap(shuttle: ShuttleInFlight): ShipOnMap {
+    val flown = (1.0 - shuttle.remainingSec / shuttle.totalSec).toFloat()
+    val leavesEarth = shuttle.source == BodyId.EARTH
+    return ShipOnMap(if (leavesEarth) flown else 1f - flown, resourceColor(shuttle.resource))
 }

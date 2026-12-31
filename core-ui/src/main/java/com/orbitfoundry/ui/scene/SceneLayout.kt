@@ -5,6 +5,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.DistrictId
+import kotlin.math.abs
 import kotlin.math.min
 
 /** One district's piece of land. */
@@ -61,6 +62,8 @@ object SceneGeometry {
     /** The smallest thing a finger can hit reliably. */
     const val MIN_TOUCH_RADIUS = 24f
     private const val SILO_INSET = 0.08f
+    private const val SIGN_LENGTH = 200f
+    private const val SIGN_REACH = 18f
 
     fun layout(
         bodyId: BodyId,
@@ -92,6 +95,15 @@ object SceneGeometry {
         layout: SceneLayout,
         point: Offset
     ): DistrictId? = layout.plots.lastOrNull { it.bounds.contains(point) }?.id
+
+    /** How long a sign is depends on its text, so this is about where it is. */
+    fun isSignAt(
+        plot: DistrictPlot,
+        point: Offset
+    ): Boolean {
+        val along = if (plot.signEndsHere) plot.sign.x - point.x else point.x - plot.sign.x
+        return along in 0f..SIGN_LENGTH && abs(point.y - plot.sign.y) <= SIGN_REACH
+    }
 }
 
 /** What part of the scene is on screen. A scene point p is drawn at `p * scale + offset`, all in dp. */

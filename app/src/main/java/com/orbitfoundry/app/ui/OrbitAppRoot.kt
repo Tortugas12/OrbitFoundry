@@ -40,16 +40,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntSize
@@ -68,7 +71,6 @@ import com.orbitfoundry.sim.DistrictId
 import com.orbitfoundry.sim.Districts
 import com.orbitfoundry.sim.SiloInputEvent
 import com.orbitfoundry.sim.SimInputEvent
-import com.orbitfoundry.ui.scene.rememberBuildingSprites
 import com.orbitfoundry.ui.theme.LocalOrbitColors
 import com.orbitfoundry.ui.theme.OrbitFoundryTheme
 import kotlinx.coroutines.delay
@@ -167,35 +169,57 @@ private fun AdaptiveGameScaffold(
         val isNarrow = WindowLayout.forWidth(maxWidth / scale) == WindowLayout.BOTTOM_SHEET
         val stage = remember { SupplyStage() }
         val tabs: @Composable (Modifier) -> Unit = {
-            GameTabs(uiState.gameState, uiState.selectedBody, uiState.tab, viewModel.navigation::selectTab, it)
+            GameTabs(uiState.gameState, uiState.selectedBody, uiState.tab, viewModel.navigation::selectEntry, it)
+        }
+        uiState.voyage?.let { voyage ->
+            VoyageScreen(
+                uiState = uiState,
+                voyage = voyage,
+                displayScale = scale,
+                isWaiting = hasOverlay,
+                onTouchdown = viewModel.navigation::touchedDown,
+                onDone = viewModel.navigation::finishVoyage
+            )
         }
         ScaledDisplay(scale) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                TopHudBar(
-                    state = uiState.gameState,
-                    bodyId = uiState.selectedBody,
-                    isNarrow = isNarrow,
-                    stage = stage,
-                    onTriggerOverdrive = { pushSelectedDistrict(viewModel) },
-                    onOpenSettings = { viewModel.openOverlay(ActiveOverlay.SETTINGS) },
-                    onOpenSilo = { openSilo(viewModel) },
-                    tabs = { tabs(Modifier) }
-                )
-                val area = Modifier.weight(1f).fillMaxWidth()
-                when (uiState.tab) {
-                    GameTab.FACTORY -> GameArea(uiState, viewModel, scale, stage, area)
-                    GameTab.SOLAR_SYSTEM -> SolarSystemScreen(uiState.gameState, viewModel::dispatch, area)
-                    GameTab.RESEARCH ->
-                        ResearchScreen(
-                            state = uiState.gameState,
-                            onAction = viewModel::dispatch,
-                            onOpenCrewLog = { viewModel.openOverlay(ActiveOverlay.CREW_LOG) },
-                            modifier = area
-                        )
-                }
-                if (isNarrow) {
-                    val bar = Modifier.fillMaxWidth()
-                    tabs(bar)
+            // Nothing else is there during a trip, for screen readers and the keyboard as well.
+            if (uiState.voyage == null) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    TopHudBar(
+                        state = uiState.gameState,
+                        bodyId = uiState.selectedBody,
+                        isNarrow = isNarrow,
+                        stage = stage,
+                        onTriggerOverdrive = { pushSelectedDistrict(viewModel) },
+                        onOpenSettings = { viewModel.openOverlay(ActiveOverlay.SETTINGS) },
+                        onOpenSilo = { openSilo(viewModel) },
+                        tabs = { tabs(Modifier) }
+                    )
+                    val area = Modifier.weight(1f).fillMaxWidth()
+                    when (uiState.tab) {
+                        GameTab.FACTORY -> GameArea(uiState, viewModel, scale, stage, area)
+                        GameTab.SOLAR_SYSTEM ->
+                            SolarSystemScreen(
+                                state = uiState.gameState,
+                                here = uiState.selectedBody,
+                                onAction = viewModel::dispatch,
+                                onTravel = viewModel.navigation::travelTo,
+                                onBack = { stepBack(viewModel) },
+                                modifier = area
+                            )
+                        GameTab.RESEARCH ->
+                            ResearchScreen(
+                                state = uiState.gameState,
+                                onAction = viewModel::dispatch,
+                                onOpenCrewLog = { viewModel.openOverlay(ActiveOverlay.CREW_LOG) },
+                                onBack = { stepBack(viewModel) },
+                                modifier = area
+                            )
+                    }
+                    if (isNarrow) {
+                        val bar = Modifier.fillMaxWidth()
+                        tabs(bar)
+                    }
                 }
             }
             SupplyGains(uiState.lastCatch, stage, uiState.gameState.settings.numberFormatMode)
@@ -221,7 +245,7 @@ private fun GameArea(
 ) {
     val state = uiState.gameState
     val bodyId = uiState.selectedBody
-    val sprites by rememberBuildingSprites(bodyId)
+    val pictures = rememberPictures(uiState.gameState.body(bodyId))
     val topic = remember(state, bodyId) { PillLogic.topic(state, bodyId) }
     var panelSize by remember { mutableStateOf(IntSize.Zero) }
     BoxWithConstraints(modifier = modifier) {
@@ -235,8 +259,7 @@ private fun GameArea(
             }
         ScaledDisplay(1f / scale) {
             PlanetScene(
-                bodyId = bodyId,
-                view = rememberSceneView(uiState, sprites),
+                view = rememberSceneView(uiState, pictures),
                 labels = sceneLabels(state, state.body(bodyId)),
                 focus =
                     SceneFocus(
@@ -307,6 +330,7 @@ private fun sceneActions(
         viewModel.navigation.clearSelection()
         viewModel.navigation.showOverview()
     },
+    onOutside = viewModel.navigation::clearSelection,
     onProject = { viewModel.navigation.selectTab(GameTab.RESEARCH) },
     onLaunchShown = viewModel::launchShown,
     onZoomedIn = viewModel.navigation::setZoomedIn
@@ -412,6 +436,7 @@ private fun SelectionPanel(
     val body = state.body(uiState.selectedBody)
     val pad = uiState.selectedPad?.let { body.pads.getOrNull(it) }
     val district = uiState.selectedDistrict
+    val exits = MenuExits(onBack = { stepBack(viewModel) }, onClose = viewModel.navigation::clearSelection)
     Box(
         modifier =
             modifier
@@ -428,7 +453,8 @@ private fun SelectionPanel(
                 suggested = topic?.let { PillLogic.suggestedBuild(it) },
                 onAction = viewModel::dispatch,
                 onMove = { viewModel.navigation.startMove(pad.index) },
-                onClose = viewModel.navigation::clearSelection
+                onOpenShipping = { viewModel.navigation.selectTab(GameTab.SOLAR_SYSTEM, fromPad = pad.index) },
+                exits = exits
             )
         } else if (district != null) {
             DistrictPanel(
@@ -437,10 +463,10 @@ private fun SelectionPanel(
                 districtId = district,
                 onOpen = { viewModel.dispatch(SimInputEvent.OpenDistrict(district)) },
                 onOverdrive = { viewModel.dispatch(SimInputEvent.TriggerOverdrive(district)) },
-                onClose = viewModel.navigation::clearSelection
+                exits = exits
             )
         } else {
-            SiloPanel(state, body, viewModel::dispatch, viewModel.navigation::clearSelection)
+            SiloPanel(state, body, viewModel::dispatch, exits)
         }
     }
 }
@@ -453,6 +479,7 @@ private fun ActiveOverlayHost(
     onImportJson: () -> Unit
 ) {
     val dismiss = viewModel::dismissOverlay
+    val exits = MenuExits(onBack = { stepBack(viewModel) }, onClose = dismiss)
     OverlayBackdrop(onDismiss = dismiss) {
         when (uiState.activeOverlay) {
             ActiveOverlay.SETTINGS ->
@@ -463,10 +490,11 @@ private fun ActiveOverlayHost(
                     onExportJson = onExportJson,
                     onImportJson = onImportJson,
                     onCloudSync = { viewModel.syncCloudSave() },
+                    onEnterCode = { viewModel.dispatch(SimInputEvent.EnterCode(it)) },
                     onOpenCrewLog = { viewModel.openOverlay(ActiveOverlay.CREW_LOG) },
-                    onClose = dismiss
+                    exits = exits
                 )
-            ActiveOverlay.CREW_LOG -> CrewLogPanel(uiState.gameState.crew, onClose = dismiss)
+            ActiveOverlay.CREW_LOG -> CrewLogPanel(uiState.gameState.crew, exits)
             ActiveOverlay.OFFLINE_SUMMARY ->
                 uiState.offlineSummary?.let { summary ->
                     OfflineSummaryCard(
@@ -502,7 +530,9 @@ private fun OverlayBackdrop(
     val tokens = LocalOrbitColors.current
     val latestDismiss by rememberUpdatedState(onDismiss)
     val focusRequester = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    val inputMode = LocalInputModeManager.current
+    // With touch the focus would go to a text field and call up the keyboard.
+    LaunchedEffect(Unit) { if (inputMode.inputMode == InputMode.Keyboard) focusRequester.requestFocus() }
     Box(
         modifier =
             Modifier
@@ -519,7 +549,10 @@ private fun OverlayBackdrop(
                     // Swallows taps on the panel itself so they do not reach the scrim.
                     .pointerInput(Unit) { detectTapGestures {} }
                     .focusRequester(focusRequester)
-                    .focusProperties { exit = { FocusRequester.Cancel } }
+                    // Tab stays inside. Back has to get through, or it could not close the menu.
+                    .focusProperties {
+                        exit = { if (it == FocusDirection.Exit) FocusRequester.Default else FocusRequester.Cancel }
+                    }
                     .focusGroup()
         ) {
             content()

@@ -16,10 +16,12 @@ enum class EvolutionOption {
     SECOND
 }
 
-/** Something a building does for the whole game instead of for its own numbers. Two of the same don't add up. */
+/** Something a building does for the whole game instead of for its own numbers. Of the first and last, two don't add up. */
 enum class EvolutionPerk {
     CHEAPER_PROJECTS,
-    LONGER_OVERDRIVE,
+
+    /** The first lets a push reach every district, and each further one makes it last longer. */
+    OVERDRIVE_EVERYWHERE,
     BIGGER_SUPPLIES
 }
 
@@ -34,6 +36,8 @@ data class Evolution(
     val extraPower: Double = 0.0,
     /** This share of its cooling also reaches every other open district. */
     val sharedCooling: Double = 0.0,
+    val launchFuel: Double = 1.0,
+    val launchTime: Double = 1.0,
     val perk: EvolutionPerk? = null
 )
 
@@ -43,9 +47,14 @@ object Evolutions {
     private const val FEE_SHARE = 0.25
 
     private val lowPower = Evolution(output = 1.2, power = 0.5, heat = 1.6)
-    private val lowHeat = Evolution(output = 1.2, power = 1.6, heat = 0.5)
-    private val more = Evolution(output = 1.3, input = 1.4)
-    private val thrifty = Evolution(input = 0.6)
+    private val lowHeat = Evolution(output = 1.2, power = 1.6, heat = 0.3)
+    private val more = Evolution(output = 1.5, input = 1.8, power = 1.3)
+    private val thrifty = Evolution(input = 0.5)
+    private val deeper = Evolution(output = 1.5, power = 1.3, heat = 2.0)
+
+    private val powerVersions = Evolution(output = 1.5, heat = 6.0) to Evolution(output = 1.1, heat = 0.0)
+    private val powerSpecialties =
+        Evolution(output = 1.2) to Evolution(perk = EvolutionPerk.OVERDRIVE_EVERYWHERE)
 
     private val versions: Map<ModuleType, Pair<Evolution, Evolution>> =
         mapOf(
@@ -54,24 +63,32 @@ object Evolutions {
             ModuleType.COMPONENT_FAB to (lowPower to lowHeat),
             ModuleType.HULL_SHIPYARD to (lowPower to lowHeat),
             ModuleType.FUEL_REFINERY to (lowPower to lowHeat),
-            ModuleType.SOLAR_ARRAY to (Evolution(output = 1.5, heat = 4.0) to Evolution(output = 1.2, heat = 0.25)),
+            ModuleType.SOLAR_ARRAY to powerVersions,
+            ModuleType.FUSION_REACTOR to powerVersions,
+            ModuleType.HELIUM3_HARVESTER to (lowPower to lowHeat),
+            ModuleType.BATTERY_BANK to (Evolution(output = 1.7, heat = 4.0) to Evolution(output = 1.3, heat = 0.0)),
+            ModuleType.LAUNCH_PAD to
+                (Evolution(output = 1.3, launchFuel = 1.2) to Evolution(output = 1.1, power = 4.0, launchFuel = 0.0)),
             ModuleType.RADIATOR_FIN to (Evolution(output = 1.2, power = 0.0) to Evolution(output = 1.7, power = 7.0))
         )
 
     private val specialties: Map<ModuleType, Pair<Evolution, Evolution>> =
         mapOf(
             ModuleType.ORE_EXTRACTOR to
-                (
-                    Evolution(output = 1.3, heat = 1.3) to
-                        Evolution(extraOutputs = mapOf(ResourceType.ALLOYS to 0.25))
-                ),
+                (deeper to Evolution(output = 0.75, extraOutputs = mapOf(ResourceType.ALLOYS to 0.5))),
             ModuleType.ALLOY_SMELTER to (more to thrifty),
             ModuleType.COMPONENT_FAB to (more to thrifty),
-            ModuleType.HULL_SHIPYARD to (more to Evolution(perk = EvolutionPerk.CHEAPER_PROJECTS)),
-            ModuleType.FUEL_REFINERY to (Evolution(output = 1.5) to Evolution(output = 0.5, extraPower = 9.0)),
-            ModuleType.SOLAR_ARRAY to
-                (Evolution(output = 1.25) to Evolution(output = 1.05, perk = EvolutionPerk.LONGER_OVERDRIVE)),
-            ModuleType.RADIATOR_FIN to (Evolution(output = 1.3) to Evolution(sharedCooling = 0.35))
+            ModuleType.HULL_SHIPYARD to (more to Evolution(output = 0.7, perk = EvolutionPerk.CHEAPER_PROJECTS)),
+            ModuleType.FUEL_REFINERY to
+                (Evolution(output = 1.6, power = 1.3) to Evolution(output = 0.4, extraPower = 14.0)),
+            ModuleType.SOLAR_ARRAY to powerSpecialties,
+            ModuleType.FUSION_REACTOR to powerSpecialties,
+            ModuleType.HELIUM3_HARVESTER to
+                (deeper to Evolution(output = 0.75, extraOutputs = mapOf(ResourceType.ORE to 2.0))),
+            ModuleType.BATTERY_BANK to (Evolution(output = 1.6) to Evolution(extraPower = 4.0)),
+            ModuleType.LAUNCH_PAD to
+                (Evolution(output = 2.0, launchTime = 1.5) to Evolution(output = 0.8, launchTime = 0.5)),
+            ModuleType.RADIATOR_FIN to (Evolution(output = 1.4) to Evolution(output = 0.75, sharedCooling = 0.4))
         )
 
     private data class Key(
@@ -159,13 +176,17 @@ object Evolutions {
     fun hasPerk(
         body: BodyState,
         perk: EvolutionPerk
-    ): Boolean =
-        CommonSilo.hasPerk(body.silo, perk) ||
-            body.pads.any { pad ->
-                val type = pad.activeType
-                type != null && !pad.isRefitting &&
-                    EvolutionTier.entries.any { of(type, it, pad.choice(it))?.perk == perk }
-            }
+    ): Boolean = CommonSilo.hasPerk(body.silo, perk) || countPerk(body, perk) > 0
+
+    /** How many buildings have it. */
+    fun countPerk(
+        body: BodyState,
+        perk: EvolutionPerk
+    ): Int =
+        body.pads.count { pad ->
+            val type = pad.activeType
+            type != null && !pad.isRefitting && EvolutionTier.entries.any { of(type, it, pad.choice(it))?.perk == perk }
+        }
 
     fun choose(
         state: GameState,
@@ -224,7 +245,11 @@ object Evolutions {
             coolingProvided = def.coolingProvided * evolution.output,
             sharedCooling = def.sharedCooling + evolution.sharedCooling,
             inputsPerSec = def.inputsPerSec.mapValues { (_, rate) -> rate * evolution.input },
-            outputsPerSec = ActionProcessor.addMaps(made, evolution.extraOutputs)
+            outputsPerSec = ActionProcessor.addMaps(made, evolution.extraOutputs),
+            storage = def.storage * evolution.output,
+            cargo = def.cargo * evolution.output,
+            launchFuel = def.launchFuel * evolution.launchFuel,
+            launchSec = def.launchSec * evolution.launchTime
         )
     }
 }

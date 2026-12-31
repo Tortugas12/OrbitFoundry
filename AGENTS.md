@@ -31,6 +31,7 @@ The game itself is specified in **[docs/v3-design.md](docs/v3-design.md)**, whic
 ## 4. Offline Progress & Gameplay Invariants
 
 - **Offline Cap:** Strictly clamped to `43,200` seconds (**12 hours**). Negative clock skew clamps to `0`.
+- **Away Pace:** Factories work at `0.25` of their speed offline (`OfflineCatchUpEngine.AWAY_PACE`), for what they make and use alike. Ships, nights, batteries and rebuilding run on normally, and nothing is ever lost.
 - **Coarse Tick Resolution:** 1-minute deterministic ticks (`deltaSec = 60`, max 720 ticks + remainder).
 - **Strict Accumulation Only:** Offline ticks may accumulate resources, evaluate soft-throttling, and carry on deliveries that are already set up. Offline ticks must perform **zero** auto-upgrades, **zero** auto-builds, and **zero** decisions that belong to the player.
 - **100% Dismantle / Swap Refund:** Removing or swapping a building must always restore 100% of its build and level costs. Moving is free.
@@ -38,7 +39,7 @@ The game itself is specified in **[docs/v3-design.md](docs/v3-design.md)**, whic
 - **No Dead Ends:** Every idea on the road to the Moon must turn up for every play style (`PacingTest`). A launch never costs anything, however it ends.
 - **Soft-Throttling Floor:** `throttle = min(planet power, district heat)` clamped to a safe floor (`0.25`), so no planet ever deadlocks at zero output.
 - **Districts & Links:** Power is shared by the planet, heat stays in its district. Links and fit bonuses only add output, never input demand or a penalty.
-- **Common Silo:** Each planet has exactly one silo. It can be upgraded, never moved or dismantled. Its space is split by the player, for free. The shares always add up to all of it. A building whose product has no room makes only what the next one takes, or waits and uses nothing. A new split is a draft until confirmed, and a loss above the player's limit must ask first.
+- **Common Silo:** Each planet has exactly one silo. It can be upgraded, never moved or dismantled. Its space is split by the player, for free. The shares always add up to all of it. A building whose product has no room makes only what the next one takes, or waits and uses nothing. A new split is a draft until confirmed, and a loss above the player's limit must ask first. A resource gets space by itself when it first becomes available, without any goods being lost.
 - **Honest Previews & Advice:** Every previewed number comes from carrying the action out on a copy of the game. Advice only names actions the rules allow right now, and the goal pill never shows a time.
 - **No Forbidden Features:** Zero enemies/combat, zero ads/IAP, zero conveyor-belt tile grids (belts are laid by the game, never by the player), zero dedicated backend servers.
 

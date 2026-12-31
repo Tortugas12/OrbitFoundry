@@ -33,7 +33,7 @@ data class RemovalReport(
             return RemovalReport(
                 refund = pad.investedCost.filterValues { it > 0.0 },
                 rates = (old.keys + new.keys).sorted().associateWith { Change(old[it] ?: 0.0, new[it] ?: 0.0) },
-                powerMade = Change(budget.powerProduced, left.powerProduced),
+                powerMade = Change(budget.powerFromAll, left.powerFromAll),
                 powerNeeded = Change(budget.powerDemand, left.powerDemand),
                 effect = effect,
                 overfillsSilo =

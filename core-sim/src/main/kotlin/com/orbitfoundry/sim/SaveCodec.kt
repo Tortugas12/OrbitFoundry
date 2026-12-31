@@ -50,7 +50,7 @@ object SaveCodec {
 
     /** Rejects well-formed JSON that would crash or corrupt the simulation later (hand-edited or damaged saves). */
     private fun findStructuralProblem(state: GameState): String? {
-        val cargo = state.shuttles.map { it.amount } + state.routes.map { it.batchSize }
+        val cargo = state.shuttles.map { it.amount } + state.shipping.waits.map { it.sec }
         val parked = state.parkedUniverses.values.firstNotNullOfOrNull { findBodiesProblem(it.bodies) }
         return findBodiesProblem(state.bodies) ?: parked ?: when {
             !cargo.all { isValidAmount(it) } -> "cargo amount out of range"
@@ -75,6 +75,7 @@ object SaveCodec {
             body.pads.withIndex().any { (idx, pad) -> !isValidPad(body, idx, pad) } -> "bad pad on $id"
             !CommonSilo.isValid(body.silo) -> "bad silo on $id"
             !body.stockpiles.values.all { isValidAmount(it) } -> "stockpile out of range on $id"
+            !isValidAmount(body.charge) || !isValidAmount(body.landedAtSec) -> "charge or landing out of range on $id"
             else -> null
         }
 

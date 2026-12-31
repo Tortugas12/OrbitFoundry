@@ -100,7 +100,7 @@ private fun CrewLineRow(
 @Composable
 internal fun CrewLogPanel(
     log: CrewLog,
-    onClose: () -> Unit,
+    exits: MenuExits,
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalOrbitColors.current
@@ -116,7 +116,7 @@ internal fun CrewLogPanel(
                 .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        OverlayHeader(title = stringResource(R.string.action_crew_log), onClose = onClose)
+        OverlayHeader(title = stringResource(R.string.action_crew_log), exits = exits)
         Column(
             modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)

@@ -12,6 +12,8 @@ data class BodyDefinition(
     val supplyLinkMultiplier: Double = 1.0,
     /** The Moon's weak gravity: shuttles lift this much more cargo. */
     val payloadMultiplier: Double = 1.0,
+    /** Where the sun sets, solar panels stand still in the dark. On Earth only the sky changes. */
+    val hasNights: Boolean = false,
     /** In °F, with nothing running. */
     val baseTemperature: Double = 70.0
 )
@@ -27,26 +29,42 @@ data class ModuleDefinition(
     val sharedCooling: Double = 0.0,
     val inputsPerSec: Map<ResourceType, Double> = emptyMap(),
     val outputsPerSec: Map<ResourceType, Double> = emptyMap(),
+    /** Energy it can hold, in power for one second. */
+    val storage: Double = 0.0,
+    /** What one ship from here carries. */
+    val cargo: Double = 0.0,
+    /** Fuel for one launch. */
+    val launchFuel: Double = 0.0,
+    /** Time from one launch to the next. */
+    val launchSec: Double = 0.0,
     /** Knowledge needed before this can be built. */
-    val requires: TechId? = null
+    val requires: TechId? = null,
+    /** The only world where it is of any use, or null for all of them. */
+    val onlyOn: BodyId? = null
+)
+
+private data class LaterGoods(
+    val resource: ResourceType,
+    val fromLevel: Int,
+    val share: Double
 )
 
 object Catalog {
     const val MAX_LEVEL = 25
     const val COST_GROWTH_FACTOR = 1.5
-    const val ROUTE_COOLDOWN_SEC = 60.0
-    const val BASE_LAUNCH_FUEL = 4.0
-    const val DEFAULT_BATCH_SIZE = 40.0
-    const val MIN_BATCH_SIZE = 5.0
-    const val MAX_BATCH_SIZE = 500.0
-    const val TRANSIT_SEC = 60.0
 
     /** Levels where a building takes a big step and changes its look. */
     val milestoneLevels: List<Int> = listOf(5, 10, 20)
 
     private const val LEVEL_STEP = 0.20
-    private val outputSteps = mapOf(5 to 1.5, 10 to 1.5, 20 to 2.0)
-    private val demandSteps = mapOf(5 to 1.25, 10 to 1.25, 20 to 1.5)
+    private val steps = mapOf(5 to 1.5, 10 to 1.5, 20 to 2.0)
+
+    /** From these levels on an upgrade also takes goods from further down the chain, as a share of its first price. */
+    private val laterGoods =
+        listOf(
+            LaterGoods(ResourceType.COMPONENTS, fromLevel = 6, share = 0.35),
+            LaterGoods(ResourceType.HULLS, fromLevel = 9, share = 0.15)
+        )
 
     private val bodyDefinitions: Map<BodyId, BodyDefinition> =
         mapOf(
@@ -64,7 +82,8 @@ object Catalog {
                     solarMultiplier = 1.0,
                     coolingMultiplier = 0.65,
                     launchFuelMultiplier = 0.5,
-                    payloadMultiplier = 1.5
+                    payloadMultiplier = 1.5,
+                    hasNights = true
                 )
         )
 
@@ -112,8 +131,8 @@ object Catalog {
             ModuleDefinition(
                 type = ModuleType.SOLAR_ARRAY,
                 baseCost = mapOf(ResourceType.ORE to 40.0, ResourceType.ALLOYS to 16.0),
-                powerProduced = 14.0,
-                heatGenerated = 2.0
+                powerProduced = 12.0,
+                heatGenerated = 1.0
             ),
             ModuleDefinition(
                 type = ModuleType.RADIATOR_FIN,
@@ -126,7 +145,33 @@ object Catalog {
                 baseCost = mapOf(ResourceType.ALLOYS to 70.0, ResourceType.COMPONENTS to 20.0),
                 powerDemand = 4.0,
                 heatGenerated = 2.0,
+                cargo = 400.0,
+                launchFuel = 40.0,
+                launchSec = 60.0,
                 requires = TechId.ROCKETRY
+            ),
+            ModuleDefinition(
+                type = ModuleType.HELIUM3_HARVESTER,
+                baseCost = mapOf(ResourceType.ALLOYS to 80.0, ResourceType.COMPONENTS to 30.0),
+                powerDemand = 7.0,
+                heatGenerated = 3.0,
+                outputsPerSec = mapOf(ResourceType.HELIUM3 to 0.25),
+                onlyOn = BodyId.MOON
+            ),
+            ModuleDefinition(
+                type = ModuleType.BATTERY_BANK,
+                baseCost = mapOf(ResourceType.ALLOYS to 50.0, ResourceType.COMPONENTS to 20.0),
+                heatGenerated = 1.0,
+                storage = 43_200.0,
+                onlyOn = BodyId.MOON
+            ),
+            ModuleDefinition(
+                type = ModuleType.FUSION_REACTOR,
+                baseCost = mapOf(ResourceType.ALLOYS to 60.0, ResourceType.COMPONENTS to 40.0),
+                powerProduced = 35.0,
+                heatGenerated = 3.0,
+                inputsPerSec = mapOf(ResourceType.HELIUM3 to 0.02),
+                requires = TechId.FUSION
             )
         ).associateBy { it.type }
 
@@ -136,13 +181,18 @@ object Catalog {
 
     fun isAvailable(
         type: ModuleType,
+        bodyId: BodyId,
         state: GameState
     ): Boolean {
-        val needed = moduleDef(type).requires
-        return needed == null || needed in state.knowledge
+        val def = moduleDef(type)
+        val isKnown = def.requires == null || def.requires in state.knowledge
+        return isKnown && (def.onlyOn == null || def.onlyOn == bodyId)
     }
 
-    fun availableModules(state: GameState): List<ModuleType> = ModuleType.entries.filter { isAvailable(it, state) }
+    fun availableModules(
+        bodyId: BodyId,
+        state: GameState
+    ): List<ModuleType> = ModuleType.entries.filter { isAvailable(it, bodyId, state) }
 
     fun producerOf(resource: ResourceType): ModuleType? =
         ModuleType.entries.firstOrNull { resource in moduleDef(it).outputsPerSec }
@@ -152,22 +202,20 @@ object Catalog {
         targetLevel: Int
     ): Map<ResourceType, Double> {
         val scale = COST_GROWTH_FACTOR.pow(targetLevel.coerceAtLeast(1) - 1)
-        return moduleDef(type).baseCost.mapValues { (_, base) -> ceil(base * scale) }
+        val first = moduleDef(type).baseCost
+        val later =
+            laterGoods.filter { targetLevel >= it.fromLevel }.associate { it.resource to first.values.sum() * it.share }
+        return ActionProcessor.addMaps(first, later).mapValues { (_, base) -> ceil(base * scale) }
     }
 
-    /** What a building makes: goods, power or cooling. Also scales the goods it uses. */
-    fun outputScale(level: Int): Double = levelScale(level, outputSteps)
-
-    /** The power it draws and the heat it gives off grow more slowly, so a higher level is always a better one. */
-    fun demandScale(level: Int): Double = levelScale(level, demandSteps)
-
-    fun nextMilestone(level: Int): Int? = milestoneLevels.firstOrNull { it > level }
-
-    private fun levelScale(
-        level: Int,
-        steps: Map<Int, Double>
-    ): Double {
+    /**
+     * Everything a building makes, uses and gives off grows by the same factor. If power and heat grew more slowly, a
+     * few solar panels and radiators would soon be enough for everything, and no longer worth a thought.
+     */
+    fun levelScale(level: Int): Double {
         val linear = 1.0 + (level - 1).coerceAtLeast(0) * LEVEL_STEP
         return steps.entries.fold(linear) { scale, (at, factor) -> if (level >= at) scale * factor else scale }
     }
+
+    fun nextMilestone(level: Int): Int? = milestoneLevels.firstOrNull { it > level }
 }

@@ -1,5 +1,8 @@
 package com.orbitfoundry.app.ui
 
+import com.orbitfoundry.app.viewmodel.TabEntry
+import com.orbitfoundry.sim.BodyId
+import com.orbitfoundry.sim.CargoKey
 import com.orbitfoundry.sim.DistrictId
 
 object OrbitTestTags {
@@ -24,6 +27,7 @@ object OrbitTestTags {
     const val PAD_PANEL = "pad_panel"
     const val BUILDING_NOW = "building_now"
     const val DISTRICT_PANEL = "district_panel"
+    const val BACK_BTN = "back_btn"
     const val PANEL_CLOSE_BTN = "panel_close_btn"
     const val OPEN_DISTRICT_BTN = "open_district_btn"
     const val UPGRADE_BTN = "upgrade_btn"
@@ -48,9 +52,25 @@ object OrbitTestTags {
     const val CREW_LOG = "crew_log"
     const val CREW_LOG_BTN = "crew_log_btn"
     const val CREW_SWITCH = "crew_switch"
+    const val BATTERY_CHIP = "battery_chip"
+    const val SHIPPING_BTN = "shipping_btn"
+    const val SHIPPING_PANEL = "shipping_panel"
+    const val CONVERT_BTN = "convert_btn"
+    const val VOYAGE = "voyage"
+    const val CODE_FIELD = "code_field"
+    const val CODE_BTN = "code_btn"
+    const val VOYAGE_SKIP_BTN = "voyage_skip_btn"
+    const val ARRIVAL_BTN = "arrival_btn"
     const val DISTRICT_OVERDRIVE_BTN = "district_overdrive_btn"
 
-    fun tab(tabName: String): String = "tab_$tabName"
+    fun tab(entry: TabEntry): String = "tab_${entry.world?.name ?: entry.tab.name}"
+
+    fun travelButton(world: BodyId): String = "travel_${world.name}"
+
+    fun cargoButton(
+        action: String,
+        cargo: CargoKey
+    ): String = "cargo_${action}_${cargo.target.name}_${cargo.resource.name}"
 
     fun deliverButton(projectName: String): String = "deliver_$projectName"
 

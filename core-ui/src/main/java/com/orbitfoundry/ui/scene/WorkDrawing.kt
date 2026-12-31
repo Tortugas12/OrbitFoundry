@@ -22,13 +22,13 @@ private const val FULL_TURN = (2.0 * PI).toFloat()
 private val fireCore = Color(0xFFFFE9A8)
 private val fireEdge = Color(0xFFFF8A2B)
 private val weldLight = Color(0xFFD9F4FF)
-private val labLight = Color(0xFF7DF3FF)
+internal val coolLight = Color(0xFF7DF3FF)
 private val dust = Color(0xFFCBA777)
 private val rock = Color(0xFF8A6A48)
 private val warmAir = Color(0xFFFFB27A)
 
 /** Below this a building counts as standing still. */
-private const val SLOWEST_SHOWN = 0.02f
+internal const val SLOWEST_SHOWN = 0.02f
 private val extractorVents = listOf(Offset(0.395f, 0.08f), Offset(0.475f, 0.045f))
 private val chimneys = listOf(Offset(0.40f, 0.07f), Offset(0.585f, 0.145f))
 
@@ -76,7 +76,8 @@ internal fun DrawScope.drawWork(
         ModuleType.FUEL_REFINERY -> drawFlare(frame, moment, extra)
         ModuleType.SOLAR_ARRAY -> drawGlint(frame, moment, extra)
         ModuleType.RADIATOR_FIN -> drawWarmAir(frame, moment, extra)
-        ModuleType.LAUNCH_PAD, null -> Unit
+        ModuleType.LAUNCH_PAD, ModuleType.HELIUM3_HARVESTER, ModuleType.BATTERY_BANK, ModuleType.FUSION_REACTOR, null ->
+            Unit
     }
 }
 
@@ -205,7 +206,7 @@ private fun DrawScope.drawLab(
     val window = frame.spot(0.33f, 0.50f)
     val halo = frame.width * 0.20f
     val glow = (0.16f + 0.16f * pulse) * moment.pace
-    drawGlow(window, halo, labLight, glow)
+    drawGlow(window, halo, coolLight, glow)
     val beams = 1 + extra
     val beamWidth = frame.width * 0.008f
     val touch = frame.width * 0.05f
@@ -214,7 +215,7 @@ private fun DrawScope.drawLab(
         val head = frame.spot(0.35f + 0.09f * along, 0.43f + 0.03f * along)
         val work = head + Offset(0f, frame.height * 0.09f)
         val alpha = 0.85f * moment.pace
-        drawLine(labLight.copy(alpha = alpha), head, work, beamWidth, StrokeCap.Round)
+        drawLine(coolLight.copy(alpha = alpha), head, work, beamWidth, StrokeCap.Round)
         drawGlow(work, touch, Color.White, alpha)
     }
 }

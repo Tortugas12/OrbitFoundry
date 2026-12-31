@@ -52,11 +52,25 @@ private val farWorlds =
         Offset(0.82f, 0.76f) to 0.060f
     )
 
+/** A cargo ship on its way. [fromEarth] is 0 at Earth and 1 at the Moon. */
+data class ShipOnMap(
+    val fromEarth: Float,
+    val color: Color
+)
+
+/** What orbits Earth or flies there. */
+private class Home(
+    val art: JourneyArt,
+    val hasLanded: Boolean,
+    val ships: List<ShipOnMap>
+)
+
 /** [label] is asked to write below each world. */
 fun DrawScope.drawSolarSystem(
     art: JourneyArt?,
     seconds: Float,
     hasLanded: Boolean,
+    ships: List<ShipOnMap>,
     tokens: OrbitColorTokens,
     label: DrawScope.(SkyPlace, Offset) -> Unit
 ) {
@@ -78,15 +92,14 @@ fun DrawScope.drawSolarSystem(
         val below = Offset(0f, share * short + 4f * density)
         label(SkyPlace.UNKNOWN, spot + below)
     }
-    if (art != null) drawHome(art, earth, sun, seconds, hasLanded, tokens, label)
+    if (art != null) drawHome(earth, sun, seconds, Home(art, hasLanded, ships), tokens, label)
 }
 
 private fun DrawScope.drawHome(
-    art: JourneyArt,
     earth: Offset,
     sun: Offset,
     seconds: Float,
-    hasLanded: Boolean,
+    home: Home,
     tokens: OrbitColorTokens,
     label: DrawScope.(SkyPlace, Offset) -> Unit
 ) {
@@ -99,16 +112,24 @@ private fun DrawScope.drawHome(
     drawCircle(tokens.background, moonOrbit, earth)
     drawCircle(tokens.ringLine, moonOrbit, earth, style = line)
     drawCircle(tokens.primaryAccent.copy(alpha = 0.6f), nearOrbit, earth, style = line)
-    drawWorld(art, BodyId.EARTH, earth, radius, sun)
+    drawWorld(home.art, BodyId.EARTH, earth, radius, sun)
     val moonTurn = -0.7f + seconds * 0.02f
     val moon = earth + Offset(cos(moonTurn), sin(moonTurn)) * moonOrbit
     val moonRadius = short * 0.05f
-    drawWorld(art, BodyId.MOON, moon, moonRadius, sun)
+    drawWorld(home.art, BodyId.MOON, moon, moonRadius, sun)
+    val way = moon - earth
+    val dot = short * 0.011f
+    val rim = dot * 1.7f
+    for (ship in home.ships) {
+        val gone = radius / moonOrbit + ship.fromEarth * (1f - (radius + moonRadius) / moonOrbit)
+        drawCircle(tokens.background, rim, earth + way * gone)
+        drawCircle(ship.color, dot, earth + way * gone)
+    }
     val flagHeight = moonRadius * 1.3f
-    if (hasLanded) drawFlag(art, moon - Offset(0f, moonRadius), flagHeight)
+    if (home.hasLanded) drawFlag(home.art, moon - Offset(0f, moonRadius), flagHeight)
     val turn = 2.4f + seconds * 0.35f
     val satelliteWidth = short * 0.085f
-    drawSatellite(art, earth + Offset(cos(turn), sin(turn)) * nearOrbit, satelliteWidth, turn)
+    drawSatellite(home.art, earth + Offset(cos(turn), sin(turn)) * nearOrbit, satelliteWidth, turn)
     label(SkyPlace.EARTH, earth + Offset(0f, nearOrbit + gap))
     label(SkyPlace.MOON, moon + Offset(0f, moonRadius + gap))
 }

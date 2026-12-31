@@ -9,6 +9,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -22,11 +23,15 @@ import com.orbitfoundry.sim.BuildingReport
 import com.orbitfoundry.sim.Change
 import com.orbitfoundry.sim.NumberFormatMode
 import com.orbitfoundry.sim.NumberFormatter
+import com.orbitfoundry.sim.OverdriveReach
+import com.orbitfoundry.sim.PushChange
 import com.orbitfoundry.sim.RemovalReport
 import com.orbitfoundry.sim.ResourceType
 import com.orbitfoundry.sim.SettingsState
 import com.orbitfoundry.sim.ThrottleCalculator
 import com.orbitfoundry.ui.theme.LocalOrbitColors
+
+private const val SECONDS_PER_HOUR = 3_600.0
 
 /**
  * What a building makes, what it uses and what it does to the temperature. With an action on offer also what that would
@@ -46,6 +51,9 @@ internal fun BuildingStats(
             power(R.string.now_makes, now.powerMade, after.powerMade, mode, moreIsBetter = true) +
             amounts(R.string.now_uses, now.used, after.used, mode, moreIsBetter = false) +
             power(R.string.now_uses, now.powerUsed, after.powerUsed, mode, moreIsBetter = false) +
+            energy(now.storage, after.storage, mode) +
+            amount(R.string.now_carries, now.cargo, after.cargo, mode) +
+            amount(R.string.now_cools, now.cooling, after.cooling, mode) +
             heat(now.temperature, after.temperature, settings)
     val shown = if (onlyChanges) lines.filter { it.isChange } else lines
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -98,12 +106,76 @@ internal fun RemovalStats(
 @Composable
 internal fun SpeedChanges(effect: ActionEffect) {
     val planet = stringResource(R.string.now_planet_speed)
+    val night =
+        effect.night?.let {
+            speed(stringResource(R.string.night_speed), Change(it.before.speed, it.after.speed))
+        }
     val lines =
-        listOf(speed(planet, effect.power)) +
+        listOfNotNull(speed(planet, effect.power), night) +
             effect.heat.map { (district, change) ->
                 speed(stringResource(R.string.now_district_speed, stringResource(districtNameRes(district))), change)
             }
     for (line in lines) if (line.isChange) StatRow(line)
+}
+
+/** What a push reaches and how long it lasts, for a choice that changes it. */
+@Composable
+internal fun PushStats(change: PushChange) {
+    val (before, after) = change
+    StatRow(
+        StatLine(
+            label = stringResource(R.string.action_overdrive),
+            before = reachText(before),
+            after = reachText(after),
+            isBetter = after.districts >= before.districts && after.seconds >= before.seconds
+        )
+    )
+}
+
+@Composable
+private fun reachText(reach: OverdriveReach): String {
+    val districts = pluralStringResource(R.plurals.push_districts, reach.districts, reach.districts)
+    return stringResource(R.string.push_reach, districts, NumberFormatter.formatDuration(reach.seconds.toLong()))
+}
+
+/** What a battery holds. */
+@Composable
+private fun energy(
+    before: Double,
+    after: Double,
+    mode: NumberFormatMode
+): List<StatLine> {
+    if (before <= 0.0 && after <= 0.0) return emptyList()
+    val label = stringResource(R.string.now_stores)
+    return listOf(
+        StatLine(label, energyText(before, mode), energyText(after, mode), after > before, symbol = Symbol.POWER)
+    )
+}
+
+/** Power that lasts for an hour. */
+@Composable
+internal fun energyText(
+    stored: Double,
+    mode: NumberFormatMode
+): String = stringResource(R.string.energy, NumberFormatter.formatPowerTotal(stored / SECONDS_PER_HOUR, mode))
+
+/** A plain number, such as what a ship carries. Not worth a line for a building that has none. */
+@Composable
+private fun amount(
+    label: Int,
+    before: Double,
+    after: Double,
+    mode: NumberFormatMode
+): List<StatLine> {
+    if (before <= 0.0 && after <= 0.0) return emptyList()
+    return listOf(
+        StatLine(
+            stringResource(label),
+            NumberFormatter.format(before, mode),
+            NumberFormatter.format(after, mode),
+            after > before
+        )
+    )
 }
 
 private enum class Symbol {

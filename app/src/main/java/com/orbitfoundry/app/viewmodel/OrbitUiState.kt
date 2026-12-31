@@ -48,7 +48,9 @@ enum class StatusMessage {
     ACTION_REJECTED,
     SUPPLY_CAPPED,
     LAUNCH_REACHED,
-    LAUNCH_FELL_SHORT
+    LAUNCH_FELL_SHORT,
+    CODE_WORKED,
+    CODE_UNKNOWN
 }
 
 enum class GameTab {
@@ -75,6 +77,31 @@ data class LaunchInProgress(
     val reachedGoal: Boolean
 )
 
+/** A trip that the player is watching. */
+data class Voyage(
+    val from: BodyId,
+    val to: BodyId,
+    /** Nobody has been there before. */
+    val isFirst: Boolean
+)
+
+/** One tab in the bar. Each world that has been reached has its own. */
+data class TabEntry(
+    val tab: GameTab,
+    val world: BodyId? = null
+) {
+    companion object {
+        fun available(state: GameState): List<TabEntry> =
+            GameTab.available(state).flatMap { tab ->
+                if (tab == GameTab.FACTORY) {
+                    state.bodies.values.filter { it.unlocked }.map { TabEntry(tab, it.id) }
+                } else {
+                    listOf(TabEntry(tab))
+                }
+            }
+    }
+}
+
 /** What the player just got out of a supply shuttle. */
 data class SupplyCatch(
     val number: Long,
@@ -94,6 +121,8 @@ data class OrbitUiState(
     /** Counts up each time the view should go back to the whole planet. */
     val overviewRequests: Int = 0,
     val activeOverlay: ActiveOverlay = ActiveOverlay.NONE,
+    /** The menu that [activeOverlay] was opened from, if any. Going back leads there. */
+    val overlayBehind: ActiveOverlay = ActiveOverlay.NONE,
     val saveNotice: SaveNotice? = null,
     val offlineSummary: OfflineSummary? = null,
     val conflictState: CloudConflictState? = null,
@@ -101,7 +130,10 @@ data class OrbitUiState(
     val statusMessage: StatusMessage? = null,
     val lastCatch: SupplyCatch? = null,
     val selectedTab: GameTab = GameTab.FACTORY,
+    /** The building whose menu led to [selectedTab], if any. Going back leads there. */
+    val padBehind: Int? = null,
     val launch: LaunchInProgress? = null,
+    val voyage: Voyage? = null,
     /** Said just now and not shown yet, oldest first. */
     val crewLines: List<CrewLine> = emptyList(),
     val initialized: Boolean = false

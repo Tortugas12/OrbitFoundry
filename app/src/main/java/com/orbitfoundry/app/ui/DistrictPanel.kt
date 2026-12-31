@@ -32,7 +32,7 @@ internal fun DistrictPanel(
     districtId: DistrictId,
     onOpen: () -> Unit,
     onOverdrive: () -> Unit,
-    onClose: () -> Unit
+    exits: MenuExits
 ) {
     val tokens = LocalOrbitColors.current
     val def = Districts.def(districtId)
@@ -52,7 +52,7 @@ internal fun DistrictPanel(
             } else {
                 stringResource(R.string.district_pads, def.padCount)
             }
-        PanelHeader(stringResource(districtNameRes(districtId)), pads, OrbitTestTags.PANEL_CLOSE_BTN, onClose)
+        PanelHeader(stringResource(districtNameRes(districtId)), pads, OrbitTestTags.PANEL_CLOSE_BTN, exits)
         Text(
             text = stringResource(districtDescRes(districtId)),
             style = MaterialTheme.typography.bodyMedium,
@@ -70,6 +70,13 @@ internal fun DistrictPanel(
             style = MaterialTheme.typography.labelMedium,
             color = tokens.onSurfaceMuted
         )
+        if (def.windShare > 0.0) {
+            Text(
+                text = stringResource(R.string.district_wind, NumberFormatter.formatPercent(def.windShare)),
+                style = MaterialTheme.typography.labelMedium,
+                color = tokens.onSurfaceMuted
+            )
+        }
         if (isOpen) {
             HeatMeter(state, body, districtId)
             OverdriveSection(state, districtId, onOverdrive)
@@ -99,7 +106,7 @@ private fun HeatMeter(
         style = MaterialTheme.typography.labelMedium,
         color = tokens.onSurfaceMuted
     )
-    PlanetPower(planet, state.settings.numberFormatMode)
+    PlanetPower(state, body, planet)
 }
 
 @Composable
@@ -109,6 +116,7 @@ private fun OverdriveSection(
     onOverdrive: () -> Unit
 ) {
     val overdrive = state.overdrive
+    val isEverywhere = Overdrive.reachOf(state.body(districtId.bodyId)).districts > 1
     val time = { seconds: Double -> NumberFormatter.formatDuration(seconds.toLong()) }
     val label =
         when {
@@ -116,7 +124,7 @@ private fun OverdriveSection(
                 stringResource(R.string.action_overdrive_active, time(overdrive.activeRemainingSec))
             overdrive.cooldownRemainingSec > 0.0 ->
                 stringResource(R.string.action_overdrive_cd, time(overdrive.cooldownRemainingSec))
-            else -> stringResource(R.string.action_overdrive_here)
+            else -> stringResource(if (isEverywhere) R.string.action_overdrive else R.string.action_overdrive_here)
         }
     val hotter = NumberFormatter.formatPercent(Overdrive.HEAT_FACTOR - 1.0)
     OutlinedButton(
@@ -127,7 +135,11 @@ private fun OverdriveSection(
         Text(label, style = MaterialTheme.typography.labelMedium)
     }
     Text(
-        text = stringResource(R.string.note_overdrive, hotter),
+        text =
+            stringResource(
+                if (isEverywhere) R.string.note_overdrive_everywhere else R.string.note_overdrive,
+                hotter
+            ),
         style = MaterialTheme.typography.labelSmall,
         color = LocalOrbitColors.current.onSurfaceMuted
     )

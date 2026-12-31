@@ -59,6 +59,9 @@ fun moduleNameRes(type: ModuleType): Int =
         ModuleType.SOLAR_ARRAY -> R.string.mod_solar_array
         ModuleType.RADIATOR_FIN -> R.string.mod_radiator_fin
         ModuleType.LAUNCH_PAD -> R.string.mod_launch_pad
+        ModuleType.HELIUM3_HARVESTER -> R.string.mod_helium3_harvester
+        ModuleType.BATTERY_BANK -> R.string.mod_battery_bank
+        ModuleType.FUSION_REACTOR -> R.string.mod_fusion_reactor
     }
 
 @StringRes
@@ -72,6 +75,9 @@ fun moduleDescRes(type: ModuleType): Int =
         ModuleType.SOLAR_ARRAY -> R.string.mod_solar_array_desc
         ModuleType.RADIATOR_FIN -> R.string.mod_radiator_fin_desc
         ModuleType.LAUNCH_PAD -> R.string.mod_launch_pad_desc
+        ModuleType.HELIUM3_HARVESTER -> R.string.mod_helium3_harvester_desc
+        ModuleType.BATTERY_BANK -> R.string.mod_battery_bank_desc
+        ModuleType.FUSION_REACTOR -> R.string.mod_fusion_reactor_desc
     }
 
 @StringRes
@@ -138,7 +144,9 @@ private val statusMessages: Map<StatusMessage, Int> =
         StatusMessage.ACTION_REJECTED to R.string.msg_rejected_generic,
         StatusMessage.SUPPLY_CAPPED to R.string.msg_supply_capped,
         StatusMessage.LAUNCH_REACHED to R.string.msg_launch_reached,
-        StatusMessage.LAUNCH_FELL_SHORT to R.string.msg_launch_short
+        StatusMessage.LAUNCH_FELL_SHORT to R.string.msg_launch_short,
+        StatusMessage.CODE_WORKED to R.string.msg_code_worked,
+        StatusMessage.CODE_UNKNOWN to R.string.msg_code_unknown
     )
 
 @StringRes

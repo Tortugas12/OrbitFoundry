@@ -1,5 +1,6 @@
 package com.orbitfoundry.app
 
+import android.os.SystemClock
 import android.view.KeyEvent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
@@ -80,6 +82,23 @@ class InputAndLayoutInstrumentedTest {
     }
 
     @Test
+    fun backStillClosesTheSettingsAfterTypingInThem() {
+        composeRule.onNodeWithTag(OrbitTestTags.SETTINGS_BTN).performClick()
+        composeRule.onNodeWithTag(OrbitTestTags.CODE_FIELD).performScrollTo().performClick()
+        composeRule.onNodeWithTag(OrbitTestTags.CODE_FIELD).assertIsFocused()
+        // The keyboard on the screen takes a press for itself, and more while it is still moving.
+        repeat(MOST_PRESSES) {
+            val menu = composeRule.onAllNodesWithTag(OrbitTestTags.OVERLAY_BACKDROP)
+            if (menu.fetchSemanticsNodes().isNotEmpty()) {
+                pressKey(KeyEvent.KEYCODE_BACK)
+                SystemClock.sleep(PRESS_PAUSE_MS)
+            }
+        }
+        composeRule.onNodeWithTag(OrbitTestTags.OVERLAY_BACKDROP).assertDoesNotExist()
+        composeRule.onNodeWithTag(OrbitTestTags.SCENE).assertIsDisplayed()
+    }
+
+    @Test
     fun backClosesPanelInsteadOfLeavingTheGame() {
         composeRule.onNodeWithTag(OrbitTestTags.SETTINGS_BTN).performClick()
         composeRule.onNodeWithTag(OrbitTestTags.OVERLAY_BACKDROP).assertIsDisplayed()
@@ -124,6 +143,8 @@ class InputAndLayoutInstrumentedTest {
 
     companion object {
         private const val WAIT_MS = 10_000L
+        private const val MOST_PRESSES = 4
+        private const val PRESS_PAUSE_MS = 1_000L
         private const val FREE_PAD = 1
         private const val WIDE = 0.4f
         private const val NARROW = 0.1f

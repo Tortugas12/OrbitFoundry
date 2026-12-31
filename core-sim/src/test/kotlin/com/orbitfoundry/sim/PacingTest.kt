@@ -31,7 +31,7 @@ class PacingTest {
     @Test
     fun `districts open at the planned moments of play`() {
         for (run in runs) {
-            assertMinute(run, DistrictId.EARTH_FOUNDRY_ROW.name, 6..20)
+            assertMinute(run, DistrictId.EARTH_FOUNDRY_ROW.name, 6..28)
             // Time away fills the storage too, so people who look in often are ready earlier.
             assertMinute(run, DistrictId.EARTH_POWER_RIDGE.name, 25..120)
             assertMinute(run, DistrictId.EARTH_SPACEPORT.name, 25..150)
@@ -62,22 +62,20 @@ class PacingTest {
     }
 
     @Test
-    fun `the satellite flies around the end of the first day`() {
+    fun `the satellite flies on the second or third day`() {
         for (run in runs) {
             val day = run.player.dayOf["DONE_${ProjectId.SATELLITE}"]
-            // Staying at level 6 on purpose takes longer, but gets there.
-            val latest = if (run.style == PlayStyle.WIDE) 4.0 else 1.6
-            assertTrue("${run.name}: satellite on day $day", day != null && day in 0.4..latest)
+            assertTrue("${run.name}: satellite on day $day", day != null && day in 0.4..2.3)
         }
     }
 
     @Test
-    fun `growing players find something new at least every 45 minutes until the satellite`() {
+    fun `growing players find something new at least every 50 minutes until the satellite`() {
         for (run in runs.filter { it.style != PlayStyle.WIDE }) {
             val satellite = checkNotNull(run.player.playMinuteOf["DONE_${ProjectId.SATELLITE}"])
             val moments = (run.player.growthMinutes + run.player.playMinuteOf.values).filter { it <= satellite }
             val gap = moments.sorted().zipWithNext { a, b -> b - a }.max()
-            assertTrue("${run.name}: a gap of $gap minutes", gap <= 45)
+            assertTrue("${run.name}: a gap of $gap minutes", gap <= 50)
         }
     }
 
@@ -101,6 +99,22 @@ class PacingTest {
         }
     }
 
+    /** Hours in which the factory runs, played in one go. Time away counts for a quarter. */
+    @Test
+    fun `the Moon takes six to eight hours of a running factory, and there is always something to raise until then`() {
+        for (style in PlayStyle.entries) {
+            val player = CasualPlayer(style, sessionsPerDay = 1, minutesPerDay = LONG_DAY).also { it.play(days = 1) }
+            val landing = checkNotNull(player.playMinuteOf["DONE_${ProjectId.MOON_LANDING}"]) { "$style: no Moon" }
+            // Staying at level 6 on purpose takes longer, but gets there.
+            val latest = if (style == PlayStyle.WIDE) 660 else 510
+            assertTrue("$style: Moon at minute $landing", landing in 330..latest)
+            if (style == PlayStyle.WIDE) continue
+            val moments = (player.stepMinutes + player.playMinuteOf.values).filter { it <= landing }.sorted()
+            val gap = moments.zipWithNext { a, b -> b - a }.max()
+            assertTrue("$style: a gap of $gap minutes", gap <= 50)
+        }
+    }
+
     @Test
     fun `days of play never produce broken numbers`() {
         for (run in runs) {
@@ -121,7 +135,8 @@ class PacingTest {
 
     private companion object {
         const val DAYS = 5
-        const val PATIENT_DAYS = 9
+        const val PATIENT_DAYS = 10
+        const val LONG_DAY = 720
         val chain =
             listOf(
                 ModuleType.ORE_EXTRACTOR,

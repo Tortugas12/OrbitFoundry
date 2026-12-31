@@ -4,25 +4,39 @@ import kotlin.math.max
 import kotlin.math.min
 
 object BodyProductionStep {
-    /** Raw materials first, so one tick can carry ore all the way to hulls. */
+    /**
+     * Raw materials first, so one tick can carry ore all the way to hulls. Reactors come before everything, because
+     * their power rests on what was in stock when the tick began.
+     */
     val stageOrder: List<ModuleType> =
         listOf(
+            ModuleType.FUSION_REACTOR,
             ModuleType.ORE_EXTRACTOR,
+            ModuleType.HELIUM3_HARVESTER,
             ModuleType.FUEL_REFINERY,
             ModuleType.ALLOY_SMELTER,
             ModuleType.COMPONENT_FAB,
             ModuleType.HULL_SHIPYARD
         )
 
+    /** [pace] is how fast the factories work. Power, batteries and rebuilding go on as always. */
     fun advanceBodies(
         state: GameState,
-        deltaSec: Double
+        deltaSec: Double,
+        pace: Double = 1.0
     ): Map<BodyId, BodyState> =
         if (deltaSec <= 0.0) {
             state.bodies
         } else {
             state.bodies.mapValues { (_, body) ->
-                if (body.unlocked) Evolutions.advanceRefits(advanceBody(body, state, deltaSec), deltaSec) else body
+                if (body.unlocked) {
+                    Evolutions.advanceRefits(
+                        advanceBody(body, state, deltaSec, pace),
+                        deltaSec
+                    )
+                } else {
+                    body
+                }
             }
         }
 
@@ -71,9 +85,12 @@ object BodyProductionStep {
             val def = Evolutions.workingDef(pad) ?: return@associate pad.index to 0.0
             val district = Districts.districtOf(body.id, pad.index)
             val speed = district?.let { budget.throttleFor(it) } ?: 1.0
+            val heatSpeed = budget.districts[district]?.thermalThrottle ?: 1.0
             pad.index to
                 when {
-                    def.powerProduced > 0.0 -> 1.0
+                    pad.activeType == ModuleType.SOLAR_ARRAY -> Nights.sunAt(body, state, district) * heatSpeed
+                    def.powerProduced > 0.0 -> heatSpeed
+                    def.storage > 0.0 -> 1.0
                     def.coolingProvided > 0.0 -> coolingShare(budget.districts[district])
                     def.outputsPerSec.isEmpty() -> 0.0
                     else -> speed * (busy[pad.index] ?: 0.0)
@@ -105,8 +122,10 @@ object BodyProductionStep {
         state: GameState
     ): Double {
         val district = Districts.districtOf(body.id, pad.index)
-        val throttle = district?.let { budget.throttleFor(it) } ?: 1.0
-        return Catalog.outputScale(pad.level) * throttle * Overdrive.outputFactor(state, district)
+        // A reactor doesn't wait for its own power.
+        val isReactor = pad.activeType == ModuleType.FUSION_REACTOR
+        val throttle = if (isReactor || district == null) 1.0 else budget.throttleFor(district)
+        return Catalog.levelScale(pad.level) * throttle * Overdrive.outputFactor(state, district)
     }
 
     /** What one building could do in this tick. */
@@ -125,18 +144,17 @@ object BodyProductionStep {
     private fun jobsOf(
         body: BodyState,
         state: GameState,
-        deltaSec: Double
-    ): List<List<Job>> {
-        val budget = ThrottleCalculator.computeBodyBudget(body, state)
-        return stageOrder.map { stage ->
+        budget: BodyBudget,
+        workSec: Double
+    ): List<List<Job>> =
+        stageOrder.map { stage ->
             body.pads.filter { it.activeType == stage }.mapNotNull { pad ->
                 Evolutions.workingDef(pad)?.let { def ->
-                    val work = workRate(body, pad, budget, state) * deltaSec
+                    val work = workRate(body, pad, budget, state) * workSec
                     Job(pad, def, work, DistrictLinks.outputMultiplier(body, pad.index))
                 }
             }
         }
-    }
 
     /**
      * From the last stage back to the first, so each one knows how much the next will take. Without any room in the
@@ -170,9 +188,11 @@ object BodyProductionStep {
         body: BodyState,
         state: GameState,
         deltaSec: Double,
+        pace: Double = 1.0,
         onRun: (job: Job, done: Double) -> Unit = { _, _ -> }
     ): BodyState {
-        val stages = jobsOf(body, state, deltaSec)
+        val budget = ThrottleCalculator.computeBodyBudget(body, state, deltaSec)
+        val stages = jobsOf(body, state, budget, deltaSec * pace)
         limitToRoom(body, stages)
         val pool = body.stockpiles.toMutableMap()
         val held = mutableMapOf<ResourceType, Double>()
@@ -195,7 +215,8 @@ object BodyProductionStep {
                 val limit = max(CommonSilo.spaceFor(body.silo, resource), body.stock(resource))
                 if (value.isNaN() || value < 0.0) 0.0 else min(value, limit)
             }
-        return body.copy(stockpiles = capped)
+        val charge = min(body.charge, budget.batteryCapacity) + budget.batteryFlow * deltaSec
+        return body.copy(stockpiles = capped, charge = charge.coerceIn(0.0, budget.batteryCapacity))
     }
 
     /** Returns how much work the building got done with the materials there are. */

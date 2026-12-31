@@ -18,6 +18,8 @@ import androidx.compose.ui.unit.dp
 import com.orbitfoundry.app.R
 import com.orbitfoundry.sim.ActionEffect
 import com.orbitfoundry.sim.BodyBudget
+import com.orbitfoundry.sim.BodyState
+import com.orbitfoundry.sim.GameState
 import com.orbitfoundry.sim.NumberFormatMode
 import com.orbitfoundry.sim.NumberFormatter
 import com.orbitfoundry.sim.StatusHealth
@@ -29,12 +31,14 @@ import com.orbitfoundry.ui.theme.LocalOrbitColors
 /** The power of the whole planet, to stand below a district's temperature. [next] is the action on offer. */
 @Composable
 internal fun PlanetPower(
+    state: GameState,
+    body: BodyState,
     budget: BodyBudget,
-    mode: NumberFormatMode,
     next: ActionEffect? = null
 ) {
     val tokens = LocalOrbitColors.current
-    val made = budget.powerProduced
+    val mode = state.settings.numberFormatMode
+    val made = budget.powerFromAll
     val needed = budget.powerDemand
     val nextMade = made + (next?.powerProduced ?: 0.0)
     val nextNeeded = needed + (next?.powerNeeded ?: 0.0)
@@ -67,6 +71,7 @@ internal fun PlanetPower(
         }
         PowerBar(PowerReading.of(made, needed, nextMade, nextNeeded))
     }
+    BatteryAndNight(state, body, budget)
 }
 
 @Composable

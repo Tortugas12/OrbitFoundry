@@ -48,6 +48,7 @@ internal fun ResearchScreen(
     state: GameState,
     onAction: (SimInputEvent) -> Unit,
     onOpenCrewLog: () -> Unit,
+    onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalOrbitColors.current
@@ -59,13 +60,15 @@ internal fun ResearchScreen(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                BackButton(onBack)
                 Text(
                     text = stringResource(R.string.research_title),
                     style = MaterialTheme.typography.titleLarge,
-                    color = tokens.onBackground
+                    color = tokens.onBackground,
+                    modifier = Modifier.weight(1f)
                 )
                 OutlinedButton(onClick = onOpenCrewLog, modifier = Modifier.testTag(OrbitTestTags.CREW_LOG_BTN)) {
                     Text(stringResource(R.string.action_crew_log), style = MaterialTheme.typography.labelMedium)
