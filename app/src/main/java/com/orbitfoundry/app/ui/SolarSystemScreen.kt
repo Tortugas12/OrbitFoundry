@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -38,6 +39,7 @@ import com.orbitfoundry.ui.canvas.ShipOnMap
 import com.orbitfoundry.ui.canvas.SkyLabels
 import com.orbitfoundry.ui.canvas.drawSolarSystem
 import com.orbitfoundry.ui.canvas.rememberSceneClock
+import com.orbitfoundry.ui.scene.rememberJourneyArt
 import com.orbitfoundry.ui.theme.LocalOrbitColors
 import com.orbitfoundry.ui.theme.resourceColor
 
@@ -86,6 +88,7 @@ private fun SolarMap(
 ) {
     val tokens = LocalOrbitColors.current
     val clock = rememberSceneClock(emptyList())
+    val art by rememberJourneyArt()
     val measurer = rememberTextMeasurer()
     val style = MaterialTheme.typography.labelMedium
     val labels =
@@ -99,7 +102,7 @@ private fun SolarMap(
     val hasLanded = state.journey.isDone(ProjectId.MOON_LANDING)
     Box(modifier = modifier.clipToBounds()) {
         Canvas(modifier = Modifier.fillMaxSize().semantics { contentDescription = description }) {
-            drawSolarSystem(clock.seconds, hasLanded, ships, tokens) { place, spot ->
+            drawSolarSystem(art, clock.seconds, hasLanded, ships, tokens) { place, spot ->
                 val text =
                     measurer.measure(
                         text = labels.of(place),

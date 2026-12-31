@@ -4,49 +4,53 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.withSaveLayer
 import androidx.compose.ui.text.drawText
-import com.orbitfoundry.sim.ModuleType
 import com.orbitfoundry.ui.theme.DeepSpaceIndigoTokens
 import com.orbitfoundry.ui.theme.OrbitColorTokens
 
 private const val DARK_ENOUGH = 0.5f
 private const val DIMMEST_LAMP = 0.02f
 private val paleMark = Color(0xFFF1F5F9)
-private val lampLight = Color(0xFFFFC27A)
-private val fireLight = Color(0xFFFF8A2B)
 
-/** How bright the lamp of a building at rest is. */
-private const val IDLE_LAMP = 0.35f
-private const val LAMP_ALPHA = 0.55f
-private const val POOL_ALPHA = 0.20f
-private const val POOL_REACH = 1.7f
-private const val FOOT = 0.4f
+/** How far the lamps of a building bring back its daylight colors. One that stands still leaves few of them on. */
+private const val IDLE_LAMP = 0.45f
+private const val LAMP_POWER = 0.88f
 private const val PADLOCK_LINE = 1.5f
-private const val SILO_REACH = 0.7f
-private const val SILO_ALPHA = 0.30f
+private const val POOL_REACH = 1.6f
+private const val POOL_POWER = 0.40f
+private const val SILO_REACH = 0.72f
 
-/** [place] is in pad radii from the middle of the pad and fits the building's picture. */
-private class Lamp(
-    val color: Color,
-    val place: Offset
-)
+/** Close to white, so that the pictures keep their own colors. */
+private val warmLight = Color(0xFFFFEFD9)
+private val coldLight = Color(0xFFEAFBFF)
 
-private val plainLamp = Lamp(lampLight, Offset(0f, 0.05f))
-private val moonLamp = Lamp(coolLight, Offset(0f, -0.15f))
-private val lamps =
-    mapOf(
-        ModuleType.ALLOY_SMELTER to Lamp(fireLight, Offset(-0.42f, 0.10f)),
-        ModuleType.COMPONENT_FAB to Lamp(coolLight, Offset(-0.35f, 0.05f)),
-        ModuleType.FUEL_REFINERY to Lamp(fireLight, Offset(0.45f, -1.0f)),
-        ModuleType.RADIATOR_FIN to Lamp(fireLight, Offset(0f, -0.25f))
-    )
+/** The color of the light that falls on a building. By day all of them stand in the same light. */
+fun SceneView.lightOn(pad: Int): Color {
+    val building = buildings.getOrNull(pad)
+    return when {
+        pad !in shadyPads -> Color.White
+        building == null -> light.tint
+        else -> light.withLamps(building)
+    }
+}
+
+internal fun SceneView.lightOnSilo(): Color = light.withLamps(silo)
+
+private fun SceneLight.withLamps(building: BuildingView): Color {
+    if (building.isRefitting) return tint
+    val power = IDLE_LAMP + (LAMP_POWER - IDLE_LAMP) * building.activity.coerceIn(0f, 1f)
+    return lerp(tint, if (building.isModern) coldLight else warmLight, power * night)
+}
 
 /** Dims everything that [draw] draws, and nothing behind it. */
 internal fun DrawScope.inLight(
@@ -78,29 +82,39 @@ internal fun marksOnGround(
         )
     }
 
-/** At night the buildings shine by themselves. One that stands still leaves only a small lamp on. */
-internal fun DrawScope.drawLamps(
+/**
+ * The light of the lamps on the ground around the buildings. It makes the ground brighter instead of laying a glow over
+ * it, so nothing gets hazy.
+ */
+internal fun DrawScope.drawLightOnGround(
     layout: SceneLayout,
-    view: SceneView,
-    light: SceneLight
+    view: SceneView
 ) {
-    if (light.night < DIMMEST_LAMP) return
-    val inShade = view.shadyPads
-    val radius = layout.padRadius
+    val night = view.light.night
+    if (night < DIMMEST_LAMP) return
+    val reach = layout.padRadius * POOL_REACH
     view.buildings.forEachIndexed { pad, building ->
-        if (building != null && !building.isRefitting && pad in inShade) {
-            val center = layout.padCenters[pad]
-            val power = light.night * (IDLE_LAMP + (1f - IDLE_LAMP) * building.activity.coerceIn(0f, 1f))
-            val lamp = if (building.isModern) moonLamp else lamps[building.type] ?: plainLamp
-            val poolLight = if (building.isModern) coolLight else lampLight
-            val foot = center + Offset(0f, radius * FOOT)
-            drawGlow(center + lamp.place * radius, radius, lamp.color, LAMP_ALPHA * power)
-            drawGlow(foot, radius * POOL_REACH, poolLight, POOL_ALPHA * power)
+        if (building != null && !building.isRefitting && pad in view.shadyPads) {
+            drawPool(layout.padCenters[pad], reach, if (building.isModern) coldLight else warmLight, night)
         }
     }
     val silo = layout.silo
-    val siloLight = if (view.silo.isModern) coolLight else lampLight
-    drawGlow(silo.center, silo.width * SILO_REACH, siloLight, SILO_ALPHA * light.night)
+    drawPool(silo.center, silo.width * SILO_REACH, if (view.silo.isModern) coldLight else warmLight, night)
+}
+
+private fun DrawScope.drawPool(
+    center: Offset,
+    radius: Float,
+    color: Color,
+    night: Float
+) {
+    val pool =
+        Brush.radialGradient(
+            listOf(color.copy(alpha = POOL_POWER * night), color.copy(alpha = 0f)),
+            center,
+            radius
+        )
+    drawCircle(pool, radius, center, blendMode = BlendMode.Overlay)
 }
 
 /** The day and the time, on the hills beside the last district's sign. */

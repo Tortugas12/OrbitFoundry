@@ -53,15 +53,11 @@ district itself and needs only the landscape behind it.
 
 ## 3. For step 2: the road to orbit
 
-| File | Size | Prompt |
-|---|---|---|
-| `prj_engine_test_stand.png` | 768 × 768 | A rocket engine bolted upright in a concrete test stand, flame trench below |
-| `prj_test_rocket.png` | 512 × 1024 | A small stubby test rocket on a simple launch table |
-| `prj_satellite.png` | 512 × 512 | A small satellite with two solar wings, no base |
-| `prj_moon_lander.png` | 768 × 768 | A four-legged Moon lander with gold foil, no base |
-| `crew_engineer.png` | 512 × 512 | Portrait, head and shoulders: a cheerful chief engineer with grease on one cheek (leave out "no people") |
-| `crew_scientist.png` | 512 × 512 | Portrait: a curious scientist with round glasses |
-| `crew_pilot.png` | 512 × 512 | Portrait: a relaxed pilot in a flight jacket |
+Done: the drill rig, the engine test stand, the test rocket with its parachute, the launch table, the Moon rocket and its
+booster, the satellite, the lander, the flag, both cargo ships, Earth, the Moon and the three portraits. The originals
+are in `art/objects/`. In the game they are cut out tightly, so the bottom edge of a picture stands on the ground.
+
+The hatch of a cargo ship stays empty in the picture. The game puts what is inside on it.
 
 ### Evolved buildings
 

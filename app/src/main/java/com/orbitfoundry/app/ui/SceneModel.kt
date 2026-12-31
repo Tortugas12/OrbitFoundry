@@ -213,7 +213,7 @@ internal fun shipsNear(
         if ((!isLeaving && shuttle.target != body.id) || sec > CargoFlight.SHOWN_SEC) return@mapIndexedNotNull null
         val number = shuttle.id.substringAfterLast('_').toIntOrNull() ?: nth
         val pad = if (pads.isEmpty()) null else pads[number % pads.size]
-        ShipView(shuttle.id, shuttle.resource, isLeaving, pad, sec.toFloat())
+        ShipView(shuttle.id, shuttle.resource, shuttle.source, isLeaving, pad, sec.toFloat())
     }
 }
 

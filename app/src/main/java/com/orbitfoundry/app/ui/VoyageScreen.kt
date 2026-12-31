@@ -86,6 +86,7 @@ import com.orbitfoundry.ui.scene.drawCrewShip
 import com.orbitfoundry.ui.scene.drawCrossing
 import com.orbitfoundry.ui.scene.drawFireworks
 import com.orbitfoundry.ui.scene.drawFlag
+import com.orbitfoundry.ui.scene.rememberJourneyArt
 import com.orbitfoundry.ui.theme.LocalOrbitColors
 import kotlin.math.floor
 
@@ -195,11 +196,12 @@ private fun OrbitUiState.watching(world: BodyId): OrbitUiState =
 @Composable
 private fun SpaceShot(projector: Projector) {
     val clock = rememberSceneClock(emptyList())
+    val art by rememberJourneyArt()
     Canvas(Modifier.fillMaxSize()) {
         val sizeInDp = size / density
         scale(density, Offset.Zero) {
             val voyage = projector.voyage
-            drawCrossing(voyage.from, voyage.to, projector.moment, sizeInDp, clock.seconds)
+            art?.let { drawCrossing(it, voyage.from, voyage.to, projector.moment, sizeInDp, clock.seconds) }
         }
     }
 }
@@ -217,6 +219,7 @@ private fun WorldShot(
     // The very first ships start and land on the horizon, where the project stood.
     val pad = body.pads.firstOrNull { it.activeType == ModuleType.LAUNCH_PAD }?.index.takeIf { !isFirst }
     val whole = rememberSceneView(uiState, pictures)
+    val art by rememberJourneyArt()
     val light = whole.light
     // Skipping ahead must not make the first crew land in the dark.
     val shownLight = if (isFirst && light is LunarLight) LunarLight(maxOf(light.phase, FIRST_LIGHT)) else light
@@ -244,10 +247,12 @@ private fun WorldShot(
         if (stage == VoyageStage.ARRIVED && isFirst) {
             SceneCanvas(camera) { seconds ->
                 drawFireworks(layout, seconds)
-                drawFlag(ground, (seconds / FLAG_SEC).coerceIn(0f, 1f), seconds)
+                art?.let { drawFlag(it, ground, (seconds / FLAG_SEC).coerceIn(0f, 1f)) }
             }
         }
-        SceneCanvas(camera) { drawCrewShip(projector.film, projector.moment, view.world, ground, it) }
+        SceneCanvas(camera) { seconds ->
+            art?.let { drawCrewShip(it, projector.film, projector.moment, view.world, ground, seconds) }
+        }
     }
 }
 

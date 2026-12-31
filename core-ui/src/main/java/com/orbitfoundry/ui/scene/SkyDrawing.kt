@@ -12,7 +12,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.withSaveLayer
 import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.DeterministicRng
-import com.orbitfoundry.ui.canvas.drawProceduralBody
+import com.orbitfoundry.ui.canvas.drawWorld
 import com.orbitfoundry.ui.theme.DeepSpaceIndigoTokens
 
 private const val STAR_SEED = 40127L
@@ -35,7 +35,8 @@ private val lowSun = Color(0xFFFFB169)
 /** The sky with what stands in it. */
 fun DrawScope.drawSceneSky(
     layout: SceneLayout,
-    light: SceneLight
+    light: SceneLight,
+    art: JourneyArt?
 ) {
     val sky = Size(layout.size.width, layout.horizonY + 1f)
     val radius = layout.horizonY * 0.15f
@@ -43,7 +44,7 @@ fun DrawScope.drawSceneSky(
         fillSky(sky, airlessTop, lerp(airlessNight, airlessLow, light.brightness))
         drawStars(sky, strength = 1f)
         light.sun?.let { drawSun(sky.at(it), radius * SUN_WITHOUT_AIR, light) }
-        light.neighbor?.let { drawNeighbor(light.neighborWorld, sky.at(it), radius, strength = 1f) }
+        light.neighbor?.let { drawNeighbor(art, light.neighborWorld, sky.at(it), radius, strength = 1f) }
         return
     }
     val glow = light.glow * GLOW_IN_SKY
@@ -56,7 +57,7 @@ fun DrawScope.drawSceneSky(
     light.sun?.let { drawSun(sky.at(it), radius, light) }
     // Pale by day, bright at night.
     val strength = MOON_BY_DAY + (1f - MOON_BY_DAY) * light.night
-    light.neighbor?.let { drawNeighbor(light.neighborWorld, sky.at(it), radius, strength) }
+    light.neighbor?.let { drawNeighbor(art, light.neighborWorld, sky.at(it), radius, strength) }
 }
 
 private fun Size.at(share: Offset) = Offset(share.x * width, share.y * height)
@@ -82,15 +83,17 @@ private fun DrawScope.drawSun(
 }
 
 private fun DrawScope.drawNeighbor(
+    art: JourneyArt?,
     world: BodyId,
     center: Offset,
     radius: Float,
     strength: Float
 ) {
+    if (art == null) return
     val paint = Paint().apply { alpha = strength }
     drawIntoCanvas { canvas ->
         canvas.withSaveLayer(Rect(center, radius * 2f), paint) {
-            drawProceduralBody(world, center, radius, unlocked = true, tokens = DeepSpaceIndigoTokens)
+            drawWorld(art, world, center, radius)
         }
     }
 }

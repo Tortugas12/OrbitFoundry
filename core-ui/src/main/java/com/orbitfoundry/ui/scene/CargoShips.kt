@@ -7,13 +7,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.ResourceType
-import com.orbitfoundry.ui.theme.resourceColor
 import kotlin.math.abs
 
 /** A cargo ship that has just left this world or is about to reach it. */
 data class ShipView(
     val id: String,
     val cargo: ResourceType,
+    /** The world that sent it. Each builds ships of its own. */
+    val from: BodyId,
     val isLeaving: Boolean,
     /** The Launch Pad it uses. Null where there is none. */
     val pad: Int?,
@@ -91,18 +92,19 @@ object CargoFlight {
         }
 }
 
-private val freighters: Map<ResourceType, List<ArtPart>> =
-    ResourceType.entries.associateWith { ProjectArt.freighter(resourceColor(it)) }
-
 private const val SHIP_SIZE = 1.5f
 private const val SHIP_FOOT = 0.45f
 
 /** The steam is gone once the ship has done a sixth of its way up. */
 private const val STEAM_ENDS = 6f
 private const val STEAM_WIDTH = 0.7f
-private const val JET_WIDTH = 0.22f
-private const val JET_LENGTH = 0.6f
-private const val NOZZLE = 0.94f
+
+/** Where the hatch is on each ship, and how big the goods on it are in shares of the ship's height. */
+private val earthHatch = Offset(0.5f, 0.60f)
+private val moonHatch = Offset(0.5f, 0.57f)
+private const val CARGO_SIZE = 0.21f
+private val earthShip = listOf(ArtPiece(JourneyPicture.EARTH_SHIP, height = 1f))
+private val moonShip = listOf(ArtPiece(JourneyPicture.MOON_SHIP, height = 1f))
 internal val moonDustCloud = Color(0xFFC9CFDB)
 internal val rocketSteam = Color(0xFFF4F6FA)
 
@@ -121,24 +123,28 @@ internal fun shipPlace(
 internal fun DrawScope.drawCargoShips(
     layout: SceneLayout,
     world: BodyId,
-    ships: List<ShipOnScreen>,
+    tools: SceneTools,
     seconds: Float
 ) {
-    for ((ship, strength) in ships) {
+    val art = tools.journey ?: return
+    for ((ship, strength) in tools.ships.all) {
         val rise = CargoFlight.rise(ship)
         if (rise >= 1f) continue
         val ground = shipPlace(layout, ship.pad, SHIP_SIZE)
         val frame = ground.translate(Offset(0f, -rise * ground.bottom))
         val flame = CargoFlight.flame(ship)
-        if (flame > 0f && rise < 1f) {
+        val pieces = if (ship.from == BodyId.EARTH) earthShip else moonShip
+        if (flame > 0f) {
             val nearGround = (1f - rise * STEAM_ENDS).coerceIn(0f, 1f) * flame
             val color = if (world == BodyId.EARTH) rocketSteam else moonDustCloud
             if (nearGround > 0f) drawSteam(1f - nearGround / 2f, ground.bottomCenter, ground.width * STEAM_WIDTH, color)
-            val nozzle = Offset(frame.center.x, frame.top + frame.height * NOZZLE)
-            drawJet(nozzle, frame.width * JET_WIDTH, frame.height * JET_LENGTH * flame, seconds)
+            drawJets(art, pieces, frame, flame, seconds)
         }
-        for (part in freighters.getValue(ship.cargo)) {
-            drawPart(part, frame, part.color.copy(alpha = strength), isBuilt = true, ghost = part.color)
+        for (piece in pieces) drawPiece(art, piece, frame, strength)
+        val hatch = if (ship.from == BodyId.EARTH) earthHatch else moonHatch
+        val side = frame.height * CARGO_SIZE
+        tools.art?.cargo?.get(ship.cargo)?.let {
+            drawPicture(it, frame.spot(hatch.x, hatch.y), Size(side, side), strength)
         }
     }
 }

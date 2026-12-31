@@ -1,5 +1,6 @@
 package com.orbitfoundry.app
 
+import androidx.compose.ui.graphics.luminance
 import com.orbitfoundry.app.ui.PillLogic
 import com.orbitfoundry.app.ui.PillTarget
 import com.orbitfoundry.app.ui.PillTopic
@@ -21,7 +22,9 @@ import com.orbitfoundry.sim.SimInputEvent
 import com.orbitfoundry.sim.SimulationEngine
 import com.orbitfoundry.sim.StatusHealth
 import com.orbitfoundry.ui.scene.BuildingPictures
+import com.orbitfoundry.ui.scene.DayLight
 import com.orbitfoundry.ui.scene.SceneView
+import com.orbitfoundry.ui.scene.lightOn
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -160,6 +163,25 @@ class PillAndMenuTest {
     private fun scene(state: GameState): SceneView {
         val temperatures = names.mapValues { "${it.value} degrees" }
         return buildSceneView(OrbitUiState(gameState = state), names, temperatures, BuildingPictures())
+    }
+
+    @Test
+    fun lampsBringBackTheColorsOfABuildingAtNight() {
+        val state = stocked(5_000.0).act(build(1, ModuleType.ORE_EXTRACTOR), build(2, ModuleType.ALLOY_SMELTER))
+        val view = scene(state)
+
+        fun at(
+            hour: Float,
+            activity: Float
+        ) = view
+            .copy(light = DayLight(hour), buildings = view.buildings.map { it?.copy(activity = activity) })
+            .lightOn(1)
+            .luminance()
+        assertEquals("by day", 1f, at(12f, activity = 1f), 0.01f)
+        val dark = DayLight(0f).tint.luminance()
+        assertTrue("a small lamp stays on", at(0f, activity = 0f) > dark)
+        assertTrue("work needs light", at(0f, activity = 1f) > at(0f, activity = 0f))
+        assertTrue("it is still night", at(0f, activity = 1f) < 1f)
     }
 
     @Test

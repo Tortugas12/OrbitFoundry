@@ -29,8 +29,7 @@ private val divider = Color(0xFF2A313B)
 /** The belts of the districts behind the silo or of those before it, with what rides on them and the sorters above. */
 internal fun DrawScope.drawBelts(
     tools: SceneTools,
-    isInFront: Boolean,
-    whileOpen: DrawScope.() -> Unit = {}
+    isInFront: Boolean
 ) {
     val art = tools.art ?: return
     val radius = tools.plan.radius
@@ -44,7 +43,6 @@ internal fun DrawScope.drawBelts(
         }
     }
     drawGoods(tools.traffic, lines.map { it.number }, art, radius)
-    whileOpen()
     for (sorter in lines.flatMap { it.sorters }) drawSorter(tools, art, lines, sorter)
 }
 

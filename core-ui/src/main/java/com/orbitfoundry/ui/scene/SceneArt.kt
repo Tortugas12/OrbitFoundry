@@ -8,6 +8,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.ShaderBrush
@@ -85,13 +86,14 @@ fun rememberSceneArt(isModern: Boolean): State<SceneArt?> {
 internal fun DrawScope.drawPicture(
     picture: ImageBitmap,
     frame: Rect,
-    alpha: Float = 1f
+    alpha: Float = 1f,
+    filter: ColorFilter? = null
 ) {
     withTransform({
         translate(frame.left, frame.top)
         scale(frame.width / picture.width, frame.height / picture.height, Offset.Zero)
     }) {
-        drawImage(picture, alpha = alpha)
+        drawImage(picture, alpha = alpha, colorFilter = filter)
     }
 }
 
