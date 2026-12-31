@@ -127,6 +127,8 @@ class OrbitViewModel(
             )
         }
         if (launched != null) navigation.watchLaunch()
+        // The settings make way for what a code has done. After a mistyped one they stay open.
+        if (SimEmittedEvent.CodeWorked in result.emittedEvents) dismissOverlay()
         navigation.flyToNewWorld(result.emittedEvents)
         if (_uiState.value.activeOverlay != ActiveOverlay.CLOUD_CONFLICT) {
             persist(result.state.copy(lastSavedEpochSec = clockProvider.nowEpochSeconds()))

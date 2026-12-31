@@ -37,6 +37,9 @@ sealed interface SimInputEvent {
     data object CatchSupplyShuttle : SimInputEvent
 
     data class UpdateSettings(val settings: SettingsState) : SimInputEvent
+
+    /** See [CheatCodes]. */
+    data class EnterCode(val text: String) : SimInputEvent
 }
 
 /** Everything the player can do with the common silo. */
@@ -117,6 +120,8 @@ sealed interface SimEmittedEvent {
         val rewards: Map<ResourceType, Double>,
         val wasCapped: Boolean
     ) : SimEmittedEvent
+
+    data object CodeWorked : SimEmittedEvent
 
     data class AchievementUnlocked(val achievementId: String) : SimEmittedEvent
 }

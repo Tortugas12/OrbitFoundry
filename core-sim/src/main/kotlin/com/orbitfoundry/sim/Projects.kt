@@ -70,9 +70,9 @@ object Projects {
                 district = DistrictId.EARTH_SPACEPORT,
                 deliveries =
                     listOf(
-                        mapOf(ResourceType.ALLOYS to 8_000.0),
-                        mapOf(ResourceType.COMPONENTS to 5_000.0),
-                        mapOf(ResourceType.FUEL to 3_000.0)
+                        mapOf(ResourceType.ALLOYS to 6_000.0),
+                        mapOf(ResourceType.COMPONENTS to 3_000.0),
+                        mapOf(ResourceType.FUEL to 2_500.0)
                     )
             ),
             ProjectDefinition(
@@ -80,9 +80,9 @@ object Projects {
                 district = DistrictId.EARTH_SPACEPORT,
                 deliveries =
                     listOf(
-                        mapOf(ResourceType.HULLS to 4_500.0),
-                        mapOf(ResourceType.COMPONENTS to 14_000.0),
-                        mapOf(ResourceType.FUEL to 8_000.0)
+                        mapOf(ResourceType.HULLS to 2_500.0),
+                        mapOf(ResourceType.COMPONENTS to 8_000.0),
+                        mapOf(ResourceType.FUEL to 6_000.0)
                     ),
                 after = ProjectId.ENGINE_TEST_STAND
             ),
@@ -91,9 +91,9 @@ object Projects {
                 district = DistrictId.EARTH_SPACEPORT,
                 deliveries =
                     listOf(
-                        mapOf(ResourceType.ALLOYS to 30_000.0, ResourceType.COMPONENTS to 18_000.0),
-                        mapOf(ResourceType.HULLS to 10_000.0),
-                        mapOf(ResourceType.FUEL to 16_000.0)
+                        mapOf(ResourceType.ALLOYS to 15_000.0, ResourceType.COMPONENTS to 8_000.0),
+                        mapOf(ResourceType.HULLS to 6_000.0),
+                        mapOf(ResourceType.FUEL to 10_000.0)
                     ),
                 after = ProjectId.TEST_ROCKET
             ),
@@ -102,10 +102,10 @@ object Projects {
                 district = DistrictId.EARTH_SPACEPORT,
                 deliveries =
                     listOf(
-                        mapOf(ResourceType.ALLOYS to 45_000.0),
-                        mapOf(ResourceType.COMPONENTS to 40_000.0),
-                        mapOf(ResourceType.HULLS to 30_000.0),
-                        mapOf(ResourceType.FUEL to 40_000.0)
+                        mapOf(ResourceType.ALLOYS to 20_000.0),
+                        mapOf(ResourceType.COMPONENTS to 14_000.0),
+                        mapOf(ResourceType.HULLS to 9_000.0),
+                        mapOf(ResourceType.FUEL to 16_000.0)
                     ),
                 after = ProjectId.SATELLITE
             ),
@@ -115,8 +115,8 @@ object Projects {
                 deliveries =
                     listOf(
                         mapOf(ResourceType.HELIUM3 to 200.0),
-                        mapOf(ResourceType.ALLOYS to 80_000.0, ResourceType.COMPONENTS to 60_000.0),
-                        mapOf(ResourceType.HELIUM3 to 1_000.0, ResourceType.HULLS to 40_000.0)
+                        mapOf(ResourceType.ALLOYS to 60_000.0, ResourceType.COMPONENTS to 35_000.0),
+                        mapOf(ResourceType.HELIUM3 to 1_000.0, ResourceType.HULLS to 20_000.0)
                     ),
                 hasLaunch = false,
                 after = ProjectId.MOON_LANDING

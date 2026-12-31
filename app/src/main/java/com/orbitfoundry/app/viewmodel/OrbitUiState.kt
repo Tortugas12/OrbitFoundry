@@ -48,7 +48,9 @@ enum class StatusMessage {
     ACTION_REJECTED,
     SUPPLY_CAPPED,
     LAUNCH_REACHED,
-    LAUNCH_FELL_SHORT
+    LAUNCH_FELL_SHORT,
+    CODE_WORKED,
+    CODE_UNKNOWN
 }
 
 enum class GameTab {

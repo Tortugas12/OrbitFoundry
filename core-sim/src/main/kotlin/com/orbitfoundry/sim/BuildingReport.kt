@@ -14,6 +14,7 @@ data class BuildingReport(
     val used: Map<ResourceType, Double>,
     val powerMade: Double,
     val powerUsed: Double,
+    val cooling: Double,
     /** The temperature of its district without it and with it, in °F. */
     val temperature: Change,
     val waitsFor: WaitReason?,
@@ -39,7 +40,7 @@ data class BuildingReport(
             if (district == null || load == null || def == null) return null
             val budget = ThrottleCalculator.computeBodyBudget(body, state)
             val work = BodyProductionStep.workloads(body, state).firstOrNull { it.padIndex == padIndex }
-            val scale = Catalog.outputScale(pad.level) * Overdrive.outputFactor(state, district)
+            val scale = Catalog.levelScale(pad.level) * Overdrive.outputFactor(state, district)
             val boost = DistrictLinks.outputMultiplier(body, padIndex)
             val possible = def.outputsPerSec.mapValues { (_, rate) -> rate * scale * boost }
             val made = possible.mapValues { (resource, _) -> work?.made?.get(resource) ?: 0.0 }
@@ -50,8 +51,9 @@ data class BuildingReport(
                 made = made,
                 possible = possible,
                 used = def.inputsPerSec.mapValues { (resource, _) -> work?.used?.get(resource) ?: 0.0 },
-                powerMade = load.produced,
+                powerMade = load.produced * (budget.districts[district]?.thermalThrottle ?: 1.0),
                 powerUsed = load.demand,
+                cooling = load.cooling,
                 temperature = warming(bodyId, budget.districts[district], load),
                 waitsFor =
                     when {

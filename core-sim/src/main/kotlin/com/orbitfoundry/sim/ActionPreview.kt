@@ -23,7 +23,14 @@ data class ActionEffect(
     /** How much more energy the batteries hold, in power for one second. */
     val battery: Double = 0.0,
     /** Only where the sun sets. */
-    val night: NightChange? = null
+    val night: NightChange? = null,
+    /** Null if a push would reach as far and last as long as before. */
+    val push: PushChange? = null
+)
+
+data class PushChange(
+    val before: OverdriveReach,
+    val after: OverdriveReach
 )
 
 data class NightChange(
@@ -39,6 +46,13 @@ enum class GrowthChoice {
 object ActionPreview {
     private const val EPSILON = 1e-9
     private const val PLENTY = 1e15
+    private val worth =
+        mapOf(
+            ResourceType.ALLOYS to 2.0,
+            ResourceType.COMPONENTS to 4.0,
+            ResourceType.HULLS to 8.0,
+            ResourceType.HELIUM3 to 8.0
+        )
 
     /** Null when the action is impossible for a reason other than its price. */
     fun of(
@@ -99,15 +113,18 @@ object ActionPreview {
         val best =
             places.maxOfOrNull { gain(state, bodyId, type, home, SimInputEvent.BuildModule(bodyId, it.index, type)) }
         val raise = gain(state, bodyId, type, home, SimInputEvent.UpgradeModule(bodyId, padIndex))
-        // Every level costs the same mix of goods, so the price ratio is a plain number.
-        val raisePrice = Modernization.costForLevel(type, pad.level + 1, bodyId).values.sum()
-        val newPrice = Catalog.moduleCostForLevel(type, 1).values.sum()
+        val raisePrice = worthOf(Modernization.costForLevel(type, pad.level + 1, bodyId))
+        val newPrice = worthOf(Catalog.moduleCostForLevel(type, 1))
         return when {
             best == null -> null
             raise / raisePrice >= best / newPrice -> GrowthChoice.UPGRADE
             else -> GrowthChoice.BUILD_NEW
         }
     }
+
+    /** Higher levels take goods from further down the chain, and those are harder to come by. */
+    private fun worthOf(price: Map<ResourceType, Double>): Double =
+        price.entries.sumOf { (resource, amount) -> amount * (worth[resource] ?: 1.0) }
 
     private fun isSlowedFactory(
         state: GameState,
@@ -162,6 +179,8 @@ object ActionPreview {
             now.districts
                 .mapValues { (id, district) -> Change(was.districts[id]?.temperature ?: base, district.temperature) }
                 .filterValues { kotlin.math.abs(it.after - it.before) > EPSILON }
+        val oldPush = Overdrive.reachOf(before)
+        val newPush = Overdrive.reachOf(after)
         return ActionEffect(
             rates = rates,
             powerProduced = now.powerProduced - was.powerProduced,
@@ -180,7 +199,8 @@ object ActionPreview {
             night =
                 Nights.outlook(before, beforeState)?.let { old ->
                     Nights.outlook(after, afterState)?.let { NightChange(old, it) }
-                }
+                },
+            push = PushChange(oldPush, newPush).takeIf { newPush != oldPush }
         )
     }
 }

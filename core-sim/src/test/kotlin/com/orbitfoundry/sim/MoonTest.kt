@@ -55,8 +55,8 @@ class MoonTest {
         val state = moon(0 to ModuleType.SOLAR_ARRAY, 8 to ModuleType.SOLAR_ARRAY, 1 to ModuleType.ORE_EXTRACTOR)
         val day = budget(state)
         val dark = state.copy(simTimeSec = Nights.LIGHT_SEC)
-        assertEquals(14.0 + 17.5, day.powerProduced, delta)
-        assertEquals(17.5, budget(dark).powerProduced, delta)
+        assertEquals(12.0 + 15.0, day.powerProduced, delta)
+        assertEquals(15.0, budget(dark).powerProduced, delta)
         val night = moon(0 to ModuleType.SOLAR_ARRAY, 1 to ModuleType.ORE_EXTRACTOR).copy(simTimeSec = Nights.LIGHT_SEC)
         val later = SimulationEngine.step(night, 60.0).state
         assertTrue(later.body(BodyId.MOON).stock(ResourceType.ORE) > 20_000.0)
@@ -69,7 +69,7 @@ class MoonTest {
             moon(0 to ModuleType.SOLAR_ARRAY, 1 to ModuleType.ORE_EXTRACTOR, 4 to ModuleType.BATTERY_BANK)
         val dusk = OfflineCatchUpEngine.simulateOffline(start, 3_600L).state
         val body = dusk.body(BodyId.MOON)
-        val stored = minOf(budget(dusk).batteryCapacity, 10.0 * 3_600)
+        val stored = minOf(budget(dusk).batteryCapacity, 8.0 * 3_600)
         assertEquals(stored, body.charge, 1.0)
         assertEquals("batteries carry the night", 1.0, budget(dusk).powerRatio, delta)
         val dawn = OfflineCatchUpEngine.simulateOffline(dusk, 3_600L).state

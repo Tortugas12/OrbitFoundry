@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
@@ -77,6 +78,19 @@ class InputAndLayoutInstrumentedTest {
         pad.assertIsFocused()
         pressKey(KeyEvent.KEYCODE_ENTER)
         composeRule.onNodeWithTag(OrbitTestTags.PAD_PANEL).assertIsDisplayed()
+    }
+
+    @Test
+    fun backStillClosesTheSettingsAfterTypingInThem() {
+        composeRule.onNodeWithTag(OrbitTestTags.SETTINGS_BTN).performClick()
+        composeRule.onNodeWithTag(OrbitTestTags.CODE_FIELD).performScrollTo().performClick()
+        composeRule.onNodeWithTag(OrbitTestTags.CODE_FIELD).assertIsFocused()
+        pressKey(KeyEvent.KEYCODE_BACK)
+        // The first one may have gone to the keyboard on the screen.
+        val isOpen = composeRule.onAllNodesWithTag(OrbitTestTags.OVERLAY_BACKDROP).fetchSemanticsNodes().isNotEmpty()
+        if (isOpen) pressKey(KeyEvent.KEYCODE_BACK)
+        composeRule.onNodeWithTag(OrbitTestTags.OVERLAY_BACKDROP).assertDoesNotExist()
+        composeRule.onNodeWithTag(OrbitTestTags.SCENE).assertIsDisplayed()
     }
 
     @Test

@@ -19,15 +19,24 @@ object BodyProductionStep {
             ModuleType.HULL_SHIPYARD
         )
 
+    /** [pace] is how fast the factories work. Power, batteries and rebuilding go on as always. */
     fun advanceBodies(
         state: GameState,
-        deltaSec: Double
+        deltaSec: Double,
+        pace: Double = 1.0
     ): Map<BodyId, BodyState> =
         if (deltaSec <= 0.0) {
             state.bodies
         } else {
             state.bodies.mapValues { (_, body) ->
-                if (body.unlocked) Evolutions.advanceRefits(advanceBody(body, state, deltaSec), deltaSec) else body
+                if (body.unlocked) {
+                    Evolutions.advanceRefits(
+                        advanceBody(body, state, deltaSec, pace),
+                        deltaSec
+                    )
+                } else {
+                    body
+                }
             }
         }
 
@@ -76,10 +85,12 @@ object BodyProductionStep {
             val def = Evolutions.workingDef(pad) ?: return@associate pad.index to 0.0
             val district = Districts.districtOf(body.id, pad.index)
             val speed = district?.let { budget.throttleFor(it) } ?: 1.0
+            val heatSpeed = budget.districts[district]?.thermalThrottle ?: 1.0
             pad.index to
                 when {
-                    pad.activeType == ModuleType.SOLAR_ARRAY -> Nights.sunAt(body, state, district)
-                    def.powerProduced > 0.0 || def.storage > 0.0 -> 1.0
+                    pad.activeType == ModuleType.SOLAR_ARRAY -> Nights.sunAt(body, state, district) * heatSpeed
+                    def.powerProduced > 0.0 -> heatSpeed
+                    def.storage > 0.0 -> 1.0
                     def.coolingProvided > 0.0 -> coolingShare(budget.districts[district])
                     def.outputsPerSec.isEmpty() -> 0.0
                     else -> speed * (busy[pad.index] ?: 0.0)
@@ -114,7 +125,7 @@ object BodyProductionStep {
         // A reactor doesn't wait for its own power.
         val isReactor = pad.activeType == ModuleType.FUSION_REACTOR
         val throttle = if (isReactor || district == null) 1.0 else budget.throttleFor(district)
-        return Catalog.outputScale(pad.level) * throttle * Overdrive.outputFactor(state, district)
+        return Catalog.levelScale(pad.level) * throttle * Overdrive.outputFactor(state, district)
     }
 
     /** What one building could do in this tick. */
@@ -134,12 +145,12 @@ object BodyProductionStep {
         body: BodyState,
         state: GameState,
         budget: BodyBudget,
-        deltaSec: Double
+        workSec: Double
     ): List<List<Job>> =
         stageOrder.map { stage ->
             body.pads.filter { it.activeType == stage }.mapNotNull { pad ->
                 Evolutions.workingDef(pad)?.let { def ->
-                    val work = workRate(body, pad, budget, state) * deltaSec
+                    val work = workRate(body, pad, budget, state) * workSec
                     Job(pad, def, work, DistrictLinks.outputMultiplier(body, pad.index))
                 }
             }
@@ -177,10 +188,11 @@ object BodyProductionStep {
         body: BodyState,
         state: GameState,
         deltaSec: Double,
+        pace: Double = 1.0,
         onRun: (job: Job, done: Double) -> Unit = { _, _ -> }
     ): BodyState {
         val budget = ThrottleCalculator.computeBodyBudget(body, state, deltaSec)
-        val stages = jobsOf(body, state, budget, deltaSec)
+        val stages = jobsOf(body, state, budget, deltaSec * pace)
         limitToRoom(body, stages)
         val pool = body.stockpiles.toMutableMap()
         val held = mutableMapOf<ResourceType, Double>()

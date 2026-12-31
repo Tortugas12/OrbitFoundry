@@ -15,8 +15,9 @@ class SimulationRulesTest {
         start: GameState,
         seconds: Int
     ) {
+        val pace = OfflineCatchUpEngine.AWAY_PACE
         var online = start
-        repeat(seconds) { online = SimulationEngine.step(online, 1.0, shuttlesFly = false).state }
+        repeat(seconds) { online = SimulationEngine.step(online, 1.0, shuttlesFly = false, pace = pace).state }
         val offline = OfflineCatchUpEngine.simulateOffline(start, seconds.toLong()).state
         // A shipment can be loaded just before or just after the last tick, so one load may be in either place.
         val slack =
@@ -35,12 +36,24 @@ class SimulationRulesTest {
     }
 
     @Test
-    fun `offline matches online within two percent`() {
+    fun `coarse ticks match fine ones within two percent`() {
         val hungry = TestStates.populated().let { it.withBody(it.body(BodyId.EARTH).copy(stockpiles = emptyMap())) }
         for (start in listOf(SimulationEngine.createInitialState(), TestStates.populated(), hungry)) {
             assertParity(start, 7_200)
             assertParity(start, 43_200)
         }
+    }
+
+    @Test
+    fun `factories work at a quarter of their speed while nobody is there`() {
+        val start = SimulationEngine.createInitialState()
+        val built = TestStates.send(start, SimInputEvent.BuildModule(BodyId.EARTH, 1, ModuleType.ORE_EXTRACTOR)).state
+        val before = built.body(BodyId.EARTH).stock(ResourceType.ORE)
+        val here = SimulationEngine.step(built, 3_600.0).state.body(BodyId.EARTH).stock(ResourceType.ORE) - before
+        val away = OfflineCatchUpEngine.simulateOffline(built, 3_600L)
+        assertTrue(here > 0.0)
+        assertEquals(here * 0.25, away.state.body(BodyId.EARTH).stock(ResourceType.ORE) - before, delta)
+        assertEquals("the clock runs on", built.simTimeSec + 3_600.0, away.state.simTimeSec, delta)
     }
 
     @Test

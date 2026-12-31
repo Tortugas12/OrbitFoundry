@@ -23,7 +23,9 @@ data class DistrictDefinition(
     /** The district that has to be open first. */
     val after: DistrictId? = null,
     /** So high up that the sun never sets. */
-    val isAlwaysSunny: Boolean = false
+    val isAlwaysSunny: Boolean = false,
+    /** The wind carries this share of the cooling made here to every other open district. */
+    val windShare: Double = 0.0
 )
 
 object Districts {
@@ -40,21 +42,22 @@ object Districts {
                 id = DistrictId.EARTH_FOUNDRY_ROW,
                 padCount = 5,
                 fits = industry,
-                openCost = mapOf(ResourceType.ALLOYS to 250.0),
+                openCost = mapOf(ResourceType.ALLOYS to 150.0),
                 after = DistrictId.EARTH_QUARRY
             ),
             DistrictDefinition(
                 id = DistrictId.EARTH_POWER_RIDGE,
                 padCount = 4,
-                fits = power,
-                openCost = mapOf(ResourceType.ALLOYS to 1_200.0, ResourceType.COMPONENTS to 600.0),
-                after = DistrictId.EARTH_FOUNDRY_ROW
+                fits = power + ModuleType.RADIATOR_FIN,
+                openCost = mapOf(ResourceType.ALLOYS to 1_000.0, ResourceType.COMPONENTS to 300.0),
+                after = DistrictId.EARTH_FOUNDRY_ROW,
+                windShare = 0.3
             ),
             DistrictDefinition(
                 id = DistrictId.EARTH_SPACEPORT,
                 padCount = 3,
                 fits = spaceport,
-                openCost = mapOf(ResourceType.COMPONENTS to 4_000.0, ResourceType.HULLS to 900.0),
+                openCost = mapOf(ResourceType.COMPONENTS to 2_500.0, ResourceType.HULLS to 500.0),
                 after = DistrictId.EARTH_POWER_RIDGE
             ),
             DistrictDefinition(

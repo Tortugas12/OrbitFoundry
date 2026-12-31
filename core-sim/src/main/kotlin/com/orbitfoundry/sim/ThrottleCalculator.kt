@@ -15,7 +15,7 @@ data class DistrictBudget(
         get() = thermalRatio < 1.0
 }
 
-/** Power is one grid for the whole planet. Heat stays in the district that makes it. */
+/** Power is one grid for the whole planet. Heat stays in its district and slows everything there, solar panels too. */
 data class BodyBudget(
     val bodyId: BodyId,
     val powerProduced: Double,
@@ -45,6 +45,7 @@ data class BodyBudget(
 
 /** The share of one building in the power, heat and cooling around it. */
 internal data class PadLoad(
+    /** Before heat takes its share. */
     val produced: Double,
     val demand: Double,
     val heat: Double,
@@ -85,7 +86,6 @@ object ThrottleCalculator {
             Districts.forBody(body.id)
                 .filter { it.id in body.openDistricts }
                 .map { loadOf(body, state, it.id, fueled) }
-        val produced = loads.sumOf { it.produced }
         val demand = loads.sumOf { it.demand }
         val piped = loads.sumOf { it.shared }
         val districts =
@@ -96,6 +96,7 @@ object ThrottleCalculator {
                 val temperature = Temperature.of(body.id, load.heat, cooling)
                 load.id to DistrictBudget(load.id, load.heat, cooling, ratio, throttle, temperature)
             }
+        val produced = loads.sumOf { it.produced * districts.getValue(it.id).thermalThrottle }
         val capacity = loads.sumOf { it.storage }
         val charge = min(body.charge, capacity)
         val spare = produced - demand
@@ -160,8 +161,8 @@ object ThrottleCalculator {
     ): PadLoad? {
         val def = Evolutions.workingDef(pad) ?: return null
         val district = Districts.districtOf(body.id, pad.index)
-        val made = Catalog.outputScale(pad.level) * DistrictLinks.outputMultiplier(body, pad.index)
-        val used = Catalog.demandScale(pad.level)
+        val used = Catalog.levelScale(pad.level)
+        val made = used * DistrictLinks.outputMultiplier(body, pad.index)
         val source =
             when (def.type) {
                 ModuleType.SOLAR_ARRAY -> Nights.sunAt(body, state, district)
@@ -174,7 +175,7 @@ object ThrottleCalculator {
             demand = def.powerDemand * used,
             heat = def.heatGenerated * used * Overdrive.heatFactor(state, district),
             cooling = cooling,
-            shared = cooling * def.sharedCooling,
+            shared = cooling * (def.sharedCooling + (district?.let { Districts.def(it).windShare } ?: 0.0)),
             storage = def.storage * made
         )
     }

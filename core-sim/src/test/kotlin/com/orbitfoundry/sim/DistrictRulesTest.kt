@@ -97,11 +97,7 @@ class DistrictRulesTest {
     @Test
     fun `every level is worth having`() {
         for (level in 1 until Catalog.MAX_LEVEL) {
-            assertTrue(Catalog.outputScale(level + 1) > Catalog.outputScale(level))
-            // More made per unit of power and heat with every level.
-            val now = Catalog.outputScale(level) / Catalog.demandScale(level)
-            val next = Catalog.outputScale(level + 1) / Catalog.demandScale(level + 1)
-            assertTrue("level ${level + 1}", next >= now - delta)
+            assertTrue(Catalog.levelScale(level + 1) > Catalog.levelScale(level))
         }
     }
 }

@@ -151,6 +151,7 @@ internal fun OptionCard(
             val next = it.building
             if (now != null && next != null) {
                 BuildingStats(now, next, state.settings, onlyChanges = true)
+                it.push?.let { change -> PushStats(change) }
                 SpeedChanges(it)
             } else {
                 EffectSummary(it, state.settings)

@@ -26,6 +26,7 @@
   <string name="district_pads">%1$d building spots</string>
   <string name="district_pads_free">%1$d of %2$d spots free</string>
   <string name="district_fits">Bonus of %1$s here for: %2$s</string>
+  <string name="district_wind">Windy: %1$s of the cooling made here also reaches every other open district.</string>
   <string name="district_open_after">Open %1$s first.</string>
   <string name="district_closed_label">%1$s, not open yet</string>
 
@@ -160,6 +161,7 @@
   <string name="now_uses">Uses</string>
   <string name="now_stores">Stores</string>
   <string name="now_carries">Each ship carries</string>
+  <string name="now_cools">Cooling</string>
   <string name="now_heat">Heat in this district</string>
   <string name="now_planet_speed">Speed of the whole planet</string>
   <string name="now_district_speed">Speed of %1$s</string>
@@ -297,49 +299,49 @@
   <string name="evo_electric_bore">Electric Bore</string>
   <string name="evo_electric_bore_desc">Cuts cleanly. A lot of power, hardly any heat.</string>
   <string name="evo_deep_vein">Deep Vein</string>
-  <string name="evo_deep_vein_desc">Digs deeper for more Ore, and gets warmer.</string>
+  <string name="evo_deep_vein_desc">Digs deeper for half as much Ore again. Takes more power and gets twice as hot.</string>
   <string name="evo_sorter">Sorter</string>
-  <string name="evo_sorter_desc">Picks usable metal out of the rubble: some Alloys on the side.</string>
+  <string name="evo_sorter_desc">Picks usable metal out of the rubble: Alloys on the side, but less Ore.</string>
   <string name="evo_blast_furnace">Blast Furnace</string>
   <string name="evo_blast_furnace_desc">Fire does the work. Little power, a lot of heat.</string>
   <string name="evo_induction_smelter">Induction Smelter</string>
   <string name="evo_induction_smelter_desc">Magnets do the work. A lot of power, hardly any heat.</string>
   <string name="evo_bulk_pour">Bulk Pour</string>
-  <string name="evo_bulk_pour_desc">More Alloys, but it takes extra Ore.</string>
+  <string name="evo_bulk_pour_desc">Half as many Alloys again, but it takes a lot more Ore and more power.</string>
   <string name="evo_recycler">Recycler</string>
-  <string name="evo_recycler_desc">The same Alloys from much less Ore.</string>
+  <string name="evo_recycler_desc">The same Alloys from half the Ore.</string>
   <string name="evo_stamping_press">Stamping Press</string>
   <string name="evo_stamping_press_desc">Heavy and hot. Little power, a lot of heat.</string>
   <string name="evo_laser_fab">Laser Fab</string>
   <string name="evo_laser_fab_desc">Precise and cool. A lot of power, hardly any heat.</string>
   <string name="evo_mass_line">Mass Line</string>
-  <string name="evo_mass_line_desc">More Components, but it takes extra Alloys.</string>
+  <string name="evo_mass_line_desc">Half as many Components again, but it takes a lot more Alloys and more power.</string>
   <string name="evo_precision_line">Precision Line</string>
-  <string name="evo_precision_line_desc">The same Components from far fewer Alloys.</string>
+  <string name="evo_precision_line_desc">The same Components from half the Alloys.</string>
   <string name="evo_welding_yard">Welding Yard</string>
   <string name="evo_welding_yard_desc">Sparks everywhere. Little power, a lot of heat.</string>
   <string name="evo_magnetic_dock">Magnetic Dock</string>
   <string name="evo_magnetic_dock_desc">Hulls float into place. A lot of power, hardly any heat.</string>
   <string name="evo_freighter_yard">Freighter Yard</string>
-  <string name="evo_freighter_yard_desc">More Hulls, but it takes extra Components.</string>
+  <string name="evo_freighter_yard_desc">Half as many Hulls again, but it takes a lot more Components and more power.</string>
   <string name="evo_prototype_yard">Prototype Yard</string>
-  <string name="evo_prototype_yard_desc">Every project delivery costs 20% less. A second one adds nothing.</string>
+  <string name="evo_prototype_yard_desc">Every project delivery costs 20% less, but it makes fewer Hulls. A second one adds nothing.</string>
   <string name="evo_cracking_tower">Cracking Tower</string>
   <string name="evo_cracking_tower_desc">Boils it out. Little power, a lot of heat.</string>
   <string name="evo_electrolyzer">Electrolyzer</string>
   <string name="evo_electrolyzer_desc">Splits it with current. A lot of power, hardly any heat.</string>
   <string name="evo_booster_fuel">Booster Fuel</string>
-  <string name="evo_booster_fuel_desc">Half as much Fuel again.</string>
+  <string name="evo_booster_fuel_desc">Much more Fuel, for more power.</string>
   <string name="evo_generator_fuel">Generator Fuel</string>
-  <string name="evo_generator_fuel_desc">Burns half of its Fuel to make power.</string>
+  <string name="evo_generator_fuel_desc">Burns most of its Fuel to make power, as much as a Solar Array.</string>
   <string name="evo_concentrator">Concentrator</string>
-  <string name="evo_concentrator_desc">Mirrors gather the light. The most power, but hot.</string>
+  <string name="evo_concentrator_desc">Mirrors gather the light. The most power, but very hot, and heat slows it down too.</string>
   <string name="evo_wide_array">Wide Array</string>
-  <string name="evo_wide_array_desc">Spreads out. A little more power and hardly any heat.</string>
+  <string name="evo_wide_array_desc">Spreads out. A little more power and no heat at all.</string>
   <string name="evo_baseload">Baseload</string>
-  <string name="evo_baseload_desc">A quarter more power, all the time.</string>
+  <string name="evo_baseload_desc">A fifth more power, all the time.</string>
   <string name="evo_reserve">Reserve</string>
-  <string name="evo_reserve_desc">Keeps power back for a push: Overdrive lasts half as long again. A second one adds nothing.</string>
+  <string name="evo_reserve_desc">Saves up for a push: Overdrive reaches every district at once. Each further one makes it last 5 seconds longer.</string>
   <string name="evo_radiator_bank">Radiator Bank</string>
   <string name="evo_radiator_bank_desc">More fins. Cools better and needs no power.</string>
   <string name="evo_cryo_loop">Cryo Loop</string>
@@ -347,7 +349,7 @@
   <string name="evo_focused">Focused</string>
   <string name="evo_focused_desc">Cools its own district much better.</string>
   <string name="evo_heat_pipe">Heat Pipe</string>
-  <string name="evo_heat_pipe_desc">A third of its cooling also reaches every other open district.</string>
+  <string name="evo_heat_pipe_desc">Cools its own district less, but a lot of its cooling also reaches every other open district.</string>
   <string name="evo_rocket_pad">Rocket Pad</string>
   <string name="evo_rocket_pad_desc">Bigger rockets. More in each ship, and more Fuel for it.</string>
   <string name="evo_rail_launcher">Rail Launcher</string>
@@ -361,9 +363,9 @@
   <string name="evo_magnetic_sieve">Magnetic Sieve</string>
   <string name="evo_magnetic_sieve_desc">Pulls Helium-3 out with magnets. A lot of power, hardly any heat.</string>
   <string name="evo_deep_plow">Deep Plow</string>
-  <string name="evo_deep_plow_desc">Digs deeper for more Helium-3, and gets warmer.</string>
+  <string name="evo_deep_plow_desc">Digs deeper for half as much Helium-3 again. Takes more power and gets twice as hot.</string>
   <string name="evo_dust_sorter">Dust Sorter</string>
-  <string name="evo_dust_sorter_desc">Keeps the Ore that comes up with the dust.</string>
+  <string name="evo_dust_sorter_desc">Keeps the Ore that comes up with the dust, but finds less Helium-3.</string>
   <string name="evo_molten_salt">Molten Salt</string>
   <string name="evo_molten_salt_desc">Holds far more, and gives off heat.</string>
   <string name="evo_flywheels">Flywheels</string>
@@ -373,9 +375,9 @@
   <string name="evo_trickle_cells">Trickle Cells</string>
   <string name="evo_trickle_cells_desc">Make a little power of their own, even in the dark.</string>
   <string name="evo_hot_core">Hot Core</string>
-  <string name="evo_hot_core_desc">Runs much hotter and makes far more power.</string>
+  <string name="evo_hot_core_desc">Makes the most power, but runs very hot, and heat slows it down too.</string>
   <string name="evo_wide_ring">Wide Ring</string>
-  <string name="evo_wide_ring_desc">A little more power and hardly any heat.</string>
+  <string name="evo_wide_ring_desc">A little more power and no heat at all.</string>
   <string name="evo_deep_vault">Deep Vault</string>
   <string name="evo_deep_vault_desc">Stores far more.</string>
   <string name="evo_quick_depot">Quick Depot</string>
@@ -384,6 +386,12 @@
   <!-- Overdrive on a district -->
   <string name="action_overdrive_here">Overdrive here</string>
   <string name="note_overdrive">For a short time everything here makes twice as much, and gives off %1$s more heat.</string>
+  <string name="note_overdrive_everywhere">For a short time every district makes twice as much, and gives off %1$s more heat.</string>
+  <string name="push_reach">%1$s, %2$s</string>
+  <plurals name="push_districts">
+    <item quantity="one">%1$d district</item>
+    <item quantity="other">%1$d districts</item>
+  </plurals>
 
   <!-- Crew -->
   <string name="crew_dot">Dot, engineer</string>
@@ -421,7 +429,7 @@
 
   <!-- While you were away -->
   <string name="offline_title">While you were away</string>
-  <string name="offline_duration">Your factory worked for %1$s.</string>
+  <string name="offline_duration">Your factory worked for %1$s, at %2$d%% of its speed.</string>
   <string name="offline_capped">It stops after 12 hours without you.</string>
   <string name="offline_note">Nothing was built or spent for you.</string>
   <string name="offline_shuttles_gain">Shuttles delivered: %1$d</string>
@@ -473,6 +481,12 @@
   <string name="settings_cloud_signed_in">Signed in as %1$s</string>
   <string name="settings_cloud_unavailable">Cloud sync unavailable offline</string>
   <string name="settings_cloud_sync_now">Sync Now</string>
+  <string name="settings_code_title">Cheat Code</string>
+  <string name="settings_code_label">Code</string>
+  <string name="settings_code_enter">Enter</string>
+  <string name="settings_code_note">A code changes your game for good. Export your save first if you want to come back to it.</string>
+  <string name="msg_code_worked">The code worked</string>
+  <string name="msg_code_unknown">That code does nothing here</string>
 
   <!-- Messages -->
   <string name="msg_saved_exported">Backup exported successfully.</string>

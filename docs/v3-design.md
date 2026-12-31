@@ -15,7 +15,18 @@ where you keep everything you know but some of your old answers stop working.
 4. **Heavy, Dim and Fever.** Three universes, each with one changed rule and another sphere.
 5. **Home.** The first factory is as you left it, see [the ending](#the-ending).
 
-The game never punishes. A poor setup runs slowly, nothing breaks, and being away never costs anything.
+The game never punishes. A poor setup runs slowly, nothing breaks, and being away never costs anything. Factories work at
+a quarter of their speed while the player is away, for up to 12 hours.
+
+### What comes next
+
+1. Balance of Earth and the Moon
+2. The rest of the solar system, through the Dyson Sphere
+3. Balance again
+4. The three universes, one at a time
+5. Balance again
+6. The ending
+7. Difficulty settings and challenge modes
 
 ### The ending
 
@@ -47,20 +58,25 @@ A planet has 3 or 4 districts. Any building may stand anywhere.
 | Earth | Pads | Fits | Price |
 |---|---|---|---|
 | Quarry | 4 | Ore Extractor | open from the start |
-| Foundry Row | 5 | Smelter, Fab, Shipyard | 250 Alloys |
-| Power Ridge | 4 | Solar Array | 1,200 Alloys, 600 Components |
-| Spaceport | 3 | Refinery, Launch Pad | 4,000 Components, 900 Hulls |
+| Foundry Row | 5 | Smelter, Fab, Shipyard | 150 Alloys |
+| Power Ridge | 4 | Solar Array, Radiator Fin | 1,000 Alloys, 300 Components |
+| Spaceport | 3 | Refinery, Launch Pad | 2,500 Components, 500 Hulls |
 
 - A building that **fits** makes 25% more.
 - Buildings in one district **feed each other**: +15% (Earth +30%) for each input made there. It counts once per input.
 - Both bonuses only ever raise output, never what a building uses.
 - **Power** is shared by the whole planet. **Heat** stays in its district, and each has some free cooling.
+- Heat slows everything in a district, solar panels too.
+- The Power Ridge is windy: 30% of the cooling made there also reaches every other district. So its four pads are as
+  good for cooling as for power.
 - Speed is the lower of power and cooling, and never less than 25%.
 
 ### Levels
 
 - 25 levels. Each costs 1.5 times the one before and adds 20% of the first level's output.
-- Output jumps by half at levels 5 and 10 and doubles at 20.
+- Output jumps by half at levels 5 and 10 and doubles at 20. What a building uses, its power and its heat grow by the
+  same factor, so power and cooling matter as much at level 20 as at level 1.
+- From level 6 on an upgrade also takes Components, and from level 9 Hulls.
 - Moving is free. Swapping and dismantling give back everything that was spent.
 
 ### The common silo and the conveyors
@@ -125,11 +141,24 @@ level 10 it picks a specialty.
 - The fee is a quarter of what the building costs up to that level. It is the same whenever the choice is made, so
   rebuilding never saves anything, and it is never refunded.
 - Changing costs the fee again and 10 minutes at a standstill.
-- A choice that waits never blocks an upgrade. Neither version is best everywhere (`EvolutionTest`).
+- A choice that waits never blocks an upgrade. `BalanceTest` holds every pair to this: neither option is simply
+  bigger, and each one wins somewhere.
+
+| Building | First specialty | Second specialty |
+|---|---|---|
+| Ore Extractor, Helium-3 Harvester | Half as much again, more power, twice the heat | Less, with Alloys or Ore on the side |
+| Smelter, Fab | Half as much again for 80% more input and more power | The same from half the input |
+| Hull Shipyard | Half as much again for 80% more input and more power | Projects cost 20% less, 30% fewer Hulls |
+| Fuel Refinery | 60% more Fuel for more power | Little Fuel, and power like a Solar Array |
+| Solar, Fusion | 20% more power all the time | Overdrive reaches every district |
+| Radiator | 40% more cooling at home | Less at home, 40% of it in every other district |
+| Launch Pad | Big ships that save Fuel | Quick ships that carry more in the same time |
+| Battery | Holds 60% more | Makes a little power of its own |
 
 ### Overdrive
 
-One district makes twice as much for 30 seconds and gives off half as much heat again, then 90 seconds of rest. The
+One district makes twice as much for 30 seconds and gives off half as much heat again. The next push can start 90
+seconds after the last one did. With a Reserve it reaches every district, and each further Reserve adds 5 seconds. The
 button at the top picks the selected district, or else the one that gets the most out of it.
 
 ### The crew
@@ -194,18 +223,37 @@ Factories leave enough stock in place to afford the next level of whatever makes
   save.
 - A save from a newer app is never written over, on the device or in the cloud.
 
+### Cheat codes
+
+`CheatCodes.kt`, typed into the settings. For play testing: a new world or feature gets a code when it is built.
+
+| Code | What happens |
+|---|---|
+| `SPACEPORT` | All of Earth is open and built at level 10, with the way to space still ahead |
+| `LIFTOFF` | The same, and the Moon rocket stands ready to launch |
+| `MOON` | The crew lands on the Moon |
+| `FUSION` | The same, and Fusion Reactors can be built |
+| `LEVEL 1` to `LEVEL 25` | Every building and silo is at this level |
+| `FILL` | Every silo is full |
+| `HOUR` | One hour goes by at full speed |
+
+Codes belong to the standard game only. Difficulty settings and challenge modes, once they exist, must not accept them.
+
 ## Pacing
 
 `PacingTest` plays five days with simulated players of different styles and habits. Counted in minutes of actual play:
 
 | Moment | Planned |
 |---|---|
-| Foundry Row opens | 6–20 |
+| Foundry Row opens | 6–28 |
 | First building at level 5 | 12–60 |
 | Power Ridge opens | 25–120 |
 | Spaceport opens | 25–150 |
 
-The satellite is up around the end of the first day, on the second to fourth day for players who stay at level 6. Every
+The satellite is up on the second or third day. Every
 play style gets every idea and reaches the Moon.
 
-Until the satellite something new happens at least every 45 minutes, and nobody has everything at level 25 after five days.
+The Moon takes 6 to 8 hours of a running factory for players who raise everything. Hours away count
+for a quarter. On the way there are never more than 50 minutes without anything to build, raise or deliver.
+
+Until the satellite something new happens at least every 50 minutes, and nobody has everything at level 25 after five days.

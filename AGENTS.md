@@ -31,6 +31,7 @@ The game itself is specified in **[docs/v3-design.md](docs/v3-design.md)**, whic
 ## 4. Offline Progress & Gameplay Invariants
 
 - **Offline Cap:** Strictly clamped to `43,200` seconds (**12 hours**). Negative clock skew clamps to `0`.
+- **Away Pace:** Factories work at `0.25` of their speed offline (`OfflineCatchUpEngine.AWAY_PACE`), for what they make and use alike. Ships, nights, batteries and rebuilding run on normally, and nothing is ever lost.
 - **Coarse Tick Resolution:** 1-minute deterministic ticks (`deltaSec = 60`, max 720 ticks + remainder).
 - **Strict Accumulation Only:** Offline ticks may accumulate resources, evaluate soft-throttling, and carry on deliveries that are already set up. Offline ticks must perform **zero** auto-upgrades, **zero** auto-builds, and **zero** decisions that belong to the player.
 - **100% Dismantle / Swap Refund:** Removing or swapping a building must always restore 100% of its build and level costs. Moving is free.

@@ -40,16 +40,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntSize
@@ -487,6 +490,7 @@ private fun ActiveOverlayHost(
                     onExportJson = onExportJson,
                     onImportJson = onImportJson,
                     onCloudSync = { viewModel.syncCloudSave() },
+                    onEnterCode = { viewModel.dispatch(SimInputEvent.EnterCode(it)) },
                     onOpenCrewLog = { viewModel.openOverlay(ActiveOverlay.CREW_LOG) },
                     exits = exits
                 )
@@ -526,7 +530,9 @@ private fun OverlayBackdrop(
     val tokens = LocalOrbitColors.current
     val latestDismiss by rememberUpdatedState(onDismiss)
     val focusRequester = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    val inputMode = LocalInputModeManager.current
+    // With touch the focus would go to a text field and call up the keyboard.
+    LaunchedEffect(Unit) { if (inputMode.inputMode == InputMode.Keyboard) focusRequester.requestFocus() }
     Box(
         modifier =
             Modifier
@@ -543,7 +549,10 @@ private fun OverlayBackdrop(
                     // Swallows taps on the panel itself so they do not reach the scrim.
                     .pointerInput(Unit) { detectTapGestures {} }
                     .focusRequester(focusRequester)
-                    .focusProperties { exit = { FocusRequester.Cancel } }
+                    // Tab stays inside. Back has to get through, or it could not close the menu.
+                    .focusProperties {
+                        exit = { if (it == FocusDirection.Exit) FocusRequester.Default else FocusRequester.Cancel }
+                    }
                     .focusGroup()
         ) {
             content()

@@ -17,6 +17,9 @@ data class OfflineResult(
 object OfflineCatchUpEngine {
     const val MAX_OFFLINE_SECONDS = 43_200L
     const val COARSE_TICK_SECONDS = 60.0
+
+    /** Factories work at a quarter of their speed while nobody is there. Ships, nights and batteries go on as always. */
+    const val AWAY_PACE = 0.25
     private const val COARSE_TICK_LONG = 60L
 
     fun simulateOffline(
@@ -52,7 +55,8 @@ object OfflineCatchUpEngine {
                     state = current,
                     deltaSec = COARSE_TICK_SECONDS,
                     inputEvents = emptyList(),
-                    shuttlesFly = false
+                    shuttlesFly = false,
+                    pace = AWAY_PACE
                 )
             current = result.state
             shuttlesDelivered += result.emittedEvents.count { it is SimEmittedEvent.ShuttleDelivered }
@@ -65,7 +69,8 @@ object OfflineCatchUpEngine {
                     state = current,
                     deltaSec = remainderSec,
                     inputEvents = emptyList(),
-                    shuttlesFly = false
+                    shuttlesFly = false,
+                    pace = AWAY_PACE
                 )
             current = result.state
             shuttlesDelivered += result.emittedEvents.count { it is SimEmittedEvent.ShuttleDelivered }

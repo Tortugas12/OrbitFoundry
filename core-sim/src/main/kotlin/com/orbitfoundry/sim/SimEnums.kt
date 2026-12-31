@@ -94,7 +94,8 @@ enum class RejectionReason {
     SHUTTLE_GONE,
     CHOICE_NOT_OPEN,
     PROJECT_NOT_READY,
-    INVALID_SPLIT
+    INVALID_SPLIT,
+    UNKNOWN_CODE
 }
 
 /** From which loss on the player is asked before the space in the silo is split anew. [share] is of the whole silo. */

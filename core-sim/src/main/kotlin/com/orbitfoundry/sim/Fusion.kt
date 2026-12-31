@@ -16,7 +16,7 @@ object Fusion {
             if (pad.activeType != ModuleType.FUSION_REACTOR) return@sumOf 0.0
             val rate = Evolutions.workingDef(pad)?.inputsPerSec?.get(ResourceType.HELIUM3) ?: 0.0
             val push = Overdrive.outputFactor(state, Districts.districtOf(body.id, pad.index))
-            rate * Catalog.outputScale(pad.level) * push
+            rate * Catalog.levelScale(pad.level) * push
         }
 
     /** For how much of [deltaSec] there is Helium-3, from 0 to 1. */

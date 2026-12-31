@@ -12,11 +12,12 @@ enum class PlayStyle {
     WIDE
 }
 
-/** Plays every world like a person who checks in for [sessionsPerDay] sittings, two hours a day in all. */
+/** Plays every world like a person who checks in for [sessionsPerDay] sittings, [minutesPerDay] a day in all. */
 class CasualPlayer(
     private val style: PlayStyle,
     private val sessionsPerDay: Int = 2,
-    seed: Long = 42L
+    seed: Long = 42L,
+    private val minutesPerDay: Int = PLAY_MINUTES_PER_DAY
 ) {
     var state: GameState = SimulationEngine.createInitialState(seed = seed)
         private set
@@ -28,12 +29,16 @@ class CasualPlayer(
     /** Minutes with a record level, one more building than ever, one more building past a milestone or a bigger silo. */
     val growthMinutes = mutableListOf<Int>()
 
+    /** Minutes in which anything at all was built, raised or delivered. */
+    val stepMinutes = mutableListOf<Int>()
+
     private var best = listOf(0, 0, 0, 0, 0)
+    private var steps = 0
     private var clockSec = 0.0
     private var minutesPlayed = 0
 
     fun play(days: Int) {
-        val sitting = PLAY_MINUTES_PER_DAY / sessionsPerDay
+        val sitting = minutesPerDay / sessionsPerDay
         val awaySec = DAY_SEC / sessionsPerDay - sitting * MINUTE_SEC
         repeat(days * sessionsPerDay) {
             repeat(sitting) {
@@ -57,6 +62,9 @@ class CasualPlayer(
         val now = listOf(top, built.size, milestones, delivered, earth.silo.level)
         if (now.indices.any { now[it] > best[it] }) growthMinutes.add(minutesPlayed)
         best = now.indices.map { maxOf(now[it], best[it]) }
+        val stepsNow = built.sumOf { it.level } + delivered + earth.silo.level
+        if (stepsNow > steps) stepMinutes.add(minutesPlayed)
+        steps = stepsNow
         val events =
             state.body(BodyId.MOON).let { moon ->
                 if (moon.unlocked) {
@@ -116,8 +124,8 @@ class CasualPlayer(
         val worst = body.openDistricts.minOf { budget.throttleFor(it) }
         val advice = BottleneckAdvisor.advise(body, state)
         // Splitting the space anew costs nothing, so even a careless player taps that away.
-        val listens =
-            style != PlayStyle.CARELESS || worst < CARELESS_LIMIT || advice?.action is SiloInputEvent.AssignSpace
+        val patience = patience(body)
+        val listens = patience >= 1.0 || worst < patience || advice?.action is SiloInputEvent.AssignSpace
         val fix = advice?.takeIf { listens && it.affordable }?.action
         if (fix != null) return send(fix)
         nextBuilding(body)?.let { return send(it) }
@@ -131,6 +139,20 @@ class CasualPlayer(
         return body.silo.level < Catalog.MAX_LEVEL && isSpare(body, silo) && isAffordable(body, silo) && send(silo)
     }
 
+    /** Below this speed the player does what the advice says. */
+    private fun patience(body: BodyState): Double =
+        when (style) {
+            PlayStyle.GUIDED -> 1.0
+            PlayStyle.CARELESS -> CARELESS_LIMIT
+            PlayStyle.WIDE -> if (hasWholeChain(body)) 1.0 else WIDE_LIMIT
+        }
+
+    private fun hasWholeChain(body: BodyState): Boolean {
+        val built = body.builtPads().groupingBy { it.activeType }.eachCount()
+        val wanted = (if (body.id == BodyId.EARTH) wishlist else moonWishlist).groupingBy { it }.eachCount()
+        return wanted.all { (type, count) -> (built[type] ?: 0) >= count }
+    }
+
     /** The next building the chain is missing, on a pad that suits it. */
     private fun nextBuilding(body: BodyState): SimInputEvent? {
         val built = body.builtPads().groupingBy { it.activeType }.eachCount()
@@ -141,13 +163,15 @@ class CasualPlayer(
                 seen[wanted] = nth
                 (built[wanted] ?: 0) < nth
             } ?: return null
-        val pads = body.freePads()
-        val pad =
-            pads.firstOrNull { pad ->
-                Districts.districtOf(body.id, pad.index)?.let { Districts.isFit(it, type) } == true
+        // The rest of the list can wait for a free pad, but a world without a Launch Pad gets no help.
+        if (body.freePads().isEmpty() && type != ModuleType.LAUNCH_PAD) return null
+        val index = GoalTracker.placeFor(body, type) ?: return null
+        val build =
+            if (body.pads[index].activeType == null) {
+                SimInputEvent.BuildModule(body.id, index, type)
+            } else {
+                SimInputEvent.SwapModule(body.id, index, type)
             }
-        val index = (pad ?: pads.firstOrNull())?.index ?: return null
-        val build = SimInputEvent.BuildModule(body.id, index, type)
         return build.takeIf { ActionProcessor.canAfford(body.stockpiles, ActionProcessor.costOf(state, it)) }
     }
 
@@ -186,6 +210,9 @@ class CasualPlayer(
         private const val ACTIONS_PER_MINUTE = 3
         private const val SAVING_SHARE = 0.25
         private const val CARELESS_LIMIT = 0.5
+
+        /** Finishing the chain is worth a small slowdown. */
+        private const val WIDE_LIMIT = 0.75
         private const val WIDE_LEVEL_LIMIT = 6
 
         private val moonWishlist =

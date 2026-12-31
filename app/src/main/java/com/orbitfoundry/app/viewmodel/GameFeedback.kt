@@ -45,6 +45,7 @@ internal class GameFeedback(
             is SimEmittedEvent.SiloUpgraded,
             is SimEmittedEvent.SiloVersionChosen,
             is SimEmittedEvent.ConvertedToFusion,
+            is SimEmittedEvent.CodeWorked,
             is SimEmittedEvent.ProjectDone -> playFeedback(SoundCue.UPGRADE, HapticCue.MILESTONE, settings)
             is SimEmittedEvent.ModuleDismantled -> playFeedback(SoundCue.DISMANTLE, HapticCue.TAP, settings)
             is SimEmittedEvent.OverdriveActivated,
@@ -60,11 +61,13 @@ internal class GameFeedback(
     private fun messageFor(event: SimEmittedEvent): StatusMessage? =
         when (event) {
             is SimEmittedEvent.SupplyCaught -> StatusMessage.SUPPLY_CAPPED.takeIf { event.wasCapped }
+            is SimEmittedEvent.CodeWorked -> StatusMessage.CODE_WORKED
             is SimEmittedEvent.ActionRejected ->
                 when (event.reason) {
                     RejectionReason.INSUFFICIENT_RESOURCES -> StatusMessage.NOT_ENOUGH
                     // A tap that came a moment late is no mistake.
                     RejectionReason.SHUTTLE_GONE -> null
+                    RejectionReason.UNKNOWN_CODE -> StatusMessage.CODE_UNKNOWN
                     else -> StatusMessage.ACTION_REJECTED
                 }
             else -> null

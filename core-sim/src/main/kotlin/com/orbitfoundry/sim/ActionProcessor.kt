@@ -22,6 +22,7 @@ object ActionProcessor {
             is SimInputEvent.MoveModule -> onBody(state, event.bodyId, events) { move(it, event) }
             is SimInputEvent.OpenDistrict -> onBody(state, event.districtId.bodyId, events) { open(it, event) }
             is SimInputEvent.UpdateSettings -> state.copy(settings = event.settings)
+            is SimInputEvent.EnterCode -> CheatCodes.enter(state, event.text, events)
             is SimInputEvent.ConvertToFusion -> onBody(state, event.bodyId, events) { Fusion.convert(it, event, state) }
             else -> WorldActions.processEvent(state, event, events)
         }

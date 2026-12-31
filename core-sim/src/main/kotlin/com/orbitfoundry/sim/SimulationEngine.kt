@@ -32,7 +32,8 @@ object SimulationEngine {
         state: GameState,
         deltaSec: Double,
         inputEvents: List<SimInputEvent> = emptyList(),
-        shuttlesFly: Boolean = true
+        shuttlesFly: Boolean = true,
+        pace: Double = 1.0
     ): StepResult {
         val events = mutableListOf<SimEmittedEvent>()
         var current = state
@@ -42,7 +43,7 @@ object SimulationEngine {
         if (deltaSec > 0.0 && deltaSec.isFinite()) {
             val ready = current.copy(overdrive = Overdrive.cool(current.overdrive, deltaSec))
             val flown = if (shuttlesFly) SupplyShuttles.advance(ready, deltaSec) else ready
-            val produced = flown.copy(bodies = BodyProductionStep.advanceBodies(flown, deltaSec))
+            val produced = flown.copy(bodies = BodyProductionStep.advanceBodies(flown, deltaSec, pace))
             val (moved, cargoEvents) = Shipping.advance(produced, deltaSec)
             events.addAll(cargoEvents)
             current =

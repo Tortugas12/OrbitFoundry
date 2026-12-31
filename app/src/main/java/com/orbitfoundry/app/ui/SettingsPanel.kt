@@ -42,6 +42,7 @@ internal fun SettingsPanel(
     onExportJson: () -> Unit,
     onImportJson: () -> Unit,
     onCloudSync: () -> Unit,
+    onEnterCode: (String) -> Unit,
     onOpenCrewLog: () -> Unit,
     exits: MenuExits,
     modifier: Modifier = Modifier
@@ -65,6 +66,7 @@ internal fun SettingsPanel(
         CrewSection(settings, onUpdateSettings, onOpenCrewLog)
         BackupSection(onExportJson = onExportJson, onImportJson = onImportJson)
         CloudSyncSection(signInState = signInState, onCloudSync = onCloudSync)
+        CodeSection(onEnterCode)
     }
 }
 

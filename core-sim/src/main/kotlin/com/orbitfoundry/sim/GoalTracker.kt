@@ -89,6 +89,27 @@ object GoalTracker {
         } ?: project?.let { projectGoal(state, body, it) } ?: nextLevelGoal(body)
     }
 
+    /**
+     * The best pad for a first [type]: a free one that fits, or any free one. On a full planet the lowest building that
+     * has a twin, because swapping that one breaks nothing and gives back everything paid for it.
+     */
+    fun placeFor(
+        body: BodyState,
+        type: ModuleType
+    ): Int? {
+        val counts = body.builtPads().groupingBy { it.activeType }.eachCount()
+        val places =
+            body.freePads().ifEmpty {
+                val twins = body.builtPads().filter { (counts[it.activeType] ?: 0) > 1 }
+                twins.filter { pad -> pad.level == twins.minOf { it.level } }
+            }
+        val fitting =
+            places.firstOrNull { pad ->
+                Districts.districtOf(body.id, pad.index)?.let { Districts.isFit(it, type) } == true
+            }
+        return (fitting ?: places.firstOrNull())?.index
+    }
+
     private fun projectGoal(
         state: GameState,
         body: BodyState,

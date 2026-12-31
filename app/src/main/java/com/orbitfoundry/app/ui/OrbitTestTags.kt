@@ -57,6 +57,8 @@ object OrbitTestTags {
     const val SHIPPING_PANEL = "shipping_panel"
     const val CONVERT_BTN = "convert_btn"
     const val VOYAGE = "voyage"
+    const val CODE_FIELD = "code_field"
+    const val CODE_BTN = "code_btn"
     const val VOYAGE_SKIP_BTN = "voyage_skip_btn"
     const val ARRIVAL_BTN = "arrival_btn"
     const val DISTRICT_OVERDRIVE_BTN = "district_overdrive_btn"

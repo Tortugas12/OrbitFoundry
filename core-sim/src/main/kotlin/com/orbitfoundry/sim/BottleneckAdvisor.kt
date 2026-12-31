@@ -106,8 +106,13 @@ object BottleneckAdvisor {
         problem: Problem
     ): List<SimInputEvent> =
         when (problem) {
-            Problem.LowPower ->
-                addOrRaise(body, ModuleType.SOLAR_ARRAY, body.freePads(), swaps = true) + Fusion.waysToGrow(body, state)
+            Problem.LowPower -> {
+                // In a hot district more panels only make more heat, so cooling them is what gives more power.
+                val hot = ThrottleCalculator.computeBodyBudget(body, state).hotDistricts
+                addOrRaise(body, ModuleType.SOLAR_ARRAY, body.freePads(), swaps = true) +
+                    Fusion.waysToGrow(body, state) +
+                    hot.flatMap { candidates(body, state, Problem.Overheating(it)) }
+            }
             Problem.DarkNight ->
                 addOrRaise(body, ModuleType.BATTERY_BANK, body.freePads(), swaps = false) +
                     addOrRaise(body, ModuleType.SOLAR_ARRAY, body.freePads(), swaps = false) +

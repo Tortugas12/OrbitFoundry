@@ -144,7 +144,9 @@ private val statusMessages: Map<StatusMessage, Int> =
         StatusMessage.ACTION_REJECTED to R.string.msg_rejected_generic,
         StatusMessage.SUPPLY_CAPPED to R.string.msg_supply_capped,
         StatusMessage.LAUNCH_REACHED to R.string.msg_launch_reached,
-        StatusMessage.LAUNCH_FELL_SHORT to R.string.msg_launch_short
+        StatusMessage.LAUNCH_FELL_SHORT to R.string.msg_launch_short,
+        StatusMessage.CODE_WORKED to R.string.msg_code_worked,
+        StatusMessage.CODE_UNKNOWN to R.string.msg_code_unknown
     )
 
 @StringRes

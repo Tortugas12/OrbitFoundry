@@ -105,7 +105,7 @@ object Shipping {
     ): Double {
         val def = Evolutions.workingDef(pad) ?: return 0.0
         val boost = DistrictLinks.outputMultiplier(body, pad.index) * Catalog.bodyDef(body.id).payloadMultiplier
-        return def.cargo * Catalog.outputScale(pad.level) * boost
+        return def.cargo * Catalog.levelScale(pad.level) * boost
     }
 
     fun fuelFor(
@@ -113,7 +113,7 @@ object Shipping {
         pad: Pad
     ): Double {
         val def = Evolutions.workingDef(pad) ?: return 0.0
-        return def.launchFuel * Catalog.demandScale(pad.level) * Catalog.bodyDef(body.id).launchFuelMultiplier
+        return def.launchFuel * Catalog.levelScale(pad.level) * Catalog.bodyDef(body.id).launchFuelMultiplier
     }
 
     fun advance(

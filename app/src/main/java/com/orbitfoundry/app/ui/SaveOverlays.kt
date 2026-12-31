@@ -25,8 +25,11 @@ import com.orbitfoundry.app.viewmodel.SaveNotice
 import com.orbitfoundry.sim.GameState
 import com.orbitfoundry.sim.NumberFormatMode
 import com.orbitfoundry.sim.NumberFormatter
+import com.orbitfoundry.sim.OfflineCatchUpEngine
 import com.orbitfoundry.sim.OfflineSummary
 import com.orbitfoundry.ui.theme.LocalOrbitColors
+
+private const val AWAY_PERCENT = (OfflineCatchUpEngine.AWAY_PACE * 100).toInt()
 
 @Composable
 fun OfflineSummaryCard(
@@ -57,7 +60,8 @@ fun OfflineSummaryCard(
             text =
                 stringResource(
                     R.string.offline_duration,
-                    NumberFormatter.formatDuration(summary.simulatedSeconds)
+                    NumberFormatter.formatDuration(summary.simulatedSeconds),
+                    AWAY_PERCENT
                 ),
             style = MaterialTheme.typography.bodyMedium,
             color = tokens.primaryAccent

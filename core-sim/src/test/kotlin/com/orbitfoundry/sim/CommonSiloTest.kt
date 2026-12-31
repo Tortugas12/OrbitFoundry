@@ -105,7 +105,7 @@ class CommonSiloTest {
         assertTrue("no nagging", BottleneckAdvisor.advise(earth(state), state)?.problem != Problem.NoSpace(ore))
         val away = earth(OfflineCatchUpEngine.simulateOffline(state, 3_600L).state)
         var watched = state
-        repeat(3_600) { watched = SimulationEngine.step(watched, 1.0, shuttlesFly = false).state }
+        repeat(3_600) { watched = SimulationEngine.step(watched, 1.0, pace = OfflineCatchUpEngine.AWAY_PACE).state }
         assertEquals(0.0, away.stock(ore), delta)
         assertTrue(away.stock(alloys) > 100.0)
         assertEquals(earth(watched).stock(alloys), away.stock(alloys), away.stock(alloys) * 0.02)
@@ -157,7 +157,7 @@ class CommonSiloTest {
         assertEquals(full, earth(later).stock(alloys), delta)
         assertTrue(earth(later).stock(components) > 100.0)
         var watched = state
-        repeat(3_600) { watched = SimulationEngine.step(watched, 1.0, shuttlesFly = false).state }
+        repeat(3_600) { watched = SimulationEngine.step(watched, 1.0, pace = OfflineCatchUpEngine.AWAY_PACE).state }
         for (resource in ResourceType.entries) {
             val away = earth(later).stock(resource)
             assertEquals("$resource", earth(watched).stock(resource), away, 1.0 + away * 0.02)
