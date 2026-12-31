@@ -5,8 +5,8 @@ import com.orbitfoundry.platform.gpgs.CloudSyncResult
 import com.orbitfoundry.platform.gpgs.ConflictResolution
 import com.orbitfoundry.platform.gpgs.GamesSignInState
 import com.orbitfoundry.platform.gpgs.LocalOnlyGamesAdapter
-import com.orbitfoundry.sim.DysonState
 import com.orbitfoundry.sim.SimulationEngine
+import com.orbitfoundry.sim.TechId
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -39,8 +39,8 @@ class LocalOnlyGamesAdapterTest {
         assertFalse(localWins.cloudDominated)
         assertEquals(ahead, localWins.winner)
 
-        val branchA = base.copy(dyson = DysonState(segmentsCompleted = 8, totalSegments = 100), simTimeSec = 60.0)
-        val branchB = base.copy(dyson = DysonState(segmentsCompleted = 4, totalSegments = 100), simTimeSec = 600.0)
+        val branchA = base.copy(knowledge = setOf(TechId.ROCKETRY), simTimeSec = 60.0)
+        val branchB = base.copy(simTimeSec = 600.0)
         val pick = adapter.resolveConflict(local = branchA, cloud = branchB)
         assertTrue(pick is ConflictResolution.NeedsUserPick)
     }

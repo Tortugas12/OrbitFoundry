@@ -69,12 +69,18 @@ class PlayGamesV2Adapter(
                 )
             if (dataOrConflict.isConflict) {
                 val conflict = dataOrConflict.conflict
-                return handleOpenConflictForSync(conflict)
+                return settleConflict(activity, conflict, state)
             }
             val snapshot =
                 dataOrConflict.data
                     ?: return CloudSyncResult.Error("Snapshot open returned empty data")
-            commitSnapshot(client, snapshot, state)
+            val stored = SnapshotConflictMapper.mapOpenOutcome(SnapshotOpenOutcome.Clean(readPayload(snapshot)))
+            if (stored == CloudFetchResult.FromNewerApp) {
+                awaitTask(client.discardAndClose(snapshot))
+                CloudSyncResult.NewerSaveInCloud
+            } else {
+                commitSnapshot(client, snapshot, state)
+            }
         } catch (apiEx: ApiException) {
             CloudSyncResult.Error(apiEx.message ?: "Play Games API failure")
         } catch (ioEx: IOException) {
@@ -149,7 +155,7 @@ class PlayGamesV2Adapter(
             val resolvedSnapshot = resolved.data
             when {
                 // More than two devices can diverge, so settling one conflict can uncover the next.
-                resolved.isConflict -> handleOpenConflictForSync(resolved.conflict)
+                resolved.isConflict -> settleConflict(activity, resolved.conflict, chosenState)
                 resolvedSnapshot != null -> commitSnapshot(client, resolvedSnapshot, chosenState)
                 else -> CloudSyncResult.Synced
             }
@@ -167,12 +173,29 @@ class PlayGamesV2Adapter(
             CloudSyncResult.Error(secEx.message ?: "Conflict resolution permission error")
         }
 
-    private fun handleOpenConflictForSync(conflict: SnapshotsClient.SnapshotConflict?): CloudSyncResult =
-        when (val mapped = mapAndStoreConflict(conflict)) {
-            is CloudFetchResult.ManualConflict -> CloudSyncResult.Conflict(mapped.conflict)
-            is CloudFetchResult.Error -> CloudSyncResult.Error(mapped.reason)
+    /** Asks the player only when two saves of this version really disagree. */
+    private suspend fun settleConflict(
+        activity: Activity,
+        conflict: SnapshotsClient.SnapshotConflict?,
+        state: GameState
+    ): CloudSyncResult {
+        val mapped = mapAndStoreConflict(conflict)
+        val found = (mapped as? CloudFetchResult.Found)?.state
+        val mayReplace =
+            mapped == CloudFetchResult.Outdated || (found != null && resolveConflict(state, found).keepsLocal())
+        return when {
+            conflict != null && mayReplace ->
+                executeConflictResolution(activity, conflict, conflict.conflictId, useCloud = true, chosenState = state)
+            conflict != null && found != null ->
+                CloudSyncResult.Conflict(CloudConflictState(conflict.conflictId, localState = state, cloudState = found))
+            mapped is CloudFetchResult.ManualConflict -> CloudSyncResult.Conflict(mapped.conflict)
+            mapped == CloudFetchResult.FromNewerApp -> CloudSyncResult.NewerSaveInCloud
+            mapped is CloudFetchResult.Error -> CloudSyncResult.Error(mapped.reason)
             else -> CloudSyncResult.Error("Unexpected conflict state during upload")
         }
+    }
+
+    private fun ConflictResolution.keepsLocal(): Boolean = this is ConflictResolution.AutoMerged && !cloudDominated
 
     private fun mapAndStoreConflict(conflict: SnapshotsClient.SnapshotConflict?): CloudFetchResult {
         if (conflict == null) {
@@ -204,7 +227,7 @@ class PlayGamesV2Adapter(
         snapshot.snapshotContents.writeBytes(bytes)
         val change =
             SnapshotMetadataChange.Builder()
-                .setDescription("Orbit Foundry v2 (${state.currentSystem.name})")
+                .setDescription("Orbit Foundry (${state.universe.name})")
                 .setPlayedTimeMillis((state.simTimeSec * MILLIS_PER_SECOND).toLong())
                 .build()
         awaitTask(client.commitAndClose(snapshot, change))

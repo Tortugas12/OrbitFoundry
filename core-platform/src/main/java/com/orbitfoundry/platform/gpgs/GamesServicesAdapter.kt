@@ -19,6 +19,8 @@ sealed interface CloudSyncResult {
 
     data class Conflict(val conflict: CloudConflictState) : CloudSyncResult
 
+    data object NewerSaveInCloud : CloudSyncResult
+
     data class Error(val reason: String) : CloudSyncResult
 }
 
@@ -38,6 +40,12 @@ sealed interface CloudFetchResult {
     data class ManualConflict(val conflict: CloudConflictState) : CloudFetchResult
 
     data object Empty : CloudFetchResult
+
+    /** From before the version 3 rebuild. It may be replaced. */
+    data object Outdated : CloudFetchResult
+
+    /** From a newer app. It must not be replaced. */
+    data object FromNewerApp : CloudFetchResult
 
     data object LocalOnlySkipped : CloudFetchResult
 

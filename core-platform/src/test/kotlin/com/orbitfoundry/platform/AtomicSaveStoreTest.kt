@@ -76,6 +76,32 @@ class AtomicSaveStoreTest {
         }
 
     @Test
+    fun aSaveFromBeforeTheRebuildStartsFreshAndMayBeReplaced() =
+        runTest {
+            val dir = tempFolder.newFolder("outdated")
+            val primary = File(dir, FileAtomicSaveStore.PRIMARY_FILE_NAME)
+            val store = FileAtomicSaveStore(dir)
+            primary.writeText("{\"schemaVersion\":2}")
+            assertEquals(SaveLoadResult.Outdated, store.load())
+            val fresh = SimulationEngine.createInitialState(seed = 3L)
+            assertTrue(store.save(fresh) is SaveWriteResult.Success)
+            assertEquals(fresh, (store.load() as SaveLoadResult.Loaded).state)
+        }
+
+    @Test
+    fun aSaveFromANewerAppIsNeverOverwritten() =
+        runTest {
+            val dir = tempFolder.newFolder("newer")
+            val primary = File(dir, FileAtomicSaveStore.PRIMARY_FILE_NAME)
+            val newer = "{\"schemaVersion\":99}"
+            primary.writeText(newer)
+            val store = FileAtomicSaveStore(dir)
+            assertEquals(SaveLoadResult.FromNewerApp, store.load())
+            assertTrue(store.save(SimulationEngine.createInitialState()) is SaveWriteResult.Failure)
+            assertEquals(newer, primary.readText())
+        }
+
+    @Test
     fun overlappingSavesAllSucceedAndTheLastRequestWins() =
         runTest {
             val store = FileAtomicSaveStore(tempFolder.newFolder("concurrent"))
