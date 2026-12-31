@@ -185,9 +185,10 @@ private fun DrawScope.drawPad(
     val burst = if (motion.burstPad == index) motion.burst else 0f
     // Three clear steps in size on the way to the top.
     val growth = 0.88f + 0.04f * building.milestones + 0.12f * sin(burst * PI).toFloat()
+    // Under the building, so it stands inside the ring.
+    if (selected) drawSelection(center, radius, tokens)
     building.sprite?.let { drawSprite(it, center, radius, growth) }
     if (building.type in smoking) drawSmoke(center, radius, index, motion.phase)
-    if (selected) drawSelection(center, radius, tokens)
     if (burst > 0f && burst < 1f) drawSparks(center, radius, burst, tokens)
     drawLevelPlate(center, radius, building, text, tokens)
 }
