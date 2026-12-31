@@ -91,8 +91,7 @@ Every object of Mars has its real picture. The originals are in `art/mars/`.
 ## 6. The rest of the home universe
 
 Every world gets its own designs. No building may be a recolored copy of one on another world, so the pictures in
-`art/shelved/` are not used for new worlds. Six Mars buildings still come from there and get new pictures: extractor,
-smelter, fab, solar array, radiator and fusion reactor. Every world's Launch Pad is based on its own Hull Shipyard.
+`art/shelved/` are not used for new worlds. Every world's Launch Pad is based on its own Hull Shipyard.
 
 ## Shelved
 

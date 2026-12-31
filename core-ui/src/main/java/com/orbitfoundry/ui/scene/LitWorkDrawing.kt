@@ -28,6 +28,7 @@ private val silicaLight = Color(0xFFFFE39A)
 private val heliumLight = Color(0xFFC77DFF)
 
 private val oreFoot = Offset(0.49f, 0.80f)
+private val marsOreFoot = Offset(0.50f, 0.70f)
 private val heliumFoot = Offset(0.27f, 0.80f)
 private val marsHeliumFoot = Offset(0.195f, 0.518f)
 private const val GRAIN = 0.011f
@@ -75,13 +76,47 @@ private val moonLights: Map<ModuleType, List<Light>> =
 /** Pictures that were made for Mars. What isn't here has its lights where the one of the Moon has them. */
 private val marsLights: Map<ModuleType, List<Light>> =
     mapOf(
-        ModuleType.ORE_EXTRACTOR to listOf(Light(0.50f, 0.28f, 0.20f), Light(0.50f, 0.08f, 0.10f)),
+        ModuleType.ORE_EXTRACTOR to
+            listOf(
+                Light(0.310f, 0.700f, 0.09f),
+                Light(0.690f, 0.625f, 0.07f),
+                Light(0.280f, 0.615f, 0.07f)
+            ),
         ModuleType.ALLOY_SMELTER to
-            listOf(Light(0.42f, 0.56f, 0.18f), Light(0.31f, 0.11f, 0.08f), Light(0.68f, 0.11f, 0.08f)),
-        ModuleType.COMPONENT_FAB to listOf(Light(0.50f, 0.49f, 0.24f)),
-        ModuleType.FUSION_REACTOR to listOf(Light(0.49f, 0.42f, 0.24f), Light(0.49f, 0.69f, 0.16f)),
-        ModuleType.SOLAR_ARRAY to listOf(Light(0.49f, 0.28f, 0.10f)),
-        ModuleType.RADIATOR_FIN to listOf(Light(0.43f, 0.45f, 0.14f), Light(0.57f, 0.45f, 0.14f)),
+            listOf(
+                Light(0.570f, 0.600f, 0.17f),
+                Light(0.650f, 0.735f, 0.14f),
+                Light(0.675f, 0.515f, 0.08f),
+                Light(0.335f, 0.555f, 0.08f)
+            ),
+        ModuleType.COMPONENT_FAB to
+            listOf(
+                Light(0.225f, 0.575f, 0.09f),
+                Light(0.335f, 0.620f, 0.09f),
+                Light(0.665f, 0.620f, 0.09f),
+                Light(0.765f, 0.570f, 0.09f)
+            ),
+        ModuleType.FUSION_REACTOR to
+            listOf(
+                Light(0.500f, 0.540f, 0.20f),
+                Light(0.425f, 0.690f, 0.12f),
+                Light(0.575f, 0.690f, 0.12f),
+                Light(0.265f, 0.510f, 0.09f),
+                Light(0.735f, 0.510f, 0.09f)
+            ),
+        ModuleType.SOLAR_ARRAY to
+            listOf(
+                Light(0.487f, 0.367f, 0.10f),
+                Light(0.310f, 0.705f, 0.07f),
+                Light(0.690f, 0.705f, 0.07f)
+            ),
+        ModuleType.RADIATOR_FIN to
+            listOf(
+                Light(0.390f, 0.265f, 0.09f),
+                Light(0.610f, 0.265f, 0.09f),
+                Light(0.312f, 0.700f, 0.09f),
+                Light(0.690f, 0.700f, 0.09f)
+            ),
         ModuleType.LAUNCH_PAD to
             listOf(
                 Light(0.426f, 0.342f, 0.07f),
@@ -150,13 +185,14 @@ internal fun DrawScope.drawLitWork(
     for (light in lightsOf(building)) {
         drawBeat(frame.spot(light.x, light.y), frame, moment, light)
     }
+    val isMars = building.look == BodyId.MARS
     val foot =
         when (building.type) {
-            ModuleType.ORE_EXTRACTOR -> oreFoot
-            ModuleType.HELIUM3_HARVESTER -> if (building.look == BodyId.MARS) marsHeliumFoot else heliumFoot
+            ModuleType.ORE_EXTRACTOR -> if (isMars) marsOreFoot else oreFoot
+            ModuleType.HELIUM3_HARVESTER -> if (isMars) marsHeliumFoot else heliumFoot
             else -> return
         }
-    val grain = if (building.look == BodyId.MARS) marsDust else moonDust
+    val grain = if (isMars) marsDust else moonDust
     drawThrownDust(frame.spot(foot.x, foot.y), frame, moment, grain)
 }
 
