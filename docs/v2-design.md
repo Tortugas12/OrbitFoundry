@@ -52,8 +52,8 @@ hours, so one long sitting a day is slower than two shorter ones. Approximate da
 
 `PacingTest` keeps the first jump within 7 to 14.5 days and every gap within 3 days.
 
-These numbers leave Boost Shuttles out. A player who claims every one of them during the same two hours a day reaches
-the first jump after about 3 to 5 days.
+These numbers leave Boost Shuttles out. The first one comes after 90 seconds, and the next 20 minutes after each claim.
+A player who claims every one of them during the same two hours a day reaches the first jump after about 5 to 9 days.
 
 ## Breakthroughs and perks
 

@@ -6,7 +6,8 @@ package com.orbitfoundry.sim
  */
 class CasualPlayer(
     seed: Long,
-    private val sessionsPerDay: Int
+    private val sessionsPerDay: Int,
+    private val claimsBoosts: Boolean = false
 ) {
     private var clockSec = 0.0
 
@@ -54,6 +55,7 @@ class CasualPlayer(
     private fun body(id: BodyId): BodyState = state.bodies.getValue(id)
 
     private fun act(leavingSoon: Boolean) {
+        if (claimsBoosts && state.overdrive.boostShuttleReady) send(SimInputEvent.ClaimBoostShuttle)
         for (tech in listOf(TechChoiceId.MAGNETIC_CONFINEMENT, TechChoiceId.ORBITAL_NANOFAB)) {
             if (tech !in state.selectedTechs) send(SimInputEvent.SelectTech(tech))
         }

@@ -151,7 +151,7 @@ object ProgressionHandlers {
             overdrive =
                 state.overdrive.copy(
                     boostShuttleReady = false,
-                    nextBoostSpawnSec = OverdriveState.DEFAULT_BOOST_SPAWN_SEC
+                    nextBoostSpawnSec = OverdriveState.BOOST_RESPAWN_SEC
                 )
         )
     }
