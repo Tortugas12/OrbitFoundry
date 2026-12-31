@@ -56,7 +56,7 @@ internal object ProjectArt {
         listOf(table(0.26f), ArtPiece(JourneyPicture.MOON_ROCKET, height = 1.10f, bottom = onTable(0.26f)))
 
     private val moonLander = listOf(ArtPiece(JourneyPicture.LANDER, height = 0.93f))
-    private val marsLander = listOf(ArtPiece(JourneyPicture.MARS_LANDER, height = 0.93f))
+    private val marsLander = listOf(ArtPiece(JourneyPicture.MARS_LANDER, height = 0.68f))
     private val mast = listOf(ArtPiece(JourneyPicture.WEATHER_MAST, height = 1f))
 
     private val moonRocket =

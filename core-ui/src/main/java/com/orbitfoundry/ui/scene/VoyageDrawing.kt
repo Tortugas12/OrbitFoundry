@@ -149,7 +149,7 @@ internal fun DrawScope.drawCamp(
     tint: Color
 ) {
     camp.mast?.let {
-        val place = ground.translate(Offset(-ground.width * 0.62f, 0f))
+        val place = ground.translate(Offset(-ground.width * 0.72f, 0f))
         drawUnfinished(art, ProjectArt.picture(ProjectId.WEATHER_MAST), place, it, tint)
     }
     val filter = ColorFilter.tint(tint, BlendMode.Modulate)

@@ -43,9 +43,9 @@ internal enum class JourneyPicture(
     MOON_SHIP(R.drawable.ship_cargo_moon, Nozzle(0.96f, 0.45f)),
     EARTH(R.drawable.planet_earth),
     MOON(R.drawable.planet_moon),
-    MARS_ROCKET(R.drawable.prj_mars_ship, Nozzle(0.985f, 0.85f)),
-    MARS_LANDER(R.drawable.prj_mars_lander, Nozzle(0.90f, 0.19f)),
-    MARS_SHIP(R.drawable.ship_cargo_mars, Nozzle(0.96f, 0.45f)),
+    MARS_ROCKET(R.drawable.prj_mars_ship, Nozzle(0.985f, 0.42f)),
+    MARS_LANDER(R.drawable.prj_mars_lander, Nozzle(0.90f, 0.14f)),
+    MARS_SHIP(R.drawable.ship_cargo_mars, Nozzle(0.95f, 0.20f)),
     MARS(R.drawable.planet_mars),
     WEATHER_MAST(R.drawable.prj_weather_mast),
     ROBOTS(R.drawable.bld_mars_robot_hub)

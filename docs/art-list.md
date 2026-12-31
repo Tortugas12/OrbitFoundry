@@ -86,20 +86,13 @@ originals are in `art/moon/`. They also stand on Earth once a building there was
 
 ## 5. Mars
 
-Six buildings came from the shelf: smelter, fab, fusion reactor, extractor, radiator and solar array.
-The silo, Hull Shipyard, Fuel Refinery, Battery Bank, Silica Sifter, Wind Turbine and both sorters are in the game too, with
-their originals in `art/mars/`. 
-Every world's Launch Pad is based on the Hull Shipyard of that world. The older launch pads, here and on the shelf, all
-look alike and are not used for new worlds. `bld_mars_launch_pad.png` is one of them and waits for its replacement.
+Every object of Mars has its real picture. The originals are in `art/mars/`.
 
-Everything below is a **stand-in** (recolored Moon art) until the real picture replaces the file of the same name.
+## 6. The rest of the home universe
 
-| File | Picture |
-|---|---|
-| `bld_mars_robot_hub.png` | Robot Hub |
-| `bld_mars_helium3_harvester.png` | Helium-3 Harvester, stands on the Moon from level 11 on |
-| `prj_mars_ship.webp`, `prj_mars_lander.webp`, `ship_cargo_mars.webp` | Rocket, lander, cargo ship |
-| `planet_mars.webp`, `res_silica.png`, `prj_weather_mast.webp` | Mars, Silica, weather mast |
+Every world gets its own designs. No building may be a recolored copy of one on another world, so the pictures in
+`art/shelved/` are not used for new worlds. Six Mars buildings still come from there and get new pictures: extractor,
+smelter, fab, solar array, radiator and fusion reactor. Every world's Launch Pad is based on its own Hull Shipyard.
 
 ## Shelved
 

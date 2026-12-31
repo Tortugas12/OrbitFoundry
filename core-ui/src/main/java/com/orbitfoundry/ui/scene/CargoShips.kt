@@ -112,7 +112,7 @@ private val cargoShips: Map<BodyId, CargoShip> =
     mapOf(
         BodyId.EARTH to CargoShip(JourneyPicture.EARTH_SHIP, Offset(0.5f, 0.60f)),
         BodyId.MOON to CargoShip(JourneyPicture.MOON_SHIP, Offset(0.5f, 0.57f)),
-        BodyId.MARS to CargoShip(JourneyPicture.MARS_SHIP, Offset(0.5f, 0.57f))
+        BodyId.MARS to CargoShip(JourneyPicture.MARS_SHIP, Offset(0.5f, 0.59f))
     )
 private val moonDustCloud = Color(0xFFC9CFDB)
 private val marsDustCloud = Color(0xFFDFA379)

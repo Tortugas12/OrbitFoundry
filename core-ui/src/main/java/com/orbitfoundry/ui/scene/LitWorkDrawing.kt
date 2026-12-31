@@ -29,6 +29,7 @@ private val heliumLight = Color(0xFFC77DFF)
 
 private val oreFoot = Offset(0.49f, 0.80f)
 private val heliumFoot = Offset(0.27f, 0.80f)
+private val marsHeliumFoot = Offset(0.195f, 0.518f)
 private const val GRAIN = 0.011f
 
 private val beacon = Light(0.50f, 0.13f, 0.13f)
@@ -81,7 +82,21 @@ private val marsLights: Map<ModuleType, List<Light>> =
         ModuleType.FUSION_REACTOR to listOf(Light(0.49f, 0.42f, 0.24f), Light(0.49f, 0.69f, 0.16f)),
         ModuleType.SOLAR_ARRAY to listOf(Light(0.49f, 0.28f, 0.10f)),
         ModuleType.RADIATOR_FIN to listOf(Light(0.43f, 0.45f, 0.14f), Light(0.57f, 0.45f, 0.14f)),
-        ModuleType.LAUNCH_PAD to listOf(Light(0.61f, 0.71f, 0.14f)),
+        ModuleType.LAUNCH_PAD to
+            listOf(
+                Light(0.426f, 0.342f, 0.07f),
+                Light(0.579f, 0.342f, 0.07f),
+                Light(0.309f, 0.715f, 0.09f),
+                Light(0.695f, 0.715f, 0.09f),
+                Light(0.449f, 0.829f, 0.07f),
+                Light(0.554f, 0.829f, 0.07f)
+            ),
+        ModuleType.HELIUM3_HARVESTER to
+            listOf(
+                Light(0.733f, 0.382f, 0.20f, heliumLight),
+                Light(0.284f, 0.568f, 0.07f),
+                Light(0.468f, 0.660f, 0.07f)
+            ),
         ModuleType.SILICA_SIFTER to
             listOf(Light(0.692f, 0.76f, 0.17f, silicaLight), Light(0.586f, 0.539f, 0.09f, silicaLight)),
         ModuleType.WIND_TURBINE to
@@ -104,7 +119,13 @@ private val marsLights: Map<ModuleType, List<Light>> =
                 Light(0.230f, 0.324f, 0.08f),
                 Light(0.777f, 0.324f, 0.08f)
             ),
-        ModuleType.ROBOT_HUB to listOf(Light(0.50f, 0.58f, 0.20f))
+        ModuleType.ROBOT_HUB to
+            listOf(
+                Light(0.389f, 0.644f, 0.17f),
+                Light(0.370f, 0.502f, 0.09f),
+                Light(0.746f, 0.681f, 0.09f),
+                Light(0.714f, 0.563f, 0.09f)
+            )
     ).mapValues { (_, lights) -> lights.map { it.inAmber() } }
 
 private fun Light.inAmber() = Light(x, y, reach, if (color == coolLight) amberLight else color)
@@ -132,7 +153,7 @@ internal fun DrawScope.drawLitWork(
     val foot =
         when (building.type) {
             ModuleType.ORE_EXTRACTOR -> oreFoot
-            ModuleType.HELIUM3_HARVESTER -> heliumFoot
+            ModuleType.HELIUM3_HARVESTER -> if (building.look == BodyId.MARS) marsHeliumFoot else heliumFoot
             else -> return
         }
     val grain = if (building.look == BodyId.MARS) marsDust else moonDust
