@@ -33,15 +33,19 @@ object SaveCodec {
 
     fun decode(rawJson: String): GameState {
         val root = json.decodeFromString(JsonObject.serializer(), rawJson)
-        val schemaVersion =
-            (root["schemaVersion"] as? JsonPrimitive)?.intOrNull
-                ?: throw SerializationException("Missing schemaVersion in save JSON")
-        if (schemaVersion < GameState.CURRENT_SCHEMA_VERSION) throw OutdatedSaveException(schemaVersion)
-        if (schemaVersion > GameState.CURRENT_SCHEMA_VERSION) throw NewerSaveException(schemaVersion)
+        versionProblem((root["schemaVersion"] as? JsonPrimitive)?.intOrNull)?.let { throw it }
         val state = json.decodeFromJsonElement(GameState.serializer(), root)
         findStructuralProblem(state)?.let { throw SerializationException("Invalid save: $it") }
         return state
     }
+
+    private fun versionProblem(version: Int?): SerializationException? =
+        when {
+            version == null -> SerializationException("Missing schemaVersion in save JSON")
+            version < GameState.CURRENT_SCHEMA_VERSION -> OutdatedSaveException(version)
+            version > GameState.CURRENT_SCHEMA_VERSION -> NewerSaveException(version)
+            else -> null
+        }
 
     /** Rejects well-formed JSON that would crash or corrupt the simulation later (hand-edited or damaged saves). */
     private fun findStructuralProblem(state: GameState): String? {

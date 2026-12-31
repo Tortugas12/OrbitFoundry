@@ -106,7 +106,9 @@ class CasualPlayer(
             } ?: return null
         val pads = earth.freePads()
         val pad =
-            pads.firstOrNull { Districts.districtOf(earth.id, it.index)?.let { id -> Districts.isFit(id, type) } == true }
+            pads.firstOrNull { pad ->
+                Districts.districtOf(earth.id, pad.index)?.let { Districts.isFit(it, type) } == true
+            }
         val index = (pad ?: pads.firstOrNull())?.index ?: return null
         val build = SimInputEvent.BuildModule(BodyId.EARTH, index, type)
         return build.takeIf { ActionProcessor.canAfford(earth.stockpiles, ActionProcessor.costOf(state, it)) }

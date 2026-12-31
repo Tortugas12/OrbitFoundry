@@ -19,7 +19,13 @@ class SimulationRulesTest {
         repeat(seconds) { online = SimulationEngine.step(online, 1.0, allowBoostSpawn = false).state }
         val offline = OfflineCatchUpEngine.simulateOffline(start, seconds.toLong()).state
         // A shipment can be loaded just before or just after the last tick, so one load may be in either place.
-        val slack = start.routes.maxOfOrNull { CargoLogisticsStep.payloadCapacity(start.body(it.sourceBody), it.batchSize) }
+        val slack =
+            start.routes.maxOfOrNull {
+                CargoLogisticsStep.payloadCapacity(
+                    start.body(it.sourceBody),
+                    it.batchSize
+                )
+            }
         for (body in BodyId.entries) {
             for (resource in ResourceType.entries) {
                 val a = online.body(body).stock(resource)
@@ -95,7 +101,11 @@ class SimulationRulesTest {
             var state = TestStates.send(known, SimInputEvent.BuildModule(BodyId.EARTH, 3, type)).state
             repeat(6) { state = TestStates.send(state, SimInputEvent.UpgradeModule(BodyId.EARTH, 3)).state }
             assertEquals(7, state.body(BodyId.EARTH).pads[3].level)
-            val swapped = TestStates.send(state, SimInputEvent.SwapModule(BodyId.EARTH, 3, ModuleType.SOLAR_ARRAY)).state
+            val swapped =
+                TestStates.send(
+                    state,
+                    SimInputEvent.SwapModule(BodyId.EARTH, 3, ModuleType.SOLAR_ARRAY)
+                ).state
             for (built in listOf(state, swapped)) {
                 val gone = TestStates.send(built, SimInputEvent.DismantleModule(BodyId.EARTH, 3)).state
                 for ((resource, amount) in stock) {

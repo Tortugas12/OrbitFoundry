@@ -129,12 +129,15 @@ class AdvicePreviewTest {
             val action = advice?.action ?: return
             state = TestStates.send(state, action).state
         }
-        throw AssertionError("still advising after 200 steps: ${BottleneckAdvisor.advise(state.body(BodyId.EARTH), state)}")
+        throw AssertionError(
+            "still advising after 200 steps: ${BottleneckAdvisor.advise(state.body(BodyId.EARTH), state)}"
+        )
     }
 
     @Test
     fun `a fixed planet gets no advice`() {
-        assertNull(BottleneckAdvisor.advise(SimulationEngine.createInitialState().body(BodyId.EARTH), SimulationEngine.createInitialState()))
+        val start = SimulationEngine.createInitialState()
+        assertNull(BottleneckAdvisor.advise(start.body(BodyId.EARTH), start))
     }
 
     @Test
@@ -159,11 +162,22 @@ class AdvicePreviewTest {
     }
 
     @Test
+    fun `an overheated factory is never told to grow`() {
+        val smelters = List(4) { it + 4 to ModuleType.ALLOY_SMELTER }
+        val panels = List(4) { it + 9 to ModuleType.SOLAR_ARRAY }
+        val body = TestStates.body(BodyId.EARTH, *(smelters + panels).toTypedArray(), stock = rich, level = 9)
+        val hot = TestStates.stateWith(body)
+        assertTrue(ThrottleCalculator.computeBodyBudget(body, hot).throttleFor(DistrictId.EARTH_FOUNDRY_ROW) < 1.0)
+        assertNull(ActionPreview.growthChoice(hot, BodyId.EARTH, 4))
+    }
+
+    @Test
     fun `the goal walks along the road to space`() {
         var state = SimulationEngine.createInitialState()
         assertEquals(Goal.BuildFirst(ModuleType.ORE_EXTRACTOR), GoalTracker.current(state))
         val build = SimInputEvent.BuildModule(BodyId.EARTH, 1, ModuleType.ORE_EXTRACTOR)
-        state = TestStates.send(state, build, SimInputEvent.BuildModule(BodyId.EARTH, 2, ModuleType.ALLOY_SMELTER)).state
+        val smelter = SimInputEvent.BuildModule(BodyId.EARTH, 2, ModuleType.ALLOY_SMELTER)
+        state = TestStates.send(state, build, smelter).state
         val goal = GoalTracker.current(state) as Goal.OpenDistrict
         assertEquals(DistrictId.EARTH_FOUNDRY_ROW, goal.district)
         assertTrue(goal.progress in 0.0..1.0)

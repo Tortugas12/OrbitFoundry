@@ -38,7 +38,10 @@ object ActionPreview {
         return compare(before, state, after.body(bodyId), after)
     }
 
-    /** Which gives more for the price: raising this building, or a second one on a free pad. Null when there is no choice. */
+    /**
+     * Which gives more for the price: raising this building, or another one on a free pad. Null when there is no choice,
+     * and for a factory that is slowed down, because more power or cooling helps it more than either.
+     */
     fun growthChoice(
         state: GameState,
         bodyId: BodyId,
@@ -49,6 +52,7 @@ object ActionPreview {
         val type = pad?.activeType
         if (pad == null || type == null || pad.level >= Catalog.MAX_LEVEL) return null
         val home = Districts.districtOf(bodyId, padIndex)
+        if (home != null && isSlowedFactory(state, body, home, type)) return null
         val cools = Catalog.moduleDef(type).coolingProvided > 0.0
         val places = body.freePads().filter { !cools || Districts.districtOf(bodyId, it.index) == home }
         val best =
@@ -63,6 +67,15 @@ object ActionPreview {
             else -> GrowthChoice.BUILD_NEW
         }
     }
+
+    private fun isSlowedFactory(
+        state: GameState,
+        body: BodyState,
+        district: DistrictId,
+        type: ModuleType
+    ): Boolean =
+        Catalog.moduleDef(type).outputsPerSec.isNotEmpty() &&
+            ThrottleCalculator.computeBodyBudget(body, state).throttleFor(district) < 1.0
 
     /** How much more of the building's own product an action gives. */
     private fun gain(

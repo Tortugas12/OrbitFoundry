@@ -187,7 +187,9 @@ class PlayGamesV2Adapter(
             conflict != null && mayReplace ->
                 executeConflictResolution(activity, conflict, conflict.conflictId, useCloud = true, chosenState = state)
             conflict != null && found != null ->
-                CloudSyncResult.Conflict(CloudConflictState(conflict.conflictId, localState = state, cloudState = found))
+                CloudSyncResult.Conflict(
+                    CloudConflictState(conflict.conflictId, localState = state, cloudState = found)
+                )
             mapped is CloudFetchResult.ManualConflict -> CloudSyncResult.Conflict(mapped.conflict)
             mapped == CloudFetchResult.FromNewerApp -> CloudSyncResult.NewerSaveInCloud
             mapped is CloudFetchResult.Error -> CloudSyncResult.Error(mapped.reason)

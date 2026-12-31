@@ -49,7 +49,9 @@ class DistrictRulesTest {
         val away = earth(4 to ModuleType.ORE_EXTRACTOR)
         assertEquals(Districts.FIT_BONUS, DistrictLinks.fitBonus(home, 0), delta)
         assertEquals(0.0, DistrictLinks.fitBonus(away, 4), delta)
-        assertTrue((BodyProductionStep.computeNetRatesPerSec(away, TestStates.stateWith(away))[ResourceType.ORE] ?: 0.0) > 0)
+        assertTrue(
+            (BodyProductionStep.computeNetRatesPerSec(away, TestStates.stateWith(away))[ResourceType.ORE] ?: 0.0) > 0
+        )
     }
 
     @Test

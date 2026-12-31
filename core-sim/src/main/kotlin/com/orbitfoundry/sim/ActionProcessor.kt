@@ -52,8 +52,7 @@ object ActionProcessor {
     fun addMaps(
         base: Map<ResourceType, Double>,
         addition: Map<ResourceType, Double>
-    ): Map<ResourceType, Double> =
-        base + addition.mapValues { (resource, amount) -> (base[resource] ?: 0.0) + amount }
+    ): Map<ResourceType, Double> = base + addition.mapValues { (resource, amount) -> (base[resource] ?: 0.0) + amount }
 
     private fun onBody(
         state: GameState,
