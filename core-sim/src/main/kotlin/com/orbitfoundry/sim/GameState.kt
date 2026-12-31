@@ -16,7 +16,9 @@ data class BodyState(
     val unlocked: Boolean,
     val slotCount: Int,
     val slots: List<RingSlot>,
-    val stockpiles: Map<ResourceType, Double>
+    val stockpiles: Map<ResourceType, Double>,
+    /** Asteroid Belt only: how much of the rich vein under each slot has been mined. */
+    val veinUsedSec: Map<Int, Double> = emptyMap()
 )
 
 @Serializable

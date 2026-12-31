@@ -69,6 +69,28 @@ private val moduleNameMap: Map<ModuleType, Int> =
 @StringRes
 fun moduleNameRes(type: ModuleType): Int = moduleNameMap.getValue(type)
 
+private val moduleShortNameMap: Map<ModuleType, Int> =
+    mapOf(
+        ModuleType.SOLAR_ARRAY to R.string.mod_short_solar_array,
+        ModuleType.FUSION_REACTOR to R.string.mod_short_fusion_reactor,
+        ModuleType.RADIATOR_FIN to R.string.mod_short_radiator_fin,
+        ModuleType.CRYO_SINK to R.string.mod_short_cryo_sink,
+        ModuleType.ORE_EXTRACTOR to R.string.mod_short_ore_extractor,
+        ModuleType.ALLOY_SMELTER to R.string.mod_short_alloy_smelter,
+        ModuleType.COMPONENT_FAB to R.string.mod_short_component_fab,
+        ModuleType.HULL_SHIPYARD to R.string.mod_short_hull_shipyard,
+        ModuleType.FUEL_REFINERY to R.string.mod_short_fuel_refinery,
+        ModuleType.HELIUM3_HARVESTER to R.string.mod_short_helium3_harvester,
+        ModuleType.SILICA_REFINERY to R.string.mod_short_silica_refinery,
+        ModuleType.TITANIUM_MINER to R.string.mod_short_titanium_miner,
+        ModuleType.CRYO_EXTRACTOR to R.string.mod_short_cryo_extractor,
+        ModuleType.CARGO_SILO to R.string.mod_short_cargo_silo,
+        ModuleType.LAUNCH_PAD to R.string.mod_short_launch_pad
+    )
+
+@StringRes
+fun moduleShortNameRes(type: ModuleType): Int = moduleShortNameMap.getValue(type)
+
 @StringRes
 fun statusNameRes(status: StatusHealth): Int =
     when (status) {

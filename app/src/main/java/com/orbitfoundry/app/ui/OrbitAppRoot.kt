@@ -142,7 +142,8 @@ private fun AdaptiveGameScaffold(
         val showCompactInspector = !isExpanded && uiState.selectedSlotIndex != null && !hasModalOverlay
         val showNavigation = !hasModalOverlay && !showCompactInspector
         val useNavRail = windowLayout == WindowLayout.MEDIUM
-        BackHandler(enabled = hasModalOverlay || uiState.selectedSlotIndex != null) { stepBack(viewModel) }
+        val canStepBack = hasModalOverlay || uiState.selectedSlotIndex != null || uiState.movingFromSlot != null
+        BackHandler(enabled = canStepBack) { stepBack(viewModel) }
 
         Column(modifier = Modifier.fillMaxSize()) {
             TopHudBar(
@@ -216,7 +217,9 @@ private fun MainWorkspacePane(
                     body = body,
                     gameState = uiState.gameState,
                     selectedSlotIndex = uiState.selectedSlotIndex,
+                    movingFromSlot = uiState.movingFromSlot,
                     onSelectSlot = { viewModel.selectSlot(it) },
+                    onCancelMove = { viewModel.setMovingSlot(null) },
                     onQuickUpgradeSlot = { idx -> viewModel.dispatch(SimInputEvent.UpgradeModule(body.id, idx)) },
                     onZoomOut = { viewModel.setZoomLevel(ZoomLevel.SOLAR_SYSTEM) }
                 )
@@ -267,6 +270,7 @@ private fun InspectorForSelection(
         onUpgrade = { if (slotIdx != null) viewModel.dispatch(SimInputEvent.UpgradeModule(body.id, slotIdx)) },
         onDismantle = { if (slotIdx != null) viewModel.dispatch(SimInputEvent.DismantleModule(body.id, slotIdx)) },
         onSwap = { mod -> if (slotIdx != null) viewModel.dispatch(SimInputEvent.SwapModule(body.id, slotIdx, mod)) },
+        onMove = { viewModel.setMovingSlot(slotIdx) },
         onExpandSlot = { viewModel.dispatch(SimInputEvent.ExpandRingSlot(body.id)) },
         onUnlockBody = { viewModel.dispatch(SimInputEvent.UnlockBody(body.id)) },
         onClose = onClose,

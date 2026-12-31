@@ -13,6 +13,7 @@ object ActionProcessor {
             is SimInputEvent.UpgradeModule -> handleUpgrade(state, event, events)
             is SimInputEvent.DismantleModule -> handleDismantle(state, event, events)
             is SimInputEvent.SwapModule -> handleSwap(state, event, events)
+            is SimInputEvent.MoveModule -> RingMoveHandler.handleMove(state, event, events)
             is SimInputEvent.ExpandRingSlot -> handleExpandSlot(state, event, events)
             is SimInputEvent.UnlockBody -> handleUnlockBody(state, event, events)
             is SimInputEvent.UpdateSettings -> state.copy(settings = event.settings)

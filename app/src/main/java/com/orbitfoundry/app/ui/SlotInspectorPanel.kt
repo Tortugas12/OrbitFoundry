@@ -25,6 +25,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.orbitfoundry.app.R
 import com.orbitfoundry.sim.ActionProcessor
+import com.orbitfoundry.sim.BodyId
+import com.orbitfoundry.sim.BodyRules
 import com.orbitfoundry.sim.BodyState
 import com.orbitfoundry.sim.Catalog
 import com.orbitfoundry.sim.GameState
@@ -32,6 +34,7 @@ import com.orbitfoundry.sim.ModuleType
 import com.orbitfoundry.sim.NumberFormatMode
 import com.orbitfoundry.sim.NumberFormatter
 import com.orbitfoundry.sim.ResourceType
+import com.orbitfoundry.sim.RingAdjacency
 import com.orbitfoundry.sim.RingSlot
 import com.orbitfoundry.sim.ThrottleCalculator
 import com.orbitfoundry.ui.components.BudgetMeterBar
@@ -46,6 +49,7 @@ fun SlotInspectorPanel(
     onUpgrade: () -> Unit,
     onDismantle: () -> Unit,
     onSwap: (ModuleType) -> Unit,
+    onMove: () -> Unit,
     onExpandSlot: () -> Unit,
     onUnlockBody: () -> Unit,
     onClose: (() -> Unit)?,
@@ -103,12 +107,14 @@ fun SlotInspectorPanel(
         } else {
             SlotActionSection(
                 body = body,
+                gameState = gameState,
                 slot = slot,
                 mode = mode,
                 onBuild = onBuild,
                 onUpgrade = onUpgrade,
                 onDismantle = onDismantle,
-                onSwap = onSwap
+                onSwap = onSwap,
+                onMove = onMove
             )
         }
     }
@@ -179,12 +185,14 @@ private fun ExpandSlotControl(
 @Composable
 private fun SlotActionSection(
     body: BodyState,
+    gameState: GameState,
     slot: RingSlot,
     mode: NumberFormatMode,
     onBuild: (ModuleType) -> Unit,
     onUpgrade: () -> Unit,
     onDismantle: () -> Unit,
-    onSwap: (ModuleType) -> Unit
+    onSwap: (ModuleType) -> Unit,
+    onMove: () -> Unit
 ) {
     val tokens = LocalOrbitColors.current
     val allowed = Catalog.allowedModulesForBody(body.id)
@@ -193,7 +201,11 @@ private fun SlotActionSection(
         style = MaterialTheme.typography.titleMedium,
         color = tokens.primaryAccent
     )
+    if (body.id == BodyId.ASTEROID_BELT) {
+        VeinStatusText(body = body, gameState = gameState, slotIndex = slot.index)
+    }
     val currentType = slot.moduleType
+    val previewOf = { type: ModuleType -> RingAdjacency.preview(body, slot.index, type) }
     if (currentType == null) {
         Text(
             text = stringResource(R.string.inspector_empty),
@@ -205,6 +217,7 @@ private fun SlotActionSection(
             pool = body.stockpiles,
             mode = mode,
             buttonLabel = stringResource(R.string.inspector_build),
+            previewOf = previewOf,
             onAction = onBuild
         )
     } else {
@@ -214,7 +227,8 @@ private fun SlotActionSection(
             currentType = currentType,
             mode = mode,
             onUpgrade = onUpgrade,
-            onDismantle = onDismantle
+            onDismantle = onDismantle,
+            onMove = onMove
         )
         Text(
             text = stringResource(R.string.inspector_swap),
@@ -226,7 +240,8 @@ private fun SlotActionSection(
             modules = allowed.filter { it != currentType },
             pool = refundPool,
             mode = mode,
-            buttonLabel = stringResource(R.string.inspector_swap),
+            buttonLabel = stringResource(R.string.inspector_swap_short),
+            previewOf = previewOf,
             onAction = onSwap
         )
     }
@@ -239,7 +254,8 @@ private fun OccupiedSlotControls(
     currentType: ModuleType,
     mode: NumberFormatMode,
     onUpgrade: () -> Unit,
-    onDismantle: () -> Unit
+    onDismantle: () -> Unit,
+    onMove: () -> Unit
 ) {
     val tokens = LocalOrbitColors.current
     val maxLevel = Catalog.moduleDef(currentType).maxLevel
@@ -250,6 +266,13 @@ private fun OccupiedSlotControls(
         style = MaterialTheme.typography.bodyMedium,
         color = tokens.onSurface
     )
+    for (link in RingAdjacency.linksFor(body, slot.index)) {
+        Text(
+            text = linkText(link),
+            style = MaterialTheme.typography.labelSmall,
+            color = tokens.primaryAccent
+        )
+    }
     Text(
         text = stringResource(R.string.inspector_refund_label, formatCostMap(slot.investedCost, mode)),
         style = MaterialTheme.typography.labelSmall,
@@ -271,6 +294,9 @@ private fun OccupiedSlotControls(
             color = tokens.onSurfaceMuted
         )
     }
+    OutlinedButton(onClick = onMove, modifier = Modifier.fillMaxWidth().testTag(OrbitTestTags.MOVE_BTN)) {
+        Text(text = stringResource(R.string.inspector_move), style = MaterialTheme.typography.labelSmall)
+    }
     OutlinedButton(
         onClick = onDismantle,
         modifier = Modifier.fillMaxWidth().testTag(OrbitTestTags.DISMANTLE_BTN),
@@ -281,49 +307,19 @@ private fun OccupiedSlotControls(
 }
 
 @Composable
-private fun ModuleCatalogList(
-    modules: List<ModuleType>,
-    pool: Map<ResourceType, Double>,
-    mode: NumberFormatMode,
-    buttonLabel: String,
-    onAction: (ModuleType) -> Unit
+private fun VeinStatusText(
+    body: BodyState,
+    gameState: GameState,
+    slotIndex: Int
 ) {
-    val tokens = LocalOrbitColors.current
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        for (moduleType in modules) {
-            val cost = Catalog.moduleCostForLevel(moduleType, 1)
-            val affordable = cost.all { (res, amt) -> (pool[res] ?: 0.0) >= amt }
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .background(tokens.surfaceElevated, RoundedCornerShape(8.dp))
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(moduleNameRes(moduleType)),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = tokens.onSurface
-                    )
-                    Text(
-                        text = formatCostMap(cost, mode),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = tokens.onSurfaceMuted
-                    )
-                }
-                Button(
-                    onClick = { onAction(moduleType) },
-                    enabled = affordable,
-                    modifier = Modifier.testTag(OrbitTestTags.buildButton(moduleType.name))
-                ) {
-                    Text(text = buttonLabel, style = MaterialTheme.typography.labelSmall)
-                }
-            }
+    val fraction = BodyRules.veinRemainingFraction(body, gameState, slotIndex)
+    val text =
+        if (fraction > 0.0) {
+            stringResource(R.string.vein_remaining, NumberFormatter.formatPercent(fraction))
+        } else {
+            stringResource(R.string.vein_empty)
         }
-    }
+    Text(text = text, style = MaterialTheme.typography.labelSmall, color = LocalOrbitColors.current.onSurface)
 }
 
 @Composable

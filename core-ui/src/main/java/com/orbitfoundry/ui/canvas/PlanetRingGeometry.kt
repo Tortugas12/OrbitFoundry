@@ -23,7 +23,7 @@ object PlanetRingGeometry {
     private const val PLANET_RATIO = 0.16f
     private const val SLOT_RATIO = 0.068f
     private const val MIN_SLOT_RADIUS = 16f
-    private const val MAX_SLOT_RADIUS = 38f
+    private const val MAX_SLOT_RADIUS = 96f
     private const val HIT_PADDING = 1.45f
 
     fun computeLayout(

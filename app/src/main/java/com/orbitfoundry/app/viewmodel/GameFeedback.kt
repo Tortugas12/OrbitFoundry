@@ -22,7 +22,10 @@ internal class GameFeedback(
         var message: StatusMessage? = null
         for (event in events) {
             when (event) {
-                is SimEmittedEvent.ModuleBuilt, is SimEmittedEvent.ModuleSwapped, is SimEmittedEvent.SlotExpanded -> {
+                is SimEmittedEvent.ModuleBuilt,
+                is SimEmittedEvent.ModuleSwapped,
+                is SimEmittedEvent.ModuleMoved,
+                is SimEmittedEvent.SlotExpanded -> {
                     soundPlayer.play(SoundCue.BUILD, settings.sfxMuted)
                     hapticsPlayer.perform(HapticCue.CONFIRM, settings.hapticsMuted)
                 }

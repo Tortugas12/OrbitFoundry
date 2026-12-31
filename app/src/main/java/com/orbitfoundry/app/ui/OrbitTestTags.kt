@@ -19,6 +19,10 @@ object OrbitTestTags {
     const val SOLAR_SYSTEM_VIEW = "solar_system_view"
     const val INSPECTOR_PANEL = "inspector_panel"
     const val SETTINGS_PANEL = "settings_panel"
+    const val MOVE_BTN = "move_btn"
+    const val MOVE_BANNER = "move_banner"
+    const val RING_HINT = "ring_hint"
+    const val STORM_FORECAST = "storm_forecast"
     const val DISMANTLE_BTN = "dismantle_btn"
     const val OVERLAY_CLOSE_BTN = "overlay_close_btn"
     const val OFFLINE_SUMMARY_CARD = "offline_summary_card"
@@ -27,6 +31,8 @@ object OrbitTestTags {
     fun slotChip(index: Int): String = "slot_chip_$index"
 
     fun buildButton(moduleName: String): String = "build_$moduleName"
+
+    fun linkPreview(moduleName: String): String = "link_preview_$moduleName"
 
     fun bodyChip(bodyName: String): String = "body_chip_$bodyName"
 

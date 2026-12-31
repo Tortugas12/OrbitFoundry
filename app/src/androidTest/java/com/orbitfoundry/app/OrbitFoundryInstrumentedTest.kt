@@ -5,6 +5,7 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.FeatureInfo
 import android.content.pm.PackageManager
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -72,6 +73,38 @@ class OrbitFoundryInstrumentedTest {
             .performClick()
         composeRule.onNodeWithTag(OrbitTestTags.OVERLAY_CLOSE_BTN).performClick()
         composeRule.onNodeWithTag(OrbitTestTags.BOTTOM_DOCK).assertIsDisplayed()
+    }
+
+    @Test
+    fun buildMenuPreviewsLinksAndAModuleCanBeMoved() {
+        composeRule.onNodeWithTag(OrbitTestTags.slotChip(1)).performClick()
+        val extractor = OrbitTestTags.buildButton(ModuleType.ORE_EXTRACTOR.name)
+        composeRule.onNodeWithTag(extractor).performScrollTo().performClick()
+        closeInspectorIfModal()
+
+        // A smelter beside the extractor is fed by it; one two slots away is not.
+        val smelterPreview = OrbitTestTags.linkPreview(ModuleType.ALLOY_SMELTER.name)
+        composeRule.onNodeWithTag(OrbitTestTags.slotChip(2)).performClick()
+        composeRule.onNodeWithTag(smelterPreview, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+        closeInspectorIfModal()
+        composeRule.onNodeWithTag(OrbitTestTags.slotChip(3)).performScrollTo().performClick()
+        composeRule.onNodeWithTag(smelterPreview, useUnmergedTree = true).assertDoesNotExist()
+        closeInspectorIfModal()
+
+        composeRule.onNodeWithTag(OrbitTestTags.slotChip(1)).performScrollTo().performClick()
+        composeRule.onNodeWithTag(OrbitTestTags.MOVE_BTN).performScrollTo().performClick()
+        composeRule.onNodeWithTag(OrbitTestTags.MOVE_BANNER).assertIsDisplayed()
+        composeRule.onNodeWithTag(OrbitTestTags.slotChip(2)).performScrollTo().performClick()
+        composeRule.onNodeWithTag(OrbitTestTags.MOVE_BANNER).assertDoesNotExist()
+        val extractorName = composeRule.activity.getString(R.string.mod_ore_extractor)
+        composeRule.onNodeWithTag(OrbitTestTags.slotChip(2)).assertTextContains(extractorName, substring = true)
+    }
+
+    private fun closeInspectorIfModal() {
+        val closeNodes = composeRule.onAllNodes(hasTestTag(OrbitTestTags.OVERLAY_CLOSE_BTN))
+        if (closeNodes.fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithTag(OrbitTestTags.OVERLAY_CLOSE_BTN).performClick()
+        }
     }
 
     @Test

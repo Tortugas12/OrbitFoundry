@@ -371,4 +371,37 @@ class OrbitViewModelTest {
             assertEquals(BodyId.EARTH, vm.uiState.value.selectedBody)
             assertEquals(ActiveOverlay.NONE, vm.uiState.value.activeOverlay)
         }
+
+    @Test
+    fun pickingASlotWhileMovingMovesTheModuleAndCancellingDoesNot() =
+        runTest {
+            val vm = viewModel(FakeSaveStore(saved = builtState()))
+            advanceUntilIdle()
+
+            fun typeAt(index: Int) =
+                vm.uiState.value.gameState.bodies
+                    .getValue(BodyId.EARTH)
+                    .slots[index]
+                    .moduleType
+
+            vm.selectSlot(1)
+            vm.setMovingSlot(1)
+            assertNull(vm.uiState.value.selectedSlotIndex)
+            vm.setMovingSlot(null)
+            vm.selectSlot(5)
+            assertEquals(5, vm.uiState.value.selectedSlotIndex)
+            assertEquals(ModuleType.ORE_EXTRACTOR, typeAt(1))
+
+            vm.setMovingSlot(1)
+            vm.selectSlot(5)
+            advanceUntilIdle()
+            assertEquals(ModuleType.ORE_EXTRACTOR, typeAt(5))
+            assertNull(typeAt(1))
+            assertNull(vm.uiState.value.movingFromSlot)
+            assertNull(vm.uiState.value.selectedSlotIndex)
+
+            vm.setMovingSlot(5)
+            vm.focusBody(BodyId.MOON)
+            assertNull("a pending move must not carry over to another ring", vm.uiState.value.movingFromSlot)
+        }
 }

@@ -16,11 +16,11 @@
   <string name="body_mars">Mars</string>
   <string name="body_asteroid_belt">Asteroid Belt</string>
   <string name="body_europa">Europa</string>
-  <string name="body_earth_desc">Balanced gravity and solar baseline. Core 4-stage chain + Fuel.</string>
-  <string name="body_moon_desc">Helium-3 outpost. Half launch fuel cost; limited passive cooling.</string>
-  <string name="body_mars_desc">Silica refinery. Dust-cooling trade-off softened by Silica sinks.</string>
-  <string name="body_belt_desc">Titanium mining. Zero gravity well; low solar favors Fusion.</string>
-  <string name="body_europa_desc">Cryo-Ice &amp; Deuterium. Super-cooling boost and Dyson fuel.</string>
+  <string name="body_earth_desc">Industrial heart: supply links between neighbors are twice as strong. Core 4-stage chain + Fuel.</string>
+  <string name="body_moon_desc" formatted="false">Low gravity: half launch fuel and 50% more cargo per shuttle. Helium-3; limited passive cooling.</string>
+  <string name="body_mars_desc" formatted="false">Dust storms cut solar power by 60% but raise Silica output by 50%. Stored Silica improves cooling.</string>
+  <string name="body_belt_desc">Rich veins double Ore and Titanium until they run out, then refill while no miner works them. Almost no launch fuel; weak sunlight.</string>
+  <string name="body_europa_desc" formatted="false">The ocean absorbs any amount of heat, but every module draws 50% more power. Cryo-Ice; very weak sunlight.</string>
 
   <!-- Resources -->
   <string name="res_ore">Ore</string>
@@ -49,6 +49,44 @@
   <string name="mod_cryo_extractor">Cryo Extractor</string>
   <string name="mod_cargo_silo">Cargo Silo</string>
   <string name="mod_launch_pad">Launch Pad</string>
+
+  <!-- Module codes drawn inside ring slots (3 characters) -->
+  <string name="mod_short_solar_array">SOL</string>
+  <string name="mod_short_fusion_reactor">FUS</string>
+  <string name="mod_short_radiator_fin">RAD</string>
+  <string name="mod_short_cryo_sink">CRY</string>
+  <string name="mod_short_ore_extractor">ORE</string>
+  <string name="mod_short_alloy_smelter">ALY</string>
+  <string name="mod_short_component_fab">CMP</string>
+  <string name="mod_short_hull_shipyard">HUL</string>
+  <string name="mod_short_fuel_refinery">FUE</string>
+  <string name="mod_short_helium3_harvester">HE3</string>
+  <string name="mod_short_silica_refinery">SIL</string>
+  <string name="mod_short_titanium_miner">TIT</string>
+  <string name="mod_short_cryo_extractor">ICE</string>
+  <string name="mod_short_cargo_silo">SLO</string>
+  <string name="mod_short_launch_pad">PAD</string>
+
+  <!-- Ring links, hints and body rules -->
+  <string name="link_supply">Fed by %1$s: +%2$s output</string>
+  <string name="link_cooling">Beside %1$s: +%2$s cooling</string>
+  <string name="link_matched">Paired with %1$s: +%2$s</string>
+  <string name="link_preview_own">Link here: +%1$s</string>
+  <string name="link_preview_neighbors">Neighbors: +%1$s</string>
+  <string name="link_preview_both">Link here: +%1$s · Neighbors: +%2$s</string>
+  <string name="hint_all_good">Everything is running smoothly.</string>
+  <string name="hint_low_power">Low power is slowing this ring. Add or upgrade a %1$s.</string>
+  <string name="hint_storm_power">Storm: solar power is down. A Fusion Reactor keeps working through it.</string>
+  <string name="hint_overheating">Heat is slowing this ring. Add a %1$s beside the hottest module.</string>
+  <string name="hint_missing_input">%1$s is short of %2$s. Add or upgrade a %3$s.</string>
+  <string name="hint_routes_fuel">Shuttles are waiting for Fuel. Add or upgrade a Fuel Refinery.</string>
+  <string name="hint_storage_full">%1$s storage is full. Ship some out or build a Cargo Silo.</string>
+  <string name="storm_active">Dust storm: solar -60%%, Silica +50%%. Clears in %1$s.</string>
+  <string name="storm_next">Next dust storm in %1$s.</string>
+  <string name="vein_remaining">Rich vein: %1$s left. Doubles Ore and Titanium mined here.</string>
+  <string name="vein_empty">Vein used up. It refills while no miner works this slot.</string>
+  <string name="move_pick_target">Moving %1$s. Pick any slot; a module already there trades places.</string>
+  <string name="move_cancel">Cancel</string>
 
   <!-- Status badges (colorblind-safe shape + label) -->
   <string name="status_balanced">Balanced</string>
@@ -102,8 +140,8 @@
   <string name="hud_throttle_label">Output %1$s</string>
   <string name="hud_system_label">System: %1$s (%2$s)</string>
   <string name="hud_slot_count">Slots %1$d/%2$d</string>
-  <string name="hud_slot_short">S%1$d</string>
-  <string name="hud_slot_short_level">S%1$d L%2$d</string>
+  <string name="hud_slot_short">%1$d Empty</string>
+  <string name="hud_slot_short_level">%1$d %2$s L%3$d</string>
   <string name="hud_body_shortcut">%1$d %2$s</string>
   <string name="hud_locked">Locked</string>
   <string name="hud_body_shortcut_locked">%1$d %2$s (Locked)</string>
@@ -111,7 +149,7 @@
 
   <!-- FTUE diegetic banner -->
   <string name="ftue_build_ore">Tap an empty ring slot and build an Ore Extractor.</string>
-  <string name="ftue_build_alloy">Build an Alloy Smelter to turn Ore into Alloys.</string>
+  <string name="ftue_build_alloy">Build an Alloy Smelter right beside the Ore Extractor. Linked neighbors make more.</string>
   <string name="ftue_expand">Add a third module to balance your orbital ring.</string>
   <string name="ftue_zoom_out">Zoom out to the Solar System map to inspect new worlds.</string>
 
@@ -123,6 +161,8 @@
   <string name="inspector_upgrade">Upgrade</string>
   <string name="inspector_dismantle">Dismantle (100% Refund)</string>
   <string name="inspector_swap">Swap (100% Refund)</string>
+  <string name="inspector_swap_short">Swap</string>
+  <string name="inspector_move">Move to another slot (Free)</string>
   <string name="inspector_expand_slot">Add Ring Slot</string>
   <string name="inspector_cost_label">Cost: %1$s</string>
   <string name="inspector_refund_label">Refund: %1$s</string>

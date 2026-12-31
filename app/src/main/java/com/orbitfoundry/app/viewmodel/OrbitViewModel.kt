@@ -130,7 +130,7 @@ class OrbitViewModel(
         savedStateHandle[KEY_ZOOM] = level.name
         soundPlayer.play(SoundCue.ZOOM, _uiState.value.gameState.settings.sfxMuted)
         hapticsPlayer.perform(HapticCue.TAP, _uiState.value.gameState.settings.hapticsMuted)
-        _uiState.update { it.copy(zoomLevel = level) }
+        _uiState.update { it.copy(zoomLevel = level, movingFromSlot = null) }
         if (level == ZoomLevel.SOLAR_SYSTEM) {
             dispatch(SimInputEvent.MarkZoomedOutForFtue)
         }
@@ -149,13 +149,28 @@ class OrbitViewModel(
             it.copy(
                 selectedBody = bodyId,
                 selectedSlotIndex = null,
+                movingFromSlot = null,
                 zoomLevel = nextZoom
             )
         }
         soundPlayer.play(SoundCue.ZOOM, _uiState.value.gameState.settings.sfxMuted)
     }
 
+    /** Starts moving the module in this slot; the next slot the player picks receives it. Null cancels. */
+    fun setMovingSlot(fromSlot: Int?) {
+        savedStateHandle[KEY_SLOT] = null
+        _uiState.update { it.copy(movingFromSlot = fromSlot, selectedSlotIndex = null) }
+    }
+
     fun selectSlot(slotIndex: Int?) {
+        val movingFrom = _uiState.value.movingFromSlot
+        if (movingFrom != null) {
+            setMovingSlot(null)
+            if (slotIndex != null && slotIndex != movingFrom) {
+                dispatch(SimInputEvent.MoveModule(_uiState.value.selectedBody, movingFrom, slotIndex))
+            }
+            return
+        }
         savedStateHandle[KEY_SLOT] = slotIndex
         _uiState.update { it.copy(selectedSlotIndex = slotIndex) }
         if (slotIndex != null) {
@@ -238,7 +253,7 @@ class OrbitViewModel(
 
     private fun replaceGameState(state: GameState) {
         savedStateHandle[KEY_SLOT] = null
-        _uiState.update { it.copy(gameState = state, selectedSlotIndex = null) }
+        _uiState.update { it.copy(gameState = state, selectedSlotIndex = null, movingFromSlot = null) }
     }
 
     private fun applyOfflineCatchUp(savedEpochSec: Long) {

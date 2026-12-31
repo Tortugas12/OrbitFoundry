@@ -18,6 +18,7 @@ Players build automated orbital production rings across a 5-body Solar System, l
 ## Key v1 Features
 
 - **5-Body Solar System:** Earth (Ore → Alloys → Components → Hulls + Fuel), Moon (Helium-3), Mars (Silica + dust-cooling trade-off), Asteroid Belt (Titanium + zero gravity well), and Europa / Gas Giant (Cryo-Ice / Deuterium + super-cooling & Dyson/FTL fuel).
+- **Ring Links & Body Rules:** Neighboring modules boost each other, and every body plays by its own rule. See [`docs/v2-design.md`](docs/v2-design.md).
 - **Zero-Stress Factory Loop:** Finite orbital ring slots, soft-throttling Power/Heat budget (amber glow, nothing breaks or dies), 100% dismantle/swap refund, and 1–2 mutually exclusive tech choices per run.
 - **Deterministic Offline Progress:** 12-hour cap computed in coarse 1-minute ticks (~720 steps max). Strictly accumulates resources and delivers scheduled cargo — zero auto-upgrades, auto-builds, or auto-decisions — with a crisp "While you were away" summary card.
 - **Two-Level Zoom & Play Desktop Ready:** Macro Solar System map ↔ Planet Ring view with colorblind-safe status dot badges, responsive `WindowSizeClass` layouts (Compact / Medium / Expanded), full touch, mouse (hover tooltips, scroll-wheel zoom, right-click quick inspect/upgrade), and keyboard (`Space`, `1`–`5`, `Esc`, `Tab`/Arrows + `Enter`) support.

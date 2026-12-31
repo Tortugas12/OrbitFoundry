@@ -54,6 +54,8 @@ data class OrbitUiState(
     val zoomLevel: ZoomLevel = ZoomLevel.PLANET_RING,
     val selectedBody: BodyId = BodyId.EARTH,
     val selectedSlotIndex: Int? = null,
+    /** Set while the player is choosing where a module should go. */
+    val movingFromSlot: Int? = null,
     val activeOverlay: ActiveOverlay = ActiveOverlay.NONE,
     val offlineSummary: OfflineSummary? = null,
     val conflictCloudState: GameState? = null,

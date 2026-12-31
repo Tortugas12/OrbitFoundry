@@ -23,6 +23,13 @@ sealed interface SimInputEvent {
         val newModuleType: ModuleType
     ) : SimInputEvent
 
+    /** Trades the contents of two slots, levels included, for free. The target may be empty. */
+    data class MoveModule(
+        val bodyId: BodyId,
+        val fromSlot: Int,
+        val toSlot: Int
+    ) : SimInputEvent
+
     data class ExpandRingSlot(val bodyId: BodyId) : SimInputEvent
 
     data class UnlockBody(val bodyId: BodyId) : SimInputEvent
@@ -70,6 +77,8 @@ sealed interface SimEmittedEvent {
         val slotIndex: Int,
         val newModuleType: ModuleType
     ) : SimEmittedEvent
+
+    data class ModuleMoved(val bodyId: BodyId, val fromSlot: Int, val toSlot: Int) : SimEmittedEvent
 
     data class SlotExpanded(val bodyId: BodyId, val newSlotCount: Int) : SimEmittedEvent
 

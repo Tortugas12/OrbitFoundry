@@ -37,11 +37,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import com.orbitfoundry.app.R
 import com.orbitfoundry.sim.BodyId
+import com.orbitfoundry.sim.BodyRules
 import com.orbitfoundry.sim.GameState
 import com.orbitfoundry.sim.RouteDestination
 import com.orbitfoundry.sim.ThrottleCalculator
 import com.orbitfoundry.ui.canvas.SolarSystemGeometry
 import com.orbitfoundry.ui.canvas.SolarSystemLayout
+import com.orbitfoundry.ui.canvas.drawDustStorm
 import com.orbitfoundry.ui.canvas.drawStarfield
 import com.orbitfoundry.ui.canvas.drawStatusShapeOnCanvas
 import com.orbitfoundry.ui.canvas.drawStylizedBody
@@ -193,6 +195,9 @@ private fun DrawScope.drawSystemScene(
             )
         }
         drawStylizedBody(node.bodyId, node.center, node.nodeRadius, body.unlocked, tokens)
+        if (node.bodyId == BodyId.MARS && BodyRules.marsForecast(gameState).active) {
+            drawDustStorm(node.center, node.nodeRadius, tokens)
+        }
         if (body.unlocked) {
             val status = ThrottleCalculator.computeBodyBudget(body, gameState).statusHealth
             val badgeCenter =
