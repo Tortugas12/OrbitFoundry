@@ -78,7 +78,9 @@ import com.orbitfoundry.sim.Projects
 import com.orbitfoundry.ui.canvas.rememberSceneClock
 import com.orbitfoundry.ui.scene.BuildingPictures
 import com.orbitfoundry.ui.scene.LunarLight
+import com.orbitfoundry.ui.scene.MarsLight
 import com.orbitfoundry.ui.scene.SceneGeometry
+import com.orbitfoundry.ui.scene.Trip
 import com.orbitfoundry.ui.scene.VoyageFilm
 import com.orbitfoundry.ui.scene.VoyageStage
 import com.orbitfoundry.ui.scene.crewShipPlace
@@ -93,6 +95,7 @@ import kotlin.math.floor
 private const val MS_PER_SEC = 1_000f
 private const val FLAG_SEC = 2.2f
 private const val FIRST_LIGHT = 0.06f
+private const val FIRST_MORNING = 9.5f
 private const val LOW_WINDOW = 480f
 private const val LOW_CARD_SHARE = 0.48f
 private val captionColor = Color(0xFFF1F5F9)
@@ -201,7 +204,9 @@ private fun SpaceShot(projector: Projector) {
         val sizeInDp = size / density
         scale(density, Offset.Zero) {
             val voyage = projector.voyage
-            art?.let { drawCrossing(it, voyage.from, voyage.to, projector.moment, sizeInDp, clock.seconds) }
+            art?.let {
+                drawCrossing(it, Trip(voyage.from, voyage.to), projector.moment, sizeInDp, clock.seconds)
+            }
         }
     }
 }
@@ -222,9 +227,14 @@ private fun WorldShot(
     val art by rememberJourneyArt()
     val light = whole.light
     // Skipping ahead must not make the first crew land in the dark.
-    val shownLight = if (isFirst && light is LunarLight) LunarLight(maxOf(light.phase, FIRST_LIGHT)) else light
+    val shownLight =
+        when {
+            isFirst && light is LunarLight -> LunarLight(maxOf(light.phase, FIRST_LIGHT))
+            isFirst && light is MarsLight -> MarsLight(FIRST_MORNING)
+            else -> light
+        }
     val view =
-        whole.copy(light = shownLight, showsMarks = false, site = null, hasLander = whole.hasLander && pad != null)
+        whole.copy(light = shownLight, showsMarks = false, site = null, camp = whole.camp.takeIf { pad != null })
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val size = Size(maxWidth.value, maxHeight.value)
         val layout = remember(view.world, size) { SceneGeometry.layout(view.world, size) }
@@ -250,8 +260,9 @@ private fun WorldShot(
                 art?.let { drawFlag(it, ground, (seconds / FLAG_SEC).coerceIn(0f, 1f)) }
             }
         }
+        val trip = Trip(projector.voyage.from, projector.voyage.to)
         SceneCanvas(camera) { seconds ->
-            art?.let { drawCrewShip(it, projector.film, projector.moment, view.world, ground, seconds) }
+            art?.let { drawCrewShip(it, projector.film, projector.moment, trip, ground, seconds) }
         }
     }
 }

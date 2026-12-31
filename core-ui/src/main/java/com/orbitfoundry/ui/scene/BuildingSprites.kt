@@ -3,7 +3,6 @@ package com.orbitfoundry.ui.scene
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -17,15 +16,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.lang.ref.WeakReference
 
-/** The pictures that the buildings of one world are drawn with. Those raised with Helium-3 have [modern] ones. */
-class BuildingPictures(
-    private val own: Map<ModuleType, ImageBitmap> = emptyMap(),
-    private val modern: Map<ModuleType, ImageBitmap> = own
-) {
+/** The pictures that the buildings of one world are drawn with, by the world they look like. */
+class BuildingPictures(private val sets: Map<BodyId, Map<ModuleType, ImageBitmap>> = emptyMap()) {
+    /** Until the wanted look is ready, another one stands in for it. */
     fun of(
         type: ModuleType,
-        isModern: Boolean
-    ): ImageBitmap? = if (isModern) modern[type] ?: own[type] else own[type]
+        look: BodyId
+    ): ImageBitmap? = sets[look]?.get(type) ?: sets.values.firstNotNullOfOrNull { it[type] }
 }
 
 /** The picture for each building. */
@@ -40,7 +37,9 @@ object BuildingSprites {
             ModuleType.SOLAR_ARRAY to R.drawable.bld_earth_solar_array,
             ModuleType.RADIATOR_FIN to R.drawable.bld_earth_radiator_fin,
             ModuleType.LAUNCH_PAD to R.drawable.bld_earth_launch_pad,
-            ModuleType.FUSION_REACTOR to R.drawable.bld_moon_fusion_reactor
+            ModuleType.FUSION_REACTOR to R.drawable.bld_moon_fusion_reactor,
+            ModuleType.WIND_TURBINE to R.drawable.bld_mars_wind_turbine,
+            ModuleType.ROBOT_HUB to R.drawable.bld_mars_robot_hub
         )
 
     private val moon: Map<ModuleType, Int> =
@@ -55,13 +54,34 @@ object BuildingSprites {
             ModuleType.LAUNCH_PAD to R.drawable.bld_moon_launch_pad,
             ModuleType.HELIUM3_HARVESTER to R.drawable.bld_moon_helium3_harvester,
             ModuleType.BATTERY_BANK to R.drawable.bld_moon_battery_bank,
-            ModuleType.FUSION_REACTOR to R.drawable.bld_moon_fusion_reactor
+            ModuleType.FUSION_REACTOR to R.drawable.bld_moon_fusion_reactor,
+            ModuleType.WIND_TURBINE to R.drawable.bld_mars_wind_turbine,
+            ModuleType.ROBOT_HUB to R.drawable.bld_mars_robot_hub
+        )
+
+    private val mars: Map<ModuleType, Int> =
+        mapOf(
+            ModuleType.ORE_EXTRACTOR to R.drawable.bld_mars_ore_extractor,
+            ModuleType.ALLOY_SMELTER to R.drawable.bld_mars_alloy_smelter,
+            ModuleType.COMPONENT_FAB to R.drawable.bld_mars_component_fabricator,
+            ModuleType.HULL_SHIPYARD to R.drawable.bld_mars_hull_shipyard,
+            ModuleType.FUEL_REFINERY to R.drawable.bld_mars_fuel_refinery,
+            ModuleType.SOLAR_ARRAY to R.drawable.bld_mars_solar_array,
+            ModuleType.RADIATOR_FIN to R.drawable.bld_mars_radiator_fin,
+            ModuleType.LAUNCH_PAD to R.drawable.bld_mars_launch_pad,
+            ModuleType.HELIUM3_HARVESTER to R.drawable.bld_mars_helium3_harvester,
+            ModuleType.BATTERY_BANK to R.drawable.bld_mars_battery_bank,
+            ModuleType.FUSION_REACTOR to R.drawable.bld_mars_fusion_reactor,
+            ModuleType.SILICA_SIFTER to R.drawable.bld_mars_silica_sifter,
+            ModuleType.WIND_TURBINE to R.drawable.bld_mars_wind_turbine,
+            ModuleType.ROBOT_HUB to R.drawable.bld_mars_robot_hub
         )
 
     private fun picturesOf(bodyId: BodyId): Map<ModuleType, Int> =
         when (bodyId) {
             BodyId.EARTH -> earth
             BodyId.MOON -> moon
+            BodyId.MARS -> mars
         }
 
     fun resIdFor(
@@ -82,16 +102,11 @@ object BuildingSprites {
     internal val decoded = mutableMapOf<BodyId, WeakReference<Map<ModuleType, ImageBitmap>>>()
 }
 
-/** The pictures for one world. The modern ones are only loaded once something on Earth looks like that. */
+/** The pictures of every world in [looks]. Others are only loaded once something looks like them. */
 @Composable
-fun rememberBuildingPictures(
-    bodyId: BodyId,
-    hasModern: Boolean
-): BuildingPictures {
-    val own by rememberBuildingSprites(bodyId)
-    if (bodyId == BodyId.MOON || !hasModern) return remember(own) { BuildingPictures(own) }
-    val modern by rememberBuildingSprites(BodyId.MOON)
-    return remember(own, modern) { BuildingPictures(own, modern) }
+fun rememberBuildingPictures(looks: Set<BodyId>): BuildingPictures {
+    val sets = looks.sorted().associateWith { look -> rememberBuildingSprites(look).value }
+    return remember(sets) { BuildingPictures(sets) }
 }
 
 /** Decodes the pictures off the main thread. Empty until they are ready. */

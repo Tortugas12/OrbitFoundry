@@ -23,6 +23,10 @@ fun districtNameRes(district: DistrictId): Int =
         DistrictId.MOON_MARE -> R.string.district_mare
         DistrictId.MOON_WORKS -> R.string.district_works
         DistrictId.MOON_BRIGHT_RIDGE -> R.string.district_bright_ridge
+        DistrictId.MARS_DUNES -> R.string.district_dunes
+        DistrictId.MARS_CANYON -> R.string.district_canyon
+        DistrictId.MARS_WINDY_RIM -> R.string.district_windy_rim
+        DistrictId.MARS_PORT -> R.string.district_port
     }
 
 @StringRes
@@ -35,6 +39,10 @@ fun districtDescRes(district: DistrictId): Int =
         DistrictId.MOON_MARE -> R.string.district_mare_desc
         DistrictId.MOON_WORKS -> R.string.district_works_desc
         DistrictId.MOON_BRIGHT_RIDGE -> R.string.district_bright_ridge_desc
+        DistrictId.MARS_DUNES -> R.string.district_dunes_desc
+        DistrictId.MARS_CANYON -> R.string.district_canyon_desc
+        DistrictId.MARS_WINDY_RIM -> R.string.district_windy_rim_desc
+        DistrictId.MARS_PORT -> R.string.district_port_desc
     }
 
 @StringRes
@@ -46,39 +54,33 @@ fun resourceNameRes(resource: ResourceType): Int =
         ResourceType.HULLS -> R.string.res_hulls
         ResourceType.FUEL -> R.string.res_fuel
         ResourceType.HELIUM3 -> R.string.res_helium3
+        ResourceType.SILICA -> R.string.res_silica
     }
 
-@StringRes
-fun moduleNameRes(type: ModuleType): Int =
-    when (type) {
-        ModuleType.ORE_EXTRACTOR -> R.string.mod_ore_extractor
-        ModuleType.ALLOY_SMELTER -> R.string.mod_alloy_smelter
-        ModuleType.COMPONENT_FAB -> R.string.mod_component_fab
-        ModuleType.HULL_SHIPYARD -> R.string.mod_hull_shipyard
-        ModuleType.FUEL_REFINERY -> R.string.mod_fuel_refinery
-        ModuleType.SOLAR_ARRAY -> R.string.mod_solar_array
-        ModuleType.RADIATOR_FIN -> R.string.mod_radiator_fin
-        ModuleType.LAUNCH_PAD -> R.string.mod_launch_pad
-        ModuleType.HELIUM3_HARVESTER -> R.string.mod_helium3_harvester
-        ModuleType.BATTERY_BANK -> R.string.mod_battery_bank
-        ModuleType.FUSION_REACTOR -> R.string.mod_fusion_reactor
-    }
+/** A map and not a when, because every world adds some. `TextsTest` checks that none is missing. */
+private val moduleTexts: Map<ModuleType, Pair<Int, Int>> =
+    mapOf(
+        ModuleType.ORE_EXTRACTOR to (R.string.mod_ore_extractor to R.string.mod_ore_extractor_desc),
+        ModuleType.ALLOY_SMELTER to (R.string.mod_alloy_smelter to R.string.mod_alloy_smelter_desc),
+        ModuleType.COMPONENT_FAB to (R.string.mod_component_fab to R.string.mod_component_fab_desc),
+        ModuleType.HULL_SHIPYARD to (R.string.mod_hull_shipyard to R.string.mod_hull_shipyard_desc),
+        ModuleType.FUEL_REFINERY to (R.string.mod_fuel_refinery to R.string.mod_fuel_refinery_desc),
+        ModuleType.SOLAR_ARRAY to (R.string.mod_solar_array to R.string.mod_solar_array_desc),
+        ModuleType.RADIATOR_FIN to (R.string.mod_radiator_fin to R.string.mod_radiator_fin_desc),
+        ModuleType.LAUNCH_PAD to (R.string.mod_launch_pad to R.string.mod_launch_pad_desc),
+        ModuleType.HELIUM3_HARVESTER to (R.string.mod_helium3_harvester to R.string.mod_helium3_harvester_desc),
+        ModuleType.BATTERY_BANK to (R.string.mod_battery_bank to R.string.mod_battery_bank_desc),
+        ModuleType.FUSION_REACTOR to (R.string.mod_fusion_reactor to R.string.mod_fusion_reactor_desc),
+        ModuleType.SILICA_SIFTER to (R.string.mod_silica_sifter to R.string.mod_silica_sifter_desc),
+        ModuleType.WIND_TURBINE to (R.string.mod_wind_turbine to R.string.mod_wind_turbine_desc),
+        ModuleType.ROBOT_HUB to (R.string.mod_robot_hub to R.string.mod_robot_hub_desc)
+    )
 
 @StringRes
-fun moduleDescRes(type: ModuleType): Int =
-    when (type) {
-        ModuleType.ORE_EXTRACTOR -> R.string.mod_ore_extractor_desc
-        ModuleType.ALLOY_SMELTER -> R.string.mod_alloy_smelter_desc
-        ModuleType.COMPONENT_FAB -> R.string.mod_component_fab_desc
-        ModuleType.HULL_SHIPYARD -> R.string.mod_hull_shipyard_desc
-        ModuleType.FUEL_REFINERY -> R.string.mod_fuel_refinery_desc
-        ModuleType.SOLAR_ARRAY -> R.string.mod_solar_array_desc
-        ModuleType.RADIATOR_FIN -> R.string.mod_radiator_fin_desc
-        ModuleType.LAUNCH_PAD -> R.string.mod_launch_pad_desc
-        ModuleType.HELIUM3_HARVESTER -> R.string.mod_helium3_harvester_desc
-        ModuleType.BATTERY_BANK -> R.string.mod_battery_bank_desc
-        ModuleType.FUSION_REACTOR -> R.string.mod_fusion_reactor_desc
-    }
+fun moduleNameRes(type: ModuleType): Int = moduleTexts.getValue(type).first
+
+@StringRes
+fun moduleDescRes(type: ModuleType): Int = moduleTexts.getValue(type).second
 
 @StringRes
 fun themeNameRes(themeId: ThemeId): Int =

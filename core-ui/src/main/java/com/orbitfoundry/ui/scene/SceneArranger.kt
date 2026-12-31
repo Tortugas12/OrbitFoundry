@@ -77,6 +77,11 @@ internal object SceneArranger {
                 Neighbors(
                     listOf(DistrictId.MOON_BRIGHT_RIDGE, DistrictId.MOON_WORKS),
                     listOf(DistrictId.MOON_MARE)
+                ),
+            BodyId.MARS to
+                Neighbors(
+                    listOf(DistrictId.MARS_WINDY_RIM, DistrictId.MARS_PORT),
+                    listOf(DistrictId.MARS_DUNES, DistrictId.MARS_CANYON)
                 )
         )
 

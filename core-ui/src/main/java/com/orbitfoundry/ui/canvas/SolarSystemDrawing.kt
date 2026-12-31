@@ -19,58 +19,64 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** What can be labelled on the map. */
-enum class SkyPlace(val isReachable: Boolean) {
-    EARTH(true),
-    MOON(true),
-    UNKNOWN(false)
-}
-
-data class SkyLabels(
-    val earth: String,
-    val moon: String,
-    val unknown: String
-) {
-    fun of(place: SkyPlace): String =
-        when (place) {
-            SkyPlace.EARTH -> earth
-            SkyPlace.MOON -> moon
-            SkyPlace.UNKNOWN -> unknown
-        }
+enum class SkyPlace {
+    EARTH,
+    MOON,
+    MARS,
+    UNKNOWN
 }
 
 private const val STARS = 90
 private const val STAR_SEED = 90_211L
+private const val MOON_ORBIT = 0.31f
+private const val NEAR_ORBIT = 0.175f
+private const val LABEL_GAP = 4f
 private const val FULL_TURN = (2.0 * PI).toFloat()
 private val sunCore = Color(0xFFFFE6A3)
 private val sunEdge = Color(0xFFFFA63D)
 
+private val marsPlace = Offset(0.80f, 0.20f)
+private const val EARTH_SIZE = 0.115f
+private const val NEAR_ORBIT_ALPHA = 0.6f
+private const val FAR_ORBIT_ALPHA = 0.45f
+private const val MARS_SIZE = 0.065f
+
 /** Far worlds, by their place on the map and their size. The map says no more about them yet. */
 private val farWorlds =
     listOf(
-        Offset(0.80f, 0.20f) to 0.045f,
         Offset(0.90f, 0.46f) to 0.030f,
         Offset(0.82f, 0.76f) to 0.060f
     )
+private const val UNKNOWN_MARS_SIZE = 0.045f
 
-/** A cargo ship on its way. [fromEarth] is 0 at Earth and 1 at the Moon. */
+/** A cargo ship on its way. [flown] goes from 0 to 1. */
 data class ShipOnMap(
-    val fromEarth: Float,
+    val from: BodyId,
+    val to: BodyId,
+    val flown: Float,
     val color: Color
 )
 
-/** What orbits Earth or flies there. */
-private class Home(
-    val art: JourneyArt,
-    val hasLanded: Boolean,
+/** What the crew knows about the sky, and what flies there. */
+data class SkyNews(
+    /** Worlds where the crew's flag stands. */
+    val landed: Set<BodyId>,
+    /** Somebody has had the idea to go there. */
+    val knowsMars: Boolean,
     val ships: List<ShipOnMap>
+)
+
+/** Where a world is drawn. */
+private class Spot(
+    val center: Offset,
+    val radius: Float
 )
 
 /** [label] is asked to write below each world. */
 fun DrawScope.drawSolarSystem(
     art: JourneyArt?,
     seconds: Float,
-    hasLanded: Boolean,
-    ships: List<ShipOnMap>,
+    news: SkyNews,
     tokens: OrbitColorTokens,
     label: DrawScope.(SkyPlace, Offset) -> Unit
 ) {
@@ -84,76 +90,102 @@ fun DrawScope.drawSolarSystem(
     drawCircle(Brush.radialGradient(listOf(sunCore, sunEdge), sun, sunRadius), sunRadius, sun)
     val thin = Stroke(1.2f * density)
     drawCircle(tokens.ringLine, (earth - sun).getDistance(), sun, style = thin)
-    for ((place, share) in farWorlds) {
+    val unknown = if (news.knowsMars) farWorlds else farWorlds + (marsPlace to UNKNOWN_MARS_SIZE)
+    for ((place, share) in unknown) {
         val spot = Offset(place.x * size.width, place.y * size.height)
-        val orbitAlpha = 0.45f
-        drawCircle(tokens.ringLine.copy(alpha = orbitAlpha), (spot - sun).getDistance(), sun, style = thin)
+        drawOrbit(spot, sun, tokens)
         drawCircle(tokens.ringLine, share * short, spot)
-        val below = Offset(0f, share * short + 4f * density)
-        label(SkyPlace.UNKNOWN, spot + below)
+        label(SkyPlace.UNKNOWN, spot + Offset(0f, share * short + LABEL_GAP * density))
     }
-    if (art != null) drawHome(earth, sun, seconds, Home(art, hasLanded, ships), tokens, label)
+    val mars = Spot(Offset(marsPlace.x * size.width, marsPlace.y * size.height), MARS_SIZE * short)
+    if (news.knowsMars) drawOrbit(mars.center, sun, tokens)
+    if (art == null) return
+    val moonTurn = -0.7f + seconds * 0.02f
+    val moon = Spot(earth + Offset(cos(moonTurn), sin(moonTurn)) * (short * MOON_ORBIT), short * 0.05f)
+    val worlds = mapOf(BodyId.EARTH to Spot(earth, short * EARTH_SIZE), BodyId.MOON to moon, BodyId.MARS to mars)
+    drawHome(art, worlds, sun, tokens)
+    if (news.knowsMars) {
+        drawWorld(art, BodyId.MARS, mars.center, mars.radius, sun)
+        label(SkyPlace.MARS, mars.center + Offset(0f, mars.radius + LABEL_GAP * density))
+    }
+    for (ship in news.ships) drawShip(ship, worlds, tokens)
+    for (spot in news.landed.map { worlds.getValue(it) }) {
+        drawFlag(art, spot.center - Offset(0f, spot.radius), spot.radius)
+    }
+    drawSatellite(art, earth, seconds)
+    label(SkyPlace.EARTH, earth + Offset(0f, short * NEAR_ORBIT + LABEL_GAP * density))
+    label(SkyPlace.MOON, moon.center + Offset(0f, moon.radius + LABEL_GAP * density))
 }
 
-private fun DrawScope.drawHome(
-    earth: Offset,
+private fun DrawScope.drawOrbit(
+    world: Offset,
     sun: Offset,
-    seconds: Float,
-    home: Home,
-    tokens: OrbitColorTokens,
-    label: DrawScope.(SkyPlace, Offset) -> Unit
+    tokens: OrbitColorTokens
+) {
+    val line = Stroke(1.2f * density)
+    val color = tokens.ringLine.copy(alpha = FAR_ORBIT_ALPHA)
+    drawCircle(color, (world - sun).getDistance(), sun, style = line)
+}
+
+/** Earth and the Moon with their orbits. */
+private fun DrawScope.drawHome(
+    art: JourneyArt,
+    worlds: Map<BodyId, Spot>,
+    sun: Offset,
+    tokens: OrbitColorTokens
 ) {
     val short = size.minDimension
-    val gap = 4f * density
-    val radius = short * 0.115f
-    val moonOrbit = short * 0.31f
-    val nearOrbit = short * 0.175f
+    val earth = worlds.getValue(BodyId.EARTH)
     val line = Stroke(1.2f * density)
-    drawCircle(tokens.background, moonOrbit, earth)
-    drawCircle(tokens.ringLine, moonOrbit, earth, style = line)
-    drawCircle(tokens.primaryAccent.copy(alpha = 0.6f), nearOrbit, earth, style = line)
-    drawWorld(home.art, BodyId.EARTH, earth, radius, sun)
-    val moonTurn = -0.7f + seconds * 0.02f
-    val moon = earth + Offset(cos(moonTurn), sin(moonTurn)) * moonOrbit
-    val moonRadius = short * 0.05f
-    drawWorld(home.art, BodyId.MOON, moon, moonRadius, sun)
-    val way = moon - earth
-    val dot = short * 0.011f
-    val rim = dot * 1.7f
-    for (ship in home.ships) {
-        val gone = radius / moonOrbit + ship.fromEarth * (1f - (radius + moonRadius) / moonOrbit)
-        drawCircle(tokens.background, rim, earth + way * gone)
-        drawCircle(ship.color, dot, earth + way * gone)
+    drawCircle(tokens.background, short * MOON_ORBIT, earth.center)
+    drawCircle(tokens.ringLine, short * MOON_ORBIT, earth.center, style = line)
+    drawCircle(tokens.primaryAccent.copy(alpha = NEAR_ORBIT_ALPHA), short * NEAR_ORBIT, earth.center, style = line)
+    for (world in listOf(BodyId.EARTH, BodyId.MOON)) {
+        val spot = worlds.getValue(world)
+        drawWorld(art, world, spot.center, spot.radius, sun)
     }
-    val flagHeight = moonRadius * 1.3f
-    if (home.hasLanded) drawFlag(home.art, moon - Offset(0f, moonRadius), flagHeight)
-    val turn = 2.4f + seconds * 0.35f
-    val satelliteWidth = short * 0.085f
-    drawSatellite(home.art, earth + Offset(cos(turn), sin(turn)) * nearOrbit, satelliteWidth, turn)
-    label(SkyPlace.EARTH, earth + Offset(0f, nearOrbit + gap))
-    label(SkyPlace.MOON, moon + Offset(0f, moonRadius + gap))
+}
+
+/** From the edge of one world to the edge of the other. */
+private fun DrawScope.drawShip(
+    ship: ShipOnMap,
+    worlds: Map<BodyId, Spot>,
+    tokens: OrbitColorTokens
+) {
+    val from = worlds.getValue(ship.from)
+    val to = worlds.getValue(ship.to)
+    val way = to.center - from.center
+    val distance = way.getDistance().coerceAtLeast(1f)
+    val gone = (from.radius + ship.flown * (distance - from.radius - to.radius)) / distance
+    val dot = size.minDimension * 0.011f
+    val edge = dot * 1.7f
+    drawCircle(tokens.background, edge, from.center + way * gone)
+    drawCircle(ship.color, dot, from.center + way * gone)
 }
 
 private fun DrawScope.drawFlag(
     art: JourneyArt,
     foot: Offset,
-    height: Float
+    worldRadius: Float
 ) {
     val picture = art.of(JourneyPicture.FLAG)
+    val height = worldRadius * 1.3f
     val width = height * picture.width / picture.height
     drawPicture(picture, Rect(foot - Offset(0f, height), Size(width, height)))
 }
 
 private fun DrawScope.drawSatellite(
     art: JourneyArt,
-    center: Offset,
-    width: Float,
-    turn: Float
+    earth: Offset,
+    seconds: Float
 ) {
+    val turn = 2.4f + seconds * 0.35f
+    val center = earth + Offset(cos(turn), sin(turn)) * (size.minDimension * NEAR_ORBIT)
     val picture = art.of(JourneyPicture.SATELLITE)
     val fullTurnDegrees = 360f
-    val size = Size(width, width * picture.height / picture.width)
-    rotate(turn / FULL_TURN * fullTurnDegrees, center) { drawPicture(picture, center, size) }
+    val width = size.minDimension * 0.085f
+    val shape = Size(width, width * picture.height / picture.width)
+    rotate(turn / FULL_TURN * fullTurnDegrees, center) { drawPicture(picture, center, shape) }
 }
 
 private fun DrawScope.drawFarStars(tokens: OrbitColorTokens) {

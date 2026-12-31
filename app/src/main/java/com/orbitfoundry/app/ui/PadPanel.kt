@@ -216,6 +216,10 @@ private fun WorkSummary(
             val bonus = NumberFormatter.formatPercent(fed)
             Tag(stringResource(R.string.tag_fed_by, name, bonus), tokens.primaryAccent)
         }
+        val helped = DistrictLinks.helpBonus(body, pad.index)
+        if (helped > 0.0) {
+            Tag(stringResource(R.string.tag_robots, NumberFormatter.formatPercent(helped)), tokens.primaryAccent)
+        }
     }
 }
 
@@ -265,7 +269,12 @@ private fun UpgradeSection(
                     null -> null
                 }
             )
-        HeliumNote(state, action, isModern = Modernization.isModern(pad, body.id))
+        NewLookNote(
+            state,
+            action,
+            look = Modernization.lookOf(pad, body.id),
+            source = Modernization.sourceFor(pad.level + 1, body.id)
+        )
         for (note in notes) {
             Text(text = note, style = MaterialTheme.typography.labelSmall, color = tokens.onSurfaceMuted)
         }

@@ -41,15 +41,17 @@ a quarter of their speed while the player is away, for up to 12 hours.
 
 The buildings tell the same story on the way: Earth looks old and used, and each world after it cleaner and finer.
 
-## What exists now (Milestone 1: Earth and the Moon)
+## What exists now (Earth, the Moon and Mars)
 
 | Step | Content | State |
 |---|---|---|
 | 1 | New rules, new Earth, new screen | **Done** |
 | 2 | Living scene, thermometers, shuttles, projects, evolutions, first launch, satellite | **Done** |
-| 3 | The Moon: day and night, batteries, fusion, shipping, the flight there | **Done**, to be played before Milestone 2 |
+| 3 | The Moon: day and night, batteries, fusion, shipping, the flight there | **Done** |
+| 4 | Mars: dust storms, Silica, Wind Turbines, Robot Hubs | **Done**, some pictures are stand-ins |
 
-The app ends on the Moon until Milestone 2, so it should not go out as a store release.
+The Belt, Europa and the Dyson Sphere follow as one update each. The app ends on Mars until then, so it should not go
+out as a store release.
 
 ### Districts
 
@@ -112,10 +114,45 @@ comes from space nobody needs, and from everyone only where there is too little 
   what stays. Ships start by themselves from Launch Pads and need fuel.
 - **Fusion:** Helium-3 shipped home finishes the project. A Solar Array then converts into a Fusion Reactor and keeps its
   level. It burns Helium-3, and still makes a little without.
-- **Helium-3 on Earth** (`Modernization.kt`): from level 11 on every upgrade there needs some, that of the silo too. The
-  first one rebuilds the building, and from then on it looks like its counterpart on the Moon. The sorters follow the silo.
 - Every change between two worlds is flown: a liftoff, the way through space, a landing. The first trip to a world is
   longer and ends with a celebration. It can always be skipped.
+
+### Levels above 10
+
+`Modernization.kt`. Every world begins at level 1, with better machines than the one before. From level 11 on an upgrade
+also takes the material of a newer world, for buildings and the silo alike. The first upgrade of each kind rebuilds the
+building, and from then on it looks like its counterpart there.
+
+The plan for the whole solar system:
+
+| World | 11–14 | 15–18 | 19–22 | 23–25 |
+|---|---|---|---|---|
+| Earth | Helium-3 (Moon) | Silica (Mars) | Titanium (Belt) | Cryo-Ice (Europa) |
+| Moon | Silica | Titanium | Cryo-Ice | Cryo-Ice |
+| Mars | Titanium | Cryo-Ice | Cryo-Ice | Cryo-Ice |
+
+The panel says which world a level waits for. Worlds that aren't in the game yet are left out: until the Belt exists,
+Earth uses Silica from 15 on, and Mars has no limit at 10. Each new world also brings machines that are useful on the
+older ones.
+
+### Mars
+
+| District | Pads | Fits |
+|---|---|---|
+| Dunes | 4 | Ore Extractor, Silica Sifter |
+| Canyon | 5 | Factories, Robot Hub |
+| Windy Rim | 3 | Power and cooling. 30% of the cooling made there reaches the other districts |
+| Red Port | 3 | Refinery, Launch Pad |
+
+- **Dust storms** (`Weather.kt`): one storm of 40 minutes in every 2 hours, in game time. The first comes late. In a
+  storm there is little sun and no ship can fly, but the wind drives turbines, cools everything and brings Silica.
+  Nothing ever breaks.
+- **Silica Sifter:** a little Silica in calm air, a lot in a storm.
+- **Wind Turbine:** power by day and night, and a little cooling. Steady on Earth, weak on Mars except in a storm, and of
+  no use on the airless Moon. The Mars landing brings it.
+- **Robot Hub:** helps every factory in its district to make more. A second one in reach adds nothing. For every world.
+- **Weather mast:** a project on Mars. It announces storms and brings a quarter more Silica in each of them.
+- `MarsTest` keeps several ways through a storm close to each other.
 
 ### Ideas and projects
 
@@ -129,6 +166,9 @@ takes shape on the horizon. Ideas that haven't come yet are silhouettes with a c
 | Test rocket | The engine test | The first launch. It falls short half the time, and the next try always works |
 | Satellite | The test rocket | The Solar System |
 | Moon landing | The satellite and Hulls in stock | The Moon |
+| Mars landing | Fusion | Mars and Wind Turbines |
+| Weather mast | The first storm | A forecast, more Silica in storms |
+| Robotics | The first Silica | Robot Hubs |
 
 Ideas follow from what the player has, so they can come late but can't be missed. They may come while the player is
 away. Deliveries, launches and choices are always the player's.
@@ -233,6 +273,8 @@ Factories leave enough stock in place to afford the next level of whatever makes
 | `LIFTOFF` | The same, and the Moon rocket stands ready to launch |
 | `MOON` | The crew lands on the Moon |
 | `FUSION` | The same, and Fusion Reactors can be built |
+| `MARS` | The crew lands on Mars |
+| `ROBOTS` | The same, and Robot Hubs can be built |
 | `LEVEL 1` to `LEVEL 25` | Every building and silo is at this level |
 | `FILL` | Every silo is full |
 | `HOUR` | One hour goes by at full speed |

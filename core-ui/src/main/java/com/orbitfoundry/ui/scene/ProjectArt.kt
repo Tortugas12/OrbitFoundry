@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
+import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.ProjectId
 import com.orbitfoundry.sim.Projects
 
@@ -54,15 +55,37 @@ internal object ProjectArt {
     private val carrier =
         listOf(table(0.26f), ArtPiece(JourneyPicture.MOON_ROCKET, height = 1.10f, bottom = onTable(0.26f)))
 
-    val lander = listOf(ArtPiece(JourneyPicture.LANDER, height = 0.93f))
+    private val moonLander = listOf(ArtPiece(JourneyPicture.LANDER, height = 0.93f))
+    private val marsLander = listOf(ArtPiece(JourneyPicture.MARS_LANDER, height = 0.93f))
+    private val mast = listOf(ArtPiece(JourneyPicture.WEATHER_MAST, height = 1f))
 
-    val moonRocket =
+    private val moonRocket =
         listOf(
             table(0.30f),
             ArtPiece(JourneyPicture.MOON_ROCKET, height = 1.30f, bottom = onTable(0.30f)),
             ArtPiece(JourneyPicture.BOOSTER, height = 0.62f, bottom = onTable(0.30f), x = 0.345f),
             ArtPiece(JourneyPicture.BOOSTER, height = 0.62f, bottom = onTable(0.30f), x = 0.655f, isMirrored = true)
         )
+
+    private val marsRocket =
+        listOf(table(0.30f), ArtPiece(JourneyPicture.MARS_ROCKET, height = 1.50f, bottom = onTable(0.30f)))
+
+    /** It takes a rocket to leave Earth. Everywhere else the lander is strong enough. */
+    fun craft(
+        from: BodyId,
+        to: BodyId
+    ): List<ArtPiece> =
+        when {
+            from != BodyId.EARTH -> lander(from, to)
+            to == BodyId.MARS -> marsRocket
+            else -> moonRocket
+        }
+
+    /** Landing where there is air takes another lander. */
+    fun lander(
+        from: BodyId,
+        to: BodyId
+    ): List<ArtPiece> = if (from == BodyId.MARS || to == BodyId.MARS) marsLander else moonLander
 
     /** What the project is about, for its card. */
     fun picture(id: ProjectId): List<ArtPiece> =
@@ -71,8 +94,11 @@ internal object ProjectArt {
             ProjectId.ENGINE_TEST_STAND -> listOf(ArtPiece(JourneyPicture.TEST_STAND, height = 1f))
             ProjectId.TEST_ROCKET -> listOf(ArtPiece(JourneyPicture.TEST_ROCKET, height = 1f))
             ProjectId.SATELLITE -> listOf(ArtPiece(JourneyPicture.SATELLITE, height = 0.63f, bottom = 0.815f))
-            ProjectId.MOON_LANDING -> lander
+            ProjectId.MOON_LANDING -> moonLander
             ProjectId.FUSION -> listOf(ArtPiece(JourneyPicture.REACTOR, height = 1f))
+            ProjectId.MARS_LANDING -> marsLander
+            ProjectId.WEATHER_MAST -> mast
+            ProjectId.ROBOTICS -> listOf(ArtPiece(JourneyPicture.ROBOTS, height = 1f))
         }
 
     /** What stands on the horizon meanwhile. A satellite and a lander travel inside a rocket. */
@@ -81,6 +107,7 @@ internal object ProjectArt {
             ProjectId.TEST_ROCKET -> testRocket
             ProjectId.SATELLITE -> carrier
             ProjectId.MOON_LANDING -> moonRocket
+            ProjectId.MARS_LANDING -> marsRocket
             else -> picture(id)
         }
 }

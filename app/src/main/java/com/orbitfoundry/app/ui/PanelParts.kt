@@ -32,6 +32,7 @@ import com.orbitfoundry.app.R
 import com.orbitfoundry.sim.ActionEffect
 import com.orbitfoundry.sim.ActionProcessor
 import com.orbitfoundry.sim.BodyBudget
+import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.GameState
 import com.orbitfoundry.sim.Modernization
 import com.orbitfoundry.sim.NumberFormatMode
@@ -277,18 +278,24 @@ private fun EffectLines(
     }
 }
 
-/** Why the next level takes Helium-3, for a building on Earth that hasn't had any yet. */
+/** Why the next level takes something from a newer world, for a building that doesn't look like that world yet. */
 @Composable
-internal fun HeliumNote(
+internal fun NewLookNote(
     state: GameState,
     upgrade: SimInputEvent,
-    isModern: Boolean
+    look: BodyId,
+    source: BodyId?
 ) {
-    if (isModern || ResourceType.HELIUM3 !in ActionProcessor.costOf(state, upgrade)) return
+    val material = source?.takeIf { it > look }?.let { Modernization.materialOf(it) } ?: return
     val tokens = LocalOrbitColors.current
     val canGet = Modernization.isWithinReach(state, upgrade)
     Text(
-        text = stringResource(if (canGet) R.string.note_modern else R.string.note_needs_moon),
+        text =
+            stringResource(
+                if (canGet) R.string.note_new_look else R.string.note_needs_world,
+                stringResource(resourceNameRes(material)),
+                stringResource(worldInTextRes(source))
+            ),
         style = MaterialTheme.typography.labelMedium,
         color = if (canGet) tokens.balanced else tokens.warningAmber
     )

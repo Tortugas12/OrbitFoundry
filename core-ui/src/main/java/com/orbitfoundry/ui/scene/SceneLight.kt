@@ -24,13 +24,18 @@ interface SceneLight {
 
     val neighborWorld: BodyId
 
-    val hasAir: Boolean
+    /** Null without air: such a sky is always black. */
+    val sky: SkyColors?
+
+    /** Dust in the air, from 0 to 1. */
+    val haze: Float
+        get() = 0f
 
     val night: Float
         get() = 1f - brightness
 
     /** The land is only drawn anew when this changes, so it takes steps too small to notice. */
-    fun inSteps(): Int = (brightness * STEPS).toInt()
+    fun inSteps(): Int = (brightness * STEPS).toInt() + (haze * STEPS).toInt() * (STEPS + 1)
 
     private companion object {
         const val STEPS = 32
@@ -60,8 +65,8 @@ data class LunarLight(val phase: Float) : SceneLight {
     override val neighborWorld: BodyId
         get() = BodyId.EARTH
 
-    override val hasAir: Boolean
-        get() = false
+    override val sky: SkyColors?
+        get() = null
 
     companion object {
         const val SUNSET = 0.5f

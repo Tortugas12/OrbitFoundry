@@ -37,7 +37,8 @@ import com.orbitfoundry.sim.ProjectId
 import com.orbitfoundry.sim.ShuttleInFlight
 import com.orbitfoundry.sim.SimInputEvent
 import com.orbitfoundry.ui.canvas.ShipOnMap
-import com.orbitfoundry.ui.canvas.SkyLabels
+import com.orbitfoundry.ui.canvas.SkyNews
+import com.orbitfoundry.ui.canvas.SkyPlace
 import com.orbitfoundry.ui.canvas.drawSolarSystem
 import com.orbitfoundry.ui.canvas.rememberSceneClock
 import com.orbitfoundry.ui.scene.rememberJourneyArt
@@ -46,7 +47,7 @@ import com.orbitfoundry.ui.theme.resourceColor
 
 private const val CARD_SHARE = 0.5f
 
-/** What the satellite sees: home, the Moon, and worlds that are still out of reach. */
+/** What the satellite sees: home, the worlds the crew knows, and those that are still out of reach. */
 @Composable
 internal fun SolarSystemScreen(
     state: GameState,
@@ -94,25 +95,31 @@ private fun SolarMap(
     val art by rememberJourneyArt()
     val measurer = rememberTextMeasurer()
     val style = MaterialTheme.typography.labelMedium
-    val labels =
-        SkyLabels(
-            earth = stringResource(R.string.world_earth),
-            moon = stringResource(R.string.world_moon),
-            unknown = stringResource(R.string.world_unknown)
+    val names =
+        mapOf(
+            SkyPlace.EARTH to stringResource(R.string.world_earth),
+            SkyPlace.MOON to stringResource(R.string.world_moon),
+            SkyPlace.MARS to stringResource(R.string.world_mars),
+            SkyPlace.UNKNOWN to stringResource(R.string.world_unknown)
         )
-    val description = stringResource(R.string.solar_map_description)
-    val ships = state.shuttles.map { shipOnMap(it) }
-    val hasLanded = state.journey.isDone(ProjectId.MOON_LANDING)
+    val news =
+        SkyNews(
+            landed = state.bodies.values.filter { it.unlocked && it.id != BodyId.EARTH }.map { it.id }.toSet(),
+            knowsMars = state.journey.isKnown(ProjectId.MARS_LANDING),
+            ships = state.shuttles.map { shipOnMap(it) }
+        )
+    val description =
+        stringResource(if (news.knowsMars) R.string.solar_map_description_mars else R.string.solar_map_description)
     Box(modifier = modifier.clipToBounds()) {
         Canvas(modifier = Modifier.fillMaxSize().semantics { contentDescription = description }) {
-            drawSolarSystem(art, clock.seconds, hasLanded, ships, tokens) { place, spot ->
+            drawSolarSystem(art, clock.seconds, news, tokens) { place, spot ->
                 val text =
                     measurer.measure(
-                        text = labels.of(place),
+                        text = names.getValue(place),
                         style = style,
                         softWrap = false
                     )
-                val color = if (place.isReachable) tokens.onBackground else tokens.onSurfaceMuted
+                val color = if (place == SkyPlace.UNKNOWN) tokens.onSurfaceMuted else tokens.onBackground
                 val half = text.size.width / 2f
                 val x = (spot.x - half).coerceIn(0f, (size.width - text.size.width).coerceAtLeast(0f))
                 drawText(text, color, Offset(x, spot.y))
@@ -135,6 +142,5 @@ private fun SolarMap(
 
 private fun shipOnMap(shuttle: ShuttleInFlight): ShipOnMap {
     val flown = (1.0 - shuttle.remainingSec / shuttle.totalSec).toFloat()
-    val leavesEarth = shuttle.source == BodyId.EARTH
-    return ShipOnMap(if (leavesEarth) flown else 1f - flown, resourceColor(shuttle.resource))
+    return ShipOnMap(shuttle.source, shuttle.target, flown, resourceColor(shuttle.resource))
 }

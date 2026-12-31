@@ -10,7 +10,9 @@ data class NightOutlook(
     val made: Double,
     /** What the batteries add while they last. */
     val fromBatteries: Double,
-    val needed: Double
+    val needed: Double,
+    /** The bad hours are those of a storm instead of a night. */
+    val isStorm: Boolean = false
 )
 
 /** One hour of light, then one hour of dark, starting with the landing. Unlike on Earth the factory feels it. */
@@ -103,7 +105,8 @@ object Nights {
             groundwork = prepared / 2,
             made = night.powerProduced,
             fromBatteries = minOf(saved, missing),
-            needed = night.powerDemand
+            needed = night.powerDemand,
+            isStorm = Catalog.bodyDef(body.id).hasStorms
         )
     }
 

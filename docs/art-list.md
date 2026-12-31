@@ -84,8 +84,27 @@ where they are.
 The silo, Hull Shipyard, Fuel Refinery, Helium-3 Harvester, Battery Bank, Launch Pad and both sorters are in the game. The
 originals are in `art/moon/`. They also stand on Earth once a building there was raised with Helium-3.
 
+## 5. Mars
+
+Seven buildings came from the shelf: smelter, fab, fusion reactor, launch pad, extractor, radiator and solar array.
+Everything below is a **stand-in** (recolored Moon art) until the real picture replaces the file of the same name.
+
+| File | Picture |
+|---|---|
+| `bld_mars_common_silo.png` | Silo |
+| `bld_mars_hull_shipyard.png` | Hull Shipyard |
+| `bld_mars_fuel_refinery.png` | Fuel Refinery |
+| `bld_mars_battery_bank.png` | Battery Bank |
+| `bld_mars_silica_sifter.png` | Silica Sifter |
+| `bld_mars_wind_turbine.png` | Wind Turbine |
+| `bld_mars_robot_hub.png` | Robot Hub |
+| `bld_mars_helium3_harvester.png` | Helium-3 Harvester, stands on the Moon from level 11 on |
+| `belt_mars_sorter.png`, `belt_mars_sorter_closed.png` | Both sorters |
+| `prj_mars_ship.webp`, `prj_mars_lander.webp`, `ship_cargo_mars.webp` | Rocket, lander, cargo ship |
+| `planet_mars.webp`, `res_silica.png`, `prj_weather_mast.webp` | Mars, Silica, weather mast |
+
 ## Shelved
 
-`art/shelved/` holds the pictures for Mars, the Belt and Europa, the older backgrounds, and a few buildings from
+`art/shelved/` holds the pictures for the Belt and Europa, the originals of the first Mars buildings, the older backgrounds, and a few buildings from
 before version 3. They are not part of the app.
 The buildings return with their worlds.

@@ -59,6 +59,24 @@ private val MOON_PALETTE =
         floor = Color(0xFFD5DAE4)
     )
 
+private val MARS_PALETTE =
+    Palette(
+        far = Color(0xFFB9785A),
+        near = Color(0xFF9E5A3E),
+        groundTop = Color(0xFFD08A5E),
+        groundBottom = Color(0xFFA45A38),
+        plantDark = Color(0xFF7E4230),
+        plantLight = Color(0xFFC07A55),
+        floor = Color(0xFFE9C3A0)
+    )
+
+private fun paletteOf(bodyId: BodyId): Palette =
+    when (bodyId) {
+        BodyId.EARTH -> EARTH_PALETTE
+        BodyId.MOON -> MOON_PALETTE
+        BodyId.MARS -> MARS_PALETTE
+    }
+
 /** Each district has its own ground, so it can be recognized without reading its sign. */
 private val districtGround: Map<DistrictId, Pair<Color, Color>> =
     mapOf(
@@ -68,7 +86,11 @@ private val districtGround: Map<DistrictId, Pair<Color, Color>> =
         DistrictId.EARTH_SPACEPORT to (Color(0xFFCBD0D3) to Color(0xFF9AA2A8)),
         DistrictId.MOON_MARE to (Color(0xFF8C95A8) to Color(0xFF666F84)),
         DistrictId.MOON_WORKS to (Color(0xFFA3ABBB) to Color(0xFF7A8397)),
-        DistrictId.MOON_BRIGHT_RIDGE to (Color(0xFFE3E6EC) to Color(0xFFB7BECB))
+        DistrictId.MOON_BRIGHT_RIDGE to (Color(0xFFE3E6EC) to Color(0xFFB7BECB)),
+        DistrictId.MARS_DUNES to (Color(0xFFE2A468) to Color(0xFFB87443)),
+        DistrictId.MARS_CANYON to (Color(0xFFA5644B) to Color(0xFF7C4334)),
+        DistrictId.MARS_WINDY_RIM to (Color(0xFFDDB48F) to Color(0xFFB5835F)),
+        DistrictId.MARS_PORT to (Color(0xFFCDB2A2) to Color(0xFF9C7D6E))
     )
 
 /** Puts a color of the land into the light of the hour. */
@@ -81,6 +103,9 @@ private val sunlit = Tone(Color.White)
 
 private val nightHaze = Color(0xFF16203F)
 private const val HAZE = 0.6f
+private val stormDust = Color(0xFFD08A58)
+private const val DUST_FAR = 0.85f
+private const val DUST_NEAR = 0.45f
 private const val OUTLINE_STEPS = 144
 private const val GROUND_LAYERS = 9
 private const val OPEN_LAYER_ALPHA = 0.27f
@@ -101,12 +126,14 @@ fun DrawScope.drawTerrain(
     openDistricts: Set<DistrictId>,
     light: SceneLight
 ) {
-    val palette = if (bodyId == BodyId.EARTH) EARTH_PALETTE else MOON_PALETTE
+    val palette = paletteOf(bodyId)
     val tone = Tone(light.tint)
     // Far hills fade into the night sky behind them.
-    val far = lerp(tone.of(palette.far), nightHaze, HAZE * light.night)
+    val dust = tone.of(stormDust)
+    val far = lerp(lerp(tone.of(palette.far), nightHaze, HAZE * light.night), dust, DUST_FAR * light.haze)
+    val near = lerp(tone.of(palette.near), dust, DUST_NEAR * light.haze)
     drawRidge(layout, far, lift = 0.42f, wobble = 0.20f, waves = 1.6f, shift = 0.7f)
-    drawRidge(layout, tone.of(palette.near), lift = 0.16f, wobble = 0.13f, waves = 2.7f, shift = 2.1f)
+    drawRidge(layout, near, lift = 0.16f, wobble = 0.13f, waves = 2.7f, shift = 2.1f)
     val ground = Rect(0f, layout.horizonY, layout.size.width, layout.size.height)
     drawRect(
         brush =
@@ -220,7 +247,7 @@ private fun DrawScope.drawPlotMarks(
     val faint = 0.40f
     val line = 2f
     when (plot.id) {
-        DistrictId.EARTH_QUARRY, DistrictId.MOON_MARE ->
+        DistrictId.EARTH_QUARRY, DistrictId.MOON_MARE, DistrictId.MARS_DUNES ->
             for (ring in 1..TERRACES) {
                 val inset = 0.09f + ring * 0.13f
                 val step = plotOutline(plot, inset, roughness = 0.3f)
@@ -228,7 +255,7 @@ private fun DrawScope.drawPlotMarks(
                 translate(top = line) { drawPath(step, light.copy(alpha = faint), style = Stroke(line)) }
                 drawPath(step, shade.copy(alpha = faint), style = Stroke(line * 2f))
             }
-        DistrictId.EARTH_POWER_RIDGE, DistrictId.MOON_BRIGHT_RIDGE ->
+        DistrictId.EARTH_POWER_RIDGE, DistrictId.MOON_BRIGHT_RIDGE, DistrictId.MARS_WINDY_RIM ->
             for (ring in 1..TERRACES) {
                 val inset = 0.12f + ring * 0.16f
                 drawPath(
@@ -242,7 +269,7 @@ private fun DrawScope.drawPlotMarks(
             for (pad in plot.padIndices) drawFloor(layout.padCenters[pad], layout.padRadius, floor)
         }
     }
-    if (plot.id == DistrictId.EARTH_SPACEPORT) {
+    if (plot.id == DistrictId.EARTH_SPACEPORT || plot.id == DistrictId.MARS_PORT) {
         val dash = PathEffect.dashPathEffect(floatArrayOf(18f, 12f))
         val y = area.bottom - area.height * 0.09f
         val inset = area.width * 0.10f
@@ -323,7 +350,7 @@ private fun DrawScope.drawTufts(
     }
 }
 
-/** Trees on Earth, boulders on the Moon. Kept off open districts by being drawn before them. */
+/** Trees on Earth, boulders elsewhere. Kept off open districts by being drawn before them. */
 private fun DrawScope.drawPlants(
     area: Rect,
     count: Int,

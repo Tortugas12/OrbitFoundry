@@ -15,17 +15,42 @@ import com.orbitfoundry.sim.DeterministicRng
 import com.orbitfoundry.ui.canvas.drawWorld
 import com.orbitfoundry.ui.theme.DeepSpaceIndigoTokens
 
+/** The colors at one time of day, high up and near the horizon. */
+class SkyShade(
+    val top: Color,
+    val low: Color
+)
+
+/** What a sky with air looks like by day, at night, and at dawn and dusk. */
+class SkyColors(
+    val day: SkyShade,
+    val night: SkyShade,
+    val glow: SkyShade
+) {
+    internal companion object {
+        val EARTH =
+            SkyColors(
+                day = SkyShade(Color(0xFF4C9FD8), Color(0xFFB4E3F0)),
+                night = SkyShade(Color(0xFF070B1F), Color(0xFF24335F)),
+                glow = SkyShade(Color(0xFF5B5794), Color(0xFFF59A62))
+            )
+        val MARS =
+            SkyColors(
+                day = SkyShade(Color(0xFFC58A5E), Color(0xFFF2D3AC)),
+                night = SkyShade(Color(0xFF0E0A16), Color(0xFF3D2A3A)),
+                glow = SkyShade(Color(0xFF7D6470), Color(0xFF9DC4DC))
+            )
+    }
+}
+
+private const val DUST_IN_SKY = 0.82f
+private val dustHigh = Color(0xFF8F5233)
+private val dustLow = Color(0xFFD08A58)
 private const val STAR_SEED = 40127L
 private const val STARS = 40
 private const val MOON_BY_DAY = 0.35f
 private const val GLOW_IN_SKY = 0.8f
 private const val SUN_WITHOUT_AIR = 0.62f
-private val dayTop = Color(0xFF4C9FD8)
-private val dayLow = Color(0xFFB4E3F0)
-private val nightTop = Color(0xFF070B1F)
-private val nightLow = Color(0xFF24335F)
-private val glowTop = Color(0xFF5B5794)
-private val glowLow = Color(0xFFF59A62)
 private val airlessTop = Color(0xFF04060F)
 private val airlessLow = Color(0xFF2A3350)
 private val airlessNight = Color(0xFF111833)
@@ -40,7 +65,8 @@ fun DrawScope.drawSceneSky(
 ) {
     val sky = Size(layout.size.width, layout.horizonY + 1f)
     val radius = layout.horizonY * 0.15f
-    if (!light.hasAir) {
+    val colors = light.sky
+    if (colors == null) {
         fillSky(sky, airlessTop, lerp(airlessNight, airlessLow, light.brightness))
         drawStars(sky, strength = 1f)
         light.sun?.let { drawSun(sky.at(it), radius * SUN_WITHOUT_AIR, light) }
@@ -50,14 +76,19 @@ fun DrawScope.drawSceneSky(
     val glow = light.glow * GLOW_IN_SKY
     fillSky(
         sky,
-        lerp(lerp(nightTop, dayTop, light.brightness), glowTop, glow),
-        lerp(lerp(nightLow, dayLow, light.brightness), glowLow, glow)
+        lerp(lerp(colors.night.top, colors.day.top, light.brightness), colors.glow.top, glow),
+        lerp(lerp(colors.night.low, colors.day.low, light.brightness), colors.glow.low, glow)
     )
-    drawStars(sky, light.night)
+    drawStars(sky, light.night * (1f - light.haze))
     light.sun?.let { drawSun(sky.at(it), radius, light) }
     // Pale by day, bright at night.
     val strength = MOON_BY_DAY + (1f - MOON_BY_DAY) * light.night
     light.neighbor?.let { drawNeighbor(art, light.neighborWorld, sky.at(it), radius, strength) }
+    if (light.haze > 0f) {
+        val thick = DUST_IN_SKY * light.haze
+        val tone = Tone(light.tint)
+        fillSky(sky, tone.of(dustHigh).copy(alpha = thick), tone.of(dustLow).copy(alpha = thick))
+    }
 }
 
 private fun Size.at(share: Offset) = Offset(share.x * width, share.y * height)

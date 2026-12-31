@@ -50,25 +50,29 @@ object CheatCodes {
         val isStandard = state.difficulty == Difficulty.RELAXED
         val code = if (isStandard) text.filterNot { it.isWhitespace() }.uppercase() else ""
         val after =
-            when (code) {
-                "SPACEPORT" -> builtUp(state, BodyId.EARTH, earthPlan)
-                "LIFTOFF" ->
-                    withRoad(
-                        builtUp(state, BodyId.EARTH, earthPlan),
-                        ProjectId.SATELLITE
-                    ).let { readyFor(it, ProjectId.MOON_LANDING) }
-                "MOON" -> withRoad(builtUp(state, BodyId.EARTH, earthPlan), ProjectId.MOON_LANDING)
-                "FUSION" -> withFusion(state)
-                "MARS" -> onMars(state)
-                "ROBOTS" -> withRobots(state)
-                "FILL" -> onWorlds(state, ::filled)
-                "HOUR" -> hourLater(state, events)
-                else -> levelIn(code)?.let { level -> atLevel(state, level) } ?: state
+            when {
+                code == "HOUR" -> hourLater(state, events)
+                code in jumps -> jumps.getValue(code)(state)
+                else -> levelIn(code)?.let { atLevel(state, it) } ?: state
             }
         val worked = after != state
         events.add(if (worked) SimEmittedEvent.CodeWorked else rejected)
         return after
     }
+
+    private val jumps: Map<String, (GameState) -> GameState> =
+        mapOf(
+            "SPACEPORT" to { builtUp(it, BodyId.EARTH, earthPlan) },
+            "LIFTOFF" to {
+                val ready = withRoad(builtUp(it, BodyId.EARTH, earthPlan), ProjectId.SATELLITE)
+                readyFor(ready, ProjectId.MOON_LANDING)
+            },
+            "MOON" to { withRoad(builtUp(it, BodyId.EARTH, earthPlan), ProjectId.MOON_LANDING) },
+            "FUSION" to ::withFusion,
+            "MARS" to ::onMars,
+            "ROBOTS" to ::withRobots,
+            "FILL" to { onWorlds(it, ::filled) }
+        )
 
     private val rejected = SimEmittedEvent.ActionRejected(RejectionReason.UNKNOWN_CODE)
 

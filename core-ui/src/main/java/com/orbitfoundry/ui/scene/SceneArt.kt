@@ -17,12 +17,38 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.imageResource
+import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.ResourceType
 import com.orbitfoundry.ui.R
 import com.orbitfoundry.ui.theme.resourcePicture
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.lang.ref.WeakReference
+
+/** The silo and the sorters of one world. */
+private class SiloPictures(
+    @DrawableRes val silo: Int,
+    @DrawableRes val sorter: Int,
+    @DrawableRes val closedSorter: Int
+)
+
+private val siloPictures: Map<BodyId, SiloPictures> =
+    mapOf(
+        BodyId.EARTH to
+            SiloPictures(R.drawable.bld_earth_common_silo, R.drawable.belt_sorter, R.drawable.belt_sorter_closed),
+        BodyId.MOON to
+            SiloPictures(
+                R.drawable.bld_moon_common_silo,
+                R.drawable.belt_moon_sorter,
+                R.drawable.belt_moon_sorter_closed
+            ),
+        BodyId.MARS to
+            SiloPictures(
+                R.drawable.bld_mars_common_silo,
+                R.drawable.belt_mars_sorter,
+                R.drawable.belt_mars_sorter_closed
+            )
+    )
 
 /** The pictures that a world uses apart from its buildings: the silo, the belts, what they carry and the drone. */
 class SceneArt internal constructor(
@@ -45,21 +71,21 @@ class SceneArt internal constructor(
             ShaderBrush(ImageShader(picture, TileMode.Repeated, TileMode.Clamp))
 
         /** Kept while something still shows it, so that a world seen a moment ago is there at once. */
-        internal val decoded = mutableMapOf<Boolean, WeakReference<SceneArt>>()
+        internal val decoded = mutableMapOf<BodyId, WeakReference<SceneArt>>()
 
         internal fun load(
             context: Context,
-            isModern: Boolean
+            look: BodyId
         ): SceneArt {
             fun picture(
                 @DrawableRes id: Int
             ) = ImageBitmap.imageResource(context.resources, id)
+            val pictures = siloPictures.getValue(look)
             return SceneArt(
-                silo = picture(if (isModern) R.drawable.bld_moon_common_silo else R.drawable.bld_earth_common_silo),
+                silo = picture(pictures.silo),
                 drone = picture(R.drawable.drone_builder),
-                sorter = picture(if (isModern) R.drawable.belt_moon_sorter else R.drawable.belt_sorter),
-                closedSorter =
-                    picture(if (isModern) R.drawable.belt_moon_sorter_closed else R.drawable.belt_sorter_closed),
+                sorter = picture(pictures.sorter),
+                closedSorter = picture(pictures.closedSorter),
                 cargo = ResourceType.entries.associateWith { picture(resourcePicture(it)) },
                 rails = picture(R.drawable.belt_rails),
                 tread = picture(R.drawable.belt_tread)
@@ -70,15 +96,15 @@ class SceneArt internal constructor(
 
 /**
  * Decodes the pictures off the main thread. Null until they are ready. The sorters are built along with the silo, so
- * they look as modern as it does.
+ * they look like it.
  */
 @Composable
-fun rememberSceneArt(isModern: Boolean): State<SceneArt?> {
+fun rememberSceneArt(look: BodyId): State<SceneArt?> {
     val context = LocalContext.current
-    return produceState(SceneArt.decoded[isModern]?.get(), context, isModern) {
-        val art = SceneArt.decoded[isModern]?.get()
-        value = art ?: withContext(Dispatchers.IO) { SceneArt.load(context, isModern) }
-        SceneArt.decoded[isModern] = WeakReference(value)
+    return produceState(SceneArt.decoded[look]?.get(), context, look) {
+        val art = SceneArt.decoded[look]?.get()
+        value = art ?: withContext(Dispatchers.IO) { SceneArt.load(context, look) }
+        SceneArt.decoded[look] = WeakReference(value)
     }
 }
 

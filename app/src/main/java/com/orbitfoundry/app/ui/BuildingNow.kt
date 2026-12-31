@@ -21,6 +21,7 @@ import com.orbitfoundry.app.R
 import com.orbitfoundry.sim.ActionEffect
 import com.orbitfoundry.sim.BuildingReport
 import com.orbitfoundry.sim.Change
+import com.orbitfoundry.sim.NightOutlook
 import com.orbitfoundry.sim.NumberFormatMode
 import com.orbitfoundry.sim.NumberFormatter
 import com.orbitfoundry.sim.OverdriveReach
@@ -53,6 +54,7 @@ internal fun BuildingStats(
             power(R.string.now_uses, now.powerUsed, after.powerUsed, mode, moreIsBetter = false) +
             energy(now.storage, after.storage, mode) +
             amount(R.string.now_carries, now.cargo, after.cargo, mode) +
+            help(now.help, after.help) +
             amount(R.string.now_cools, now.cooling, after.cooling, mode) +
             heat(now.temperature, after.temperature, settings)
     val shown = if (onlyChanges) lines.filter { it.isChange } else lines
@@ -108,7 +110,7 @@ internal fun SpeedChanges(effect: ActionEffect) {
     val planet = stringResource(R.string.now_planet_speed)
     val night =
         effect.night?.let {
-            speed(stringResource(R.string.night_speed), Change(it.before.speed, it.after.speed))
+            speed(hardTimesLabel(it.after), Change(it.before.speed, it.after.speed))
         }
     val lines =
         listOfNotNull(speed(planet, effect.power), night) +
@@ -136,6 +138,22 @@ internal fun PushStats(change: PushChange) {
 private fun reachText(reach: OverdriveReach): String {
     val districts = pluralStringResource(R.plurals.push_districts, reach.districts, reach.districts)
     return stringResource(R.string.push_reach, districts, NumberFormatter.formatDuration(reach.seconds.toLong()))
+}
+
+@Composable
+internal fun hardTimesLabel(outlook: NightOutlook): String =
+    stringResource(if (outlook.isStorm) R.string.storm_speed else R.string.night_speed)
+
+/** What a Robot Hub adds to the factories in its reach. */
+@Composable
+private fun help(
+    before: Double,
+    after: Double
+): List<StatLine> {
+    if (before <= 0.0 && after <= 0.0) return emptyList()
+    val label = stringResource(R.string.now_helps)
+    val old = "+" + NumberFormatter.formatPercent(before)
+    return listOf(StatLine(label, old, "+" + NumberFormatter.formatPercent(after), after > before))
 }
 
 /** What a battery holds. */

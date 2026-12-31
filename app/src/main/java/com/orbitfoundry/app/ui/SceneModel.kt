@@ -1,5 +1,6 @@
 package com.orbitfoundry.app.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.ImageBitmap
@@ -30,13 +31,16 @@ import com.orbitfoundry.sim.Projects
 import com.orbitfoundry.sim.ResourceType
 import com.orbitfoundry.sim.StatusHealth
 import com.orbitfoundry.sim.ThrottleCalculator
+import com.orbitfoundry.sim.Weather
 import com.orbitfoundry.ui.components.ThermometerReading
 import com.orbitfoundry.ui.scene.BuildingPictures
 import com.orbitfoundry.ui.scene.BuildingView
+import com.orbitfoundry.ui.scene.Camp
 import com.orbitfoundry.ui.scene.CargoFlight
 import com.orbitfoundry.ui.scene.DayLight
 import com.orbitfoundry.ui.scene.DistrictView
 import com.orbitfoundry.ui.scene.LunarLight
+import com.orbitfoundry.ui.scene.MarsLight
 import com.orbitfoundry.ui.scene.ProjectSite
 import com.orbitfoundry.ui.scene.SceneLight
 import com.orbitfoundry.ui.scene.SceneView
@@ -48,6 +52,7 @@ import kotlin.math.ceil
 private const val TEN = 10
 private const val SECONDS_PER_MINUTE = 60.0
 private const val TENS_PER_HOUR = 6
+private const val GATHERING_SEC = 25.0
 
 /** What a pad is called in tooltips and by screen readers. */
 internal data class PadLabel(
@@ -84,7 +89,7 @@ internal fun buildSceneView(
                         uiState.gameState,
                         body,
                         pad,
-                        pictures.of(it, Modernization.isModern(pad, body.id)),
+                        pictures.of(it, Modernization.lookOf(pad, body.id)),
                         activity[pad.index] ?: 0.0
                     )
                 }
@@ -115,14 +120,25 @@ internal fun buildSceneView(
         isMoving = uiState.movingFromPad != null,
         site = projectSite(uiState.gameState).takeIf { body.id == BodyId.EARTH },
         ships = shipsNear(body, uiState.gameState),
-        hasLander = body.id != BodyId.EARTH
+        camp = campOn(body.id, uiState.gameState)
     )
 }
 
-/** The road to the Moon comes first. A side project stands there while the road waits for an idea. */
+private fun campOn(
+    world: BodyId,
+    state: GameState
+): Camp? {
+    if (world == BodyId.EARTH) return null
+    val mast = state.journey.projects[ProjectId.WEATHER_MAST]?.takeIf { world == BodyId.MARS }
+    val total = Projects.def(ProjectId.WEATHER_MAST).deliveries.size
+    return Camp(world, mast?.let { it.delivered.toFloat() / total })
+}
+
+/** The road into space comes first. A side project stands there while the road waits for an idea. */
 internal fun projectSite(state: GameState): ProjectSite? {
     val open = ProjectId.entries.filter { state.journey.isKnown(it) && !state.journey.isDone(it) }
-    val shown = Projects.current(state) ?: open.firstOrNull() ?: return null
+    val atHome = open.firstOrNull { Projects.def(it).district.bodyId == BodyId.EARTH }
+    val shown = Projects.current(state, BodyId.EARTH) ?: atHome ?: return null
     return ProjectSite(shown, state.journey.projects.getValue(shown).delivered)
 }
 
@@ -145,7 +161,7 @@ private fun siloView(body: BodyState): BuildingView {
         version = silo.version,
         hasOpenChoice = CommonSilo.canPickVersion(silo) && silo.version == null,
         isRefitting = silo.isRefitting,
-        isModern = Modernization.isModern(body)
+        look = Modernization.lookOf(body)
     )
 }
 
@@ -169,7 +185,7 @@ private fun buildingView(
         version = pad.version,
         hasOpenChoice = Evolutions.openChoice(state, pad) != null,
         isRefitting = pad.isRefitting,
-        isModern = Modernization.isModern(pad, body.id)
+        look = Modernization.lookOf(pad, body.id)
     )
 }
 
@@ -186,20 +202,38 @@ internal fun rememberSceneView(
     val temperatures = budget.districts.mapValues { temperatureText(it.value.temperature, unit) }
     val view =
         remember(uiState, pictures, names, temperatures) { buildSceneView(uiState, names, temperatures, pictures) }
-    val hasNights = Catalog.bodyDef(body.id).hasNights
-    val sign = if (hasNights) sunText(body, state) else dateText(GameClock.of(state.simTimeSec))
+    val sign =
+        when {
+            Catalog.bodyDef(body.id).hasNights -> sunText(body, state)
+            Weather.isStorm(body, state) -> stormText(R.string.storm_ends_in, body, state)
+            Catalog.bodyDef(body.id).hasStorms && Weather.hasForecast(state) ->
+                stormText(R.string.storm_in, body, state)
+            else -> dateText(GameClock.of(state.simTimeSec))
+        }
     return view.copy(dateText = sign)
 }
 
-private fun sceneLight(
+internal fun sceneLight(
     body: BodyState,
     state: GameState
-): SceneLight =
-    if (Catalog.bodyDef(body.id).hasNights) {
-        LunarLight((Nights.phaseSec(body, state) / Nights.CYCLE_SEC).toFloat())
-    } else {
-        DayLight(GameClock.of(state.simTimeSec).hour.toFloat())
+): SceneLight {
+    val hour = GameClock.of(state.simTimeSec).hour.toFloat()
+    return when (body.id) {
+        BodyId.EARTH -> DayLight(hour)
+        BodyId.MOON -> LunarLight((Nights.phaseSec(body, state) / Nights.CYCLE_SEC).toFloat())
+        BodyId.MARS -> MarsLight(hour, haze = dustIn(body, state))
     }
+}
+
+/** A storm gathers and settles again within a few seconds. */
+private fun dustIn(
+    body: BodyState,
+    state: GameState
+): Float {
+    if (!Weather.isStorm(body, state)) return 0f
+    val left = Weather.changesInSec(body, state)
+    return (minOf(left, Weather.STORM_SEC - left) / GATHERING_SEC).coerceIn(0.0, 1.0).toFloat()
+}
 
 /** The ships that have just left this world and those that are about to land. Each keeps to one Launch Pad. */
 internal fun shipsNear(
@@ -226,6 +260,13 @@ private fun sunText(
     val minutes = ceil(Nights.changesInSec(body, state) / SECONDS_PER_MINUTE).toInt()
     return stringResource(if (Nights.isDark(body, state)) R.string.sunrise_in else R.string.sunset_in, minutes)
 }
+
+@Composable
+private fun stormText(
+    @StringRes text: Int,
+    body: BodyState,
+    state: GameState
+): String = stringResource(text, ceil(Weather.changesInSec(body, state) / SECONDS_PER_MINUTE).toInt())
 
 /** The minutes go by in tens, so that the sign doesn't flicker. */
 @Composable
@@ -277,4 +318,4 @@ internal fun sceneLabels(
 /** The pictures that a world needs as it is now. */
 @Composable
 internal fun rememberPictures(body: BodyState): BuildingPictures =
-    rememberBuildingPictures(body.id, body.pads.any { Modernization.isModern(it, body.id) })
+    rememberBuildingPictures(body.pads.map { Modernization.lookOf(it, body.id) }.toSet() + body.id)

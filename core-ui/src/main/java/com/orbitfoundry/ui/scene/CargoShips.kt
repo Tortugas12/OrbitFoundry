@@ -100,13 +100,31 @@ private const val STEAM_ENDS = 6f
 private const val STEAM_WIDTH = 0.7f
 
 /** Where the hatch is on each ship, and how big the goods on it are in shares of the ship's height. */
-private val earthHatch = Offset(0.5f, 0.60f)
-private val moonHatch = Offset(0.5f, 0.57f)
+private class CargoShip(
+    picture: JourneyPicture,
+    val hatch: Offset
+) {
+    val pieces = listOf(ArtPiece(picture, height = 1f))
+}
+
 private const val CARGO_SIZE = 0.21f
-private val earthShip = listOf(ArtPiece(JourneyPicture.EARTH_SHIP, height = 1f))
-private val moonShip = listOf(ArtPiece(JourneyPicture.MOON_SHIP, height = 1f))
-internal val moonDustCloud = Color(0xFFC9CFDB)
-internal val rocketSteam = Color(0xFFF4F6FA)
+private val cargoShips: Map<BodyId, CargoShip> =
+    mapOf(
+        BodyId.EARTH to CargoShip(JourneyPicture.EARTH_SHIP, Offset(0.5f, 0.60f)),
+        BodyId.MOON to CargoShip(JourneyPicture.MOON_SHIP, Offset(0.5f, 0.57f)),
+        BodyId.MARS to CargoShip(JourneyPicture.MARS_SHIP, Offset(0.5f, 0.57f))
+    )
+private val moonDustCloud = Color(0xFFC9CFDB)
+private val marsDustCloud = Color(0xFFDFA379)
+private val rocketSteam = Color(0xFFF4F6FA)
+
+/** What an engine stirs up near the ground. */
+internal fun cloudOn(world: BodyId): Color =
+    when (world) {
+        BodyId.EARTH -> rocketSteam
+        BodyId.MOON -> moonDustCloud
+        BodyId.MARS -> marsDustCloud
+    }
 
 /** Where a ship stands on this world: on its Launch Pad, or else where the first one landed. */
 internal fun shipPlace(
@@ -133,18 +151,23 @@ internal fun DrawScope.drawCargoShips(
         val ground = shipPlace(layout, ship.pad, SHIP_SIZE)
         val frame = ground.translate(Offset(0f, -rise * ground.bottom))
         val flame = CargoFlight.flame(ship)
-        val pieces = if (ship.from == BodyId.EARTH) earthShip else moonShip
+        val look = cargoShips.getValue(ship.from)
         if (flame > 0f) {
             val nearGround = (1f - rise * STEAM_ENDS).coerceIn(0f, 1f) * flame
-            val color = if (world == BodyId.EARTH) rocketSteam else moonDustCloud
-            if (nearGround > 0f) drawSteam(1f - nearGround / 2f, ground.bottomCenter, ground.width * STEAM_WIDTH, color)
-            drawJets(art, pieces, frame, flame, seconds)
+            if (nearGround > 0f) {
+                drawSteam(
+                    1f - nearGround / 2f,
+                    ground.bottomCenter,
+                    ground.width * STEAM_WIDTH,
+                    cloudOn(world)
+                )
+            }
+            drawJets(art, look.pieces, frame, flame, seconds)
         }
-        for (piece in pieces) drawPiece(art, piece, frame, strength)
-        val hatch = if (ship.from == BodyId.EARTH) earthHatch else moonHatch
+        for (piece in look.pieces) drawPiece(art, piece, frame, strength)
         val side = frame.height * CARGO_SIZE
         tools.art?.cargo?.get(ship.cargo)?.let {
-            drawPicture(it, frame.spot(hatch.x, hatch.y), Size(side, side), strength)
+            drawPicture(it, frame.spot(look.hatch.x, look.hatch.y), Size(side, side), strength)
         }
     }
 }

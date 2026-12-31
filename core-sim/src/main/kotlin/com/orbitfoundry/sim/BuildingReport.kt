@@ -21,7 +21,9 @@ data class BuildingReport(
     /** For a battery, the energy it can hold. */
     val storage: Double = 0.0,
     /** For a Launch Pad, what one ship carries. */
-    val cargo: Double = 0.0
+    val cargo: Double = 0.0,
+    /** For a Robot Hub, how much more the factories in reach make. */
+    val help: Double = 0.0
 ) {
     companion object {
         private const val NEARLY = 0.99
@@ -64,7 +66,8 @@ data class BuildingReport(
                         else -> WaitReason.MATERIALS
                     },
                 storage = load.storage,
-                cargo = Shipping.cargoOf(body, pad)
+                cargo = Shipping.cargoOf(body, pad),
+                help = DistrictLinks.helpOf(body, pad)
             )
         }
 

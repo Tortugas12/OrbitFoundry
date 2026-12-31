@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import com.orbitfoundry.sim.BodyId
+import com.orbitfoundry.sim.ProjectId
 import com.orbitfoundry.ui.canvas.drawWorld
 import com.orbitfoundry.ui.theme.DeepSpaceIndigoTokens
 import kotlin.math.PI
@@ -30,20 +31,23 @@ fun crewShipPlace(
     pad: Int?
 ): Rect = shipPlace(layout, pad, CRAFT_SIZE)
 
-/** It takes a rocket to leave Earth. Everywhere else the lander is strong enough. */
-private fun craftFrom(world: BodyId): List<ArtPiece> =
-    if (world == BodyId.EARTH) ProjectArt.moonRocket else ProjectArt.lander
+/** Where the crew comes from and where it goes. */
+data class Trip(
+    val from: BodyId,
+    val to: BodyId
+)
 
-/** The ship of a liftoff or a landing, in scene dp. [world] is the one that the shot shows. */
+/** The ship of a liftoff or a landing, in scene dp. */
 fun DrawScope.drawCrewShip(
     art: JourneyArt,
     film: VoyageFilm,
     moment: VoyageMoment,
-    world: BodyId,
+    trip: Trip,
     ground: Rect,
     seconds: Float
 ) {
-    val pieces = if (moment.stage == VoyageStage.LIFTOFF) craftFrom(world) else ProjectArt.lander
+    val isLeaving = moment.stage == VoyageStage.LIFTOFF
+    val pieces = if (isLeaving) ProjectArt.craft(trip.from, trip.to) else ProjectArt.lander(trip.from, trip.to)
     val high = film.height(moment)
     val flame = film.flame(moment)
     val craft = ground.translate(Offset(0f, -high * ground.bottom))
@@ -51,7 +55,7 @@ fun DrawScope.drawCrewShip(
     for (piece in table) drawPiece(art, piece, ground)
     val nearGround = (1f - high * 5f).coerceIn(0f, 1f) * flame
     if (nearGround > 0f) {
-        val cloud = if (world == BodyId.EARTH) rocketSteam else moonDustCloud
+        val cloud = cloudOn(if (isLeaving) trip.from else trip.to)
         drawSteam(1f - nearGround / 2f, ground.bottomCenter, ground.width, cloud)
     }
     if (flame > 0f) {
@@ -66,8 +70,7 @@ fun DrawScope.drawCrewShip(
 /** The way through space: the old world falls back, the new one comes closer. [size] is in dp. */
 fun DrawScope.drawCrossing(
     art: JourneyArt,
-    from: BodyId,
-    to: BodyId,
+    trip: Trip,
     moment: VoyageMoment,
     size: Size,
     seconds: Float
@@ -80,30 +83,30 @@ fun DrawScope.drawCrossing(
     val sun = Offset(-size.width, -size.height)
     val left = Offset(size.width * (0.16f - 0.18f * eased), size.height * (0.88f + 0.10f * eased))
     val leftRadius = short * (0.34f - 0.22f * eased)
-    drawWorld(art, from, left, leftRadius, sun)
+    drawWorld(art, trip.from, left, leftRadius, sun)
     val goal = Offset(size.width * (0.84f - 0.06f * eased), size.height * (0.18f + 0.06f * eased))
     val goalRadius = short * (0.07f + 0.26f * eased)
-    drawWorld(art, to, goal, goalRadius, sun)
+    drawWorld(art, trip.to, goal, goalRadius, sun)
     val start = Offset(size.width * 0.34f, size.height * 0.66f)
     val end = Offset(size.width * 0.60f, size.height * 0.42f)
     val spot = Offset(start.x + (end.x - start.x) * eased, start.y + (end.y - start.y) * eased)
     val side = short * (0.24f - 0.08f * eased)
     val way = 48f
     val frame = Rect(spot - Offset(side / 2f, side / 2f), Size(side, side))
-    rotate(way, spot) { drawTraveller(art, from, part, frame, seconds) }
+    rotate(way, spot) { drawTraveller(art, trip, part, frame, seconds) }
 }
 
 /** Halfway the rocket drops its boosters, and later the lander goes on by itself. */
 private fun DrawScope.drawTraveller(
     art: JourneyArt,
-    from: BodyId,
+    trip: Trip,
     part: Float,
     frame: Rect,
     seconds: Float
 ) {
     val dropped = 0.35f
     val alone = 0.70f
-    val pieces = if (part < alone) craftFrom(from) else ProjectArt.lander
+    val pieces = if (part < alone) ProjectArt.craft(trip.from, trip.to) else ProjectArt.lander(trip.from, trip.to)
     val (boosters, others) = pieces.filter { !it.staysOnGround }.partition { it.isBooster }
     val falling = ((part - dropped) / (alone - dropped)).coerceIn(0f, 1f)
     val thrust = 0.8f
@@ -132,14 +135,25 @@ private fun DrawScope.drawPassingStars(
     }
 }
 
-/** The lander on its feet, and the flag beside it, in light of the color [tint]. */
+/** Where the crew first landed: the lander on its feet, the flag beside it, and on Mars the weather mast. */
+data class Camp(
+    val world: BodyId,
+    /** How much of the mast stands. Null before anybody has thought of one. */
+    val mast: Float? = null
+)
+
 internal fun DrawScope.drawCamp(
     art: JourneyArt,
+    camp: Camp,
     ground: Rect,
     tint: Color
 ) {
+    camp.mast?.let {
+        val place = ground.translate(Offset(-ground.width * 0.62f, 0f))
+        drawUnfinished(art, ProjectArt.picture(ProjectId.WEATHER_MAST), place, it, tint)
+    }
     val filter = ColorFilter.tint(tint, BlendMode.Modulate)
-    for (piece in ProjectArt.lander) drawPiece(art, piece, ground, filter = filter)
+    for (piece in ProjectArt.lander(BodyId.EARTH, camp.world)) drawPiece(art, piece, ground, filter = filter)
     drawFlag(art, ground, filter = filter)
 }
 

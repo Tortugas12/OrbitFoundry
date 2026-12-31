@@ -76,8 +76,9 @@ internal fun DrawScope.drawWork(
         ModuleType.FUEL_REFINERY -> drawFlare(frame, moment, extra)
         ModuleType.SOLAR_ARRAY -> drawGlint(frame, moment, extra)
         ModuleType.RADIATOR_FIN -> drawWarmAir(frame, moment, extra)
-        ModuleType.LAUNCH_PAD, ModuleType.HELIUM3_HARVESTER, ModuleType.BATTERY_BANK, ModuleType.FUSION_REACTOR, null ->
-            Unit
+        ModuleType.LAUNCH_PAD, null -> Unit
+        // They come from newer worlds and look the same everywhere.
+        else -> drawLitWork(building, moment, frame)
     }
 }
 

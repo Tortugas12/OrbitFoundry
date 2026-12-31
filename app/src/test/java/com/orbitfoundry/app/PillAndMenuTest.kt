@@ -199,11 +199,11 @@ class PillAndMenuTest {
         val pads = earth.pads.map { if (it.index == 1) it.copy(level = 10) else it }
         val rich = ResourceType.entries.associateWith { 1e6 }
         val ready = start.withBody(earth.copy(pads = pads, stockpiles = rich))
-        assertFalse(checkNotNull(scene(ready).buildings[1]).isModern)
+        assertEquals(BodyId.EARTH, checkNotNull(scene(ready).buildings[1]).look)
         val raised = scene(ready.act(SimInputEvent.UpgradeModule(BodyId.EARTH, 1)))
-        assertTrue(checkNotNull(raised.buildings[1]).isModern)
-        assertFalse(checkNotNull(raised.buildings[2]).isModern)
-        assertFalse(raised.silo.isModern)
+        assertEquals(BodyId.MOON, checkNotNull(raised.buildings[1]).look)
+        assertEquals(BodyId.EARTH, checkNotNull(raised.buildings[2]).look)
+        assertEquals(BodyId.EARTH, raised.silo.look)
     }
 
     @Test

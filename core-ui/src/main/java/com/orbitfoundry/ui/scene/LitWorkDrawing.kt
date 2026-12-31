@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.ModuleType
 import kotlin.math.PI
 import kotlin.math.floor
@@ -12,8 +13,9 @@ import kotlin.math.sin
 private const val PEAK = 4f
 private const val FULL_TURN = (2.0 * PI).toFloat()
 private val moonDust = Color(0xFFDDE2EC)
+private val marsDust = Color(0xFFE09A66)
 
-/** The lights on the pictures of the Moon: where they are and how far they reach, in shares of the picture's sides. */
+/** A light on a picture: where it is and how far it reaches, in shares of the picture's sides. */
 private class Light(
     val x: Float,
     val y: Float,
@@ -21,6 +23,8 @@ private class Light(
     val color: Color = coolLight
 )
 
+private val amberLight = Color(0xFFFFB347)
+private val silicaLight = Color(0xFFFFE39A)
 private val heliumLight = Color(0xFFC77DFF)
 
 private val oreFoot = Offset(0.49f, 0.80f)
@@ -67,24 +71,52 @@ private val moonLights: Map<ModuleType, List<Light>> =
             )
     )
 
-/** Without air there is no smoke, so the machines on the Moon show with their lights that they work. */
-internal fun DrawScope.drawMoonWork(
+/** Pictures that were made for Mars. What isn't here has its lights where the one of the Moon has them. */
+private val marsLights: Map<ModuleType, List<Light>> =
+    mapOf(
+        ModuleType.ORE_EXTRACTOR to listOf(Light(0.50f, 0.28f, 0.20f), Light(0.50f, 0.08f, 0.10f)),
+        ModuleType.ALLOY_SMELTER to
+            listOf(Light(0.42f, 0.56f, 0.18f), Light(0.31f, 0.11f, 0.08f), Light(0.68f, 0.11f, 0.08f)),
+        ModuleType.COMPONENT_FAB to listOf(Light(0.50f, 0.49f, 0.24f)),
+        ModuleType.FUSION_REACTOR to listOf(Light(0.49f, 0.42f, 0.24f), Light(0.49f, 0.69f, 0.16f)),
+        ModuleType.SOLAR_ARRAY to listOf(Light(0.49f, 0.28f, 0.10f)),
+        ModuleType.RADIATOR_FIN to listOf(Light(0.43f, 0.45f, 0.14f), Light(0.57f, 0.45f, 0.14f)),
+        ModuleType.LAUNCH_PAD to listOf(Light(0.61f, 0.71f, 0.14f)),
+        ModuleType.SILICA_SIFTER to listOf(Light(0.67f, 0.275f, 0.20f, silicaLight)),
+        ModuleType.WIND_TURBINE to listOf(Light(0.49f, 0.68f, 0.16f)),
+        ModuleType.ROBOT_HUB to listOf(Light(0.50f, 0.58f, 0.20f))
+    ).mapValues { (_, lights) -> lights.map { it.inAmber() } }
+
+private fun Light.inAmber() = Light(x, y, reach, if (color == coolLight) amberLight else color)
+
+private fun lightsOf(building: BuildingView): List<Light> {
+    val moon = moonLights[building.type]
+    val mars = marsLights[building.type]
+    return when {
+        building.look != BodyId.MARS && moon != null -> moon
+        mars != null -> mars
+        else -> (moon ?: listOf(beacon)).map { it.inAmber() }
+    }
+}
+
+/** Without air there is no smoke, so the machines on newer worlds show with their lights that they work. */
+internal fun DrawScope.drawLitWork(
     building: BuildingView,
     moment: WorkMoment,
     frame: Rect
 ) {
     if (moment.pace < SLOWEST_SHOWN) return
-    for (light in moonLights[building.type] ?: listOf(beacon)) {
+    for (light in lightsOf(building)) {
         drawBeat(frame.spot(light.x, light.y), frame, moment, light)
     }
-    if (building.type == ModuleType.ORE_EXTRACTOR) drawThrownDust(frame.spot(oreFoot.x, oreFoot.y), frame, moment)
-    if (building.type == ModuleType.HELIUM3_HARVESTER) {
-        drawThrownDust(
-            frame.spot(heliumFoot.x, heliumFoot.y),
-            frame,
-            moment
-        )
-    }
+    val foot =
+        when (building.type) {
+            ModuleType.ORE_EXTRACTOR -> oreFoot
+            ModuleType.HELIUM3_HARVESTER, ModuleType.SILICA_SIFTER -> heliumFoot
+            else -> return
+        }
+    val grain = if (building.look == BodyId.MARS) marsDust else moonDust
+    drawThrownDust(frame.spot(foot.x, foot.y), frame, moment, grain)
 }
 
 private fun DrawScope.drawBeat(
@@ -103,7 +135,8 @@ private fun DrawScope.drawBeat(
 private fun DrawScope.drawThrownDust(
     foot: Offset,
     frame: Rect,
-    moment: WorkMoment
+    moment: WorkMoment,
+    color: Color
 ) {
     val grains = 9
     for (nth in 0 until grains) {
@@ -115,6 +148,6 @@ private fun DrawScope.drawThrownDust(
         val arc = PEAK * progress * (1f - progress)
         val spot = foot + Offset(away * progress * frame.width, -height * arc * frame.height)
         val alpha = 0.75f * moment.pace * (1f - progress * progress)
-        drawCircle(moonDust.copy(alpha = alpha), frame.width * GRAIN, spot)
+        drawCircle(color.copy(alpha = alpha), frame.width * GRAIN, spot)
     }
 }

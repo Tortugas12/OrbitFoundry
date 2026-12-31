@@ -23,6 +23,14 @@
   <string name="district_works_desc">Level ground for everything that has to be built up here.</string>
   <string name="district_bright_ridge">Bright Ridge</string>
   <string name="district_bright_ridge_desc">A crater rim that the Sun almost never leaves.</string>
+  <string name="district_dunes">Dunes</string>
+  <string name="district_dunes_desc">Red sand full of iron, and the wind brings something finer.</string>
+  <string name="district_canyon">Canyon</string>
+  <string name="district_canyon_desc">High walls and firm rock, as if it had been waiting for a factory.</string>
+  <string name="district_windy_rim">Windy Rim</string>
+  <string name="district_windy_rim_desc">The edge of the canyon, where the air never stands still.</string>
+  <string name="district_port">Red Port</string>
+  <string name="district_port_desc">The flattest ground around, once the dust has been swept off.</string>
   <string name="district_pads">%1$d building spots</string>
   <string name="district_pads_free">%1$d of %2$d spots free</string>
   <string name="district_fits">Bonus of %1$s here for: %2$s</string>
@@ -37,6 +45,7 @@
   <string name="res_hulls">Hulls</string>
   <string name="res_fuel">Fuel</string>
   <string name="res_helium3">Helium-3</string>
+  <string name="res_silica">Silica</string>
 
   <!-- Buildings -->
   <string name="mod_ore_extractor">Ore Extractor</string>
@@ -58,9 +67,15 @@
   <string name="mod_helium3_harvester">Helium-3 Harvester</string>
   <string name="mod_helium3_harvester_desc">Sifts Helium-3 out of the dust. There is none on Earth.</string>
   <string name="mod_battery_bank">Battery Bank</string>
-  <string name="mod_battery_bank_desc">Saves the power left over by day and gives it back in the dark.</string>
+  <string name="mod_battery_bank_desc">Saves the power left over and gives it back when there is too little.</string>
   <string name="mod_fusion_reactor">Fusion Reactor</string>
   <string name="mod_fusion_reactor_desc">Burns a little Helium-3 and makes a lot of power, day and night. Runs low without it.</string>
+  <string name="mod_silica_sifter">Silica Sifter</string>
+  <string name="mod_silica_sifter_desc">Catches Silica from the wind. A little in calm air, a lot in a dust storm.</string>
+  <string name="mod_wind_turbine">Wind Turbine</string>
+  <string name="mod_wind_turbine_desc">Makes power, day and night, and cools its district a little. Weak in the thin air of Mars, but strong in a storm.</string>
+  <string name="mod_robot_hub">Robot Hub</string>
+  <string name="mod_robot_hub_desc">Its robots help every factory in the district to make more. A second hub in reach adds nothing.</string>
 
   <!-- Scene -->
   <string name="pad_empty">Empty spot</string>
@@ -99,6 +114,7 @@
   <string name="problem_storage">%1$s need more storage space</string>
   <string name="problem_no_space">No storage space for %1$s</string>
   <string name="problem_dark">The dark is slowing everything down</string>
+  <string name="problem_storm">The storm is slowing everything down</string>
   <string name="advice_space">Open the silo to make room</string>
   <string name="advice_build">Build a %1$s</string>
   <string name="advice_upgrade">Upgrade the %1$s</string>
@@ -147,6 +163,7 @@
   <string name="tag_suggested">Helps your goal</string>
   <string name="tag_fits">Fits here +%1$s</string>
   <string name="tag_fed_by">Fed by %1$s +%2$s</string>
+  <string name="tag_robots">Robots +%1$s</string>
   <string name="speed_full">Running at full speed</string>
   <string name="speed_hot">Running at %1$s: this district is too hot</string>
   <string name="speed_low_power">Running at %1$s: not enough power</string>
@@ -162,6 +179,7 @@
   <string name="now_stores">Stores</string>
   <string name="now_carries">Each ship carries</string>
   <string name="now_cools">Cooling</string>
+  <string name="now_helps">Factories here make</string>
   <string name="now_heat">Heat in this district</string>
   <string name="now_planet_speed">Speed of the whole planet</string>
   <string name="now_district_speed">Speed of %1$s</string>
@@ -234,15 +252,30 @@
   <string name="project_fusion_desc">A small sun in a bottle. Ellis is almost sure about the bottle.</string>
   <string name="project_fusion_reward">Fusion Reactors, and Solar Arrays that can turn into them.</string>
   <string name="project_fusion_clue">There must be a kind of power that doesn\'t mind the dark.</string>
+  <string name="project_mars_landing">Mars landing</string>
+  <string name="project_mars_landing_desc">A bigger rocket, a longer trip and a heat shield. Juno has already packed.</string>
+  <string name="project_mars_landing_reward">the first footprints on Mars, and Wind Turbines.</string>
+  <string name="project_mars_landing_clue">With a small sun in a bottle, how far could a ship go?</string>
+  <string name="project_weather_mast">Weather mast</string>
+  <string name="project_weather_mast_desc">It sees a storm coming long before the dust is in your coffee.</string>
+  <string name="project_weather_mast_reward">a storm forecast, and a quarter more Silica in every storm.</string>
+  <string name="project_weather_mast_clue">Nobody likes a surprise with that much sand in it.</string>
+  <string name="project_robotics">Robotics</string>
+  <string name="project_robotics_desc">Silica makes fine chips, and fine chips make clever hands.</string>
+  <string name="project_robotics_reward">Robot Hubs for every world.</string>
+  <string name="project_robotics_clue">There must be a use for all that glittering sand.</string>
 
   <!-- Solar System -->
   <string name="solar_title">Solar System</string>
   <string name="world_earth">Earth</string>
   <string name="world_moon">Moon</string>
+  <string name="world_mars">Mars</string>
   <string name="world_earth_in_text">Earth</string>
   <string name="world_moon_in_text">the Moon</string>
+  <string name="world_mars_in_text">Mars</string>
   <string name="world_unknown">Too far to tell</string>
   <string name="solar_map_description">Map: the Sun, Earth with your satellite, the Moon, and three far worlds</string>
+  <string name="solar_map_description_mars">Map: the Sun, Earth with your satellite, the Moon, Mars, and two far worlds</string>
   <string name="action_travel">Go to %1$s</string>
   <string name="shipping_title">Shipping</string>
   <string name="shipping_desc">Each world asks for what it needs. Launch Pads send it by themselves, from the top of the list down.</string>
@@ -266,7 +299,7 @@
   <string name="voyage_next_stop">Next stop: %1$s</string>
   <string name="voyage_skip">Skip</string>
   <string name="arrival_title">You are on %1$s!</string>
-  <string name="arrival_text">You began with a hole in the ground. Today your crew left the first footprints on a new world.</string>
+  <string name="arrival_text">You began with a hole in the ground. Today your crew left its first footprints on a new world.</string>
   <string name="arrival_stats">Day %1$d • %2$d building levels • %3$d launches</string>
   <string name="arrival_cargo">In the lander: %1$s and a %2$s</string>
   <string name="arrival_start">Start building</string>
@@ -274,13 +307,16 @@
   <!-- Day and night on the Moon -->
   <string name="sunset_in">Sunset in %1$d min</string>
   <string name="sunrise_in">Sunrise in %1$d min</string>
+  <string name="storm_in">Storm in %1$d min</string>
+  <string name="storm_ends_in">Storm ends in %1$d min</string>
   <string name="battery_label">Battery</string>
   <string name="battery_charge">%1$s full</string>
   <string name="battery_description">Battery: %1$s full. %2$s</string>
   <string name="night_speed">Speed in the dark</string>
+  <string name="storm_speed">Speed in a storm</string>
   <string name="energy">%1$sh</string>
-  <string name="note_needs_moon">This is as far as Earth\'s technology goes. The next level needs Helium-3, and there is none on Earth.</string>
-  <string name="note_modern">Helium-3 rebuilds it with technology from the Moon.</string>
+  <string name="note_needs_world">This is as far as the technology here goes. The next level needs %1$s from %2$s.</string>
+  <string name="note_new_look">%1$s rebuilds it with technology from %2$s.</string>
   <string name="note_in_sunlight">These numbers are for sunlight. In the dark it makes nothing.</string>
   <string name="action_convert">Turn into a Fusion Reactor</string>
   <string name="note_convert">It keeps its level, burns Helium-3 and doesn\'t need the sun.</string>
@@ -378,6 +414,30 @@
   <string name="evo_hot_core_desc">Makes the most power, but runs very hot, and heat slows it down too.</string>
   <string name="evo_wide_ring">Wide Ring</string>
   <string name="evo_wide_ring_desc">A little more power and no heat at all.</string>
+  <string name="evo_shaker">Shaker</string>
+  <string name="evo_shaker_desc">Shakes the grains loose. Little power, a lot of heat.</string>
+  <string name="evo_static_screen">Static Screen</string>
+  <string name="evo_static_screen_desc">Charged wires catch the grains. A lot of power, hardly any heat.</string>
+  <string name="evo_wide_funnel">Wide Funnel</string>
+  <string name="evo_wide_funnel_desc">Catches half as much Silica again. Takes more power and gets twice as hot.</string>
+  <string name="evo_grit_sorter">Grit Sorter</string>
+  <string name="evo_grit_sorter_desc">Keeps the Ore that blows in with the dust, but finds less Silica.</string>
+  <string name="evo_fast_rotor">Fast Rotor</string>
+  <string name="evo_fast_rotor_desc">Spins for the most power, but its gears get hot and it hardly cools.</string>
+  <string name="evo_broad_blades">Broad Blades</string>
+  <string name="evo_broad_blades_desc">A little more power and twice the cooling.</string>
+  <string name="evo_high_tower">High Tower</string>
+  <string name="evo_high_tower_desc">Reaches better wind for a quarter more power.</string>
+  <string name="evo_air_mover">Air Mover</string>
+  <string name="evo_air_mover_desc">Less power and much more cooling, and part of it reaches every other open district.</string>
+  <string name="evo_hydraulic_arms">Hydraulic Arms</string>
+  <string name="evo_hydraulic_arms_desc">Strong and simple. Little power, a lot of heat.</string>
+  <string name="evo_electric_arms">Electric Arms</string>
+  <string name="evo_electric_arms_desc">Quick and quiet. A lot of power, hardly any heat.</string>
+  <string name="evo_specialists">Specialists</string>
+  <string name="evo_specialists_desc">Help half as much again, for more power.</string>
+  <string name="evo_roaming_robots">Roaming Robots</string>
+  <string name="evo_roaming_robots_desc">Help the factories in every open district, but a good deal less.</string>
   <string name="evo_deep_vault">Deep Vault</string>
   <string name="evo_deep_vault_desc">Stores far more.</string>
   <string name="evo_quick_depot">Quick Depot</string>
@@ -426,6 +486,13 @@
   <string name="crew_line_fusion_idea">Helium-3 could burn like the sun does. Send some home and I will show you. From a safe distance.</string>
   <string name="crew_line_first_modern">Would you look at that shine! The first thing on Earth that is newer than my boots.</string>
   <string name="crew_line_fusion_done">It hums! Tiny sun, no smoke, and it doesn\'t care what time it is.</string>
+  <string name="crew_line_mars_idea">With a tiny sun for an engine I could reach Mars. I checked. Twice. Please say yes.</string>
+  <string name="crew_line_mars_done">Red sand, pink sky and nobody for a hundred million miles. I love it here!</string>
+  <string name="crew_line_first_storm">That is a dust storm. The panels see little sun and no ship can fly, but feel that wind! We should use it.</string>
+  <string name="crew_line_first_silica">This sand glitters. It is in my boots, my tea and my toolbox. Ellis is delighted.</string>
+  <string name="crew_line_mast_done">The mast is up. It sees storms coming, so we can set the sieves in time.</string>
+  <string name="crew_line_robots_idea">Silica makes wonderful chips. I would like to build someone who can hold a wrench.</string>
+  <string name="crew_line_robots_done">The robot handed me the right wrench before I asked. I may need a new job.</string>
 
   <!-- While you were away -->
   <string name="offline_title">While you were away</string>
