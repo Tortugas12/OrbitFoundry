@@ -12,27 +12,66 @@ concurrency:
 
 jobs:
   instrumented:
-    name: Emulator Matrix (${{ matrix.profile }})
+    name: Trial (${{ matrix.profile }}, ${{ matrix.experiment }})
     runs-on: ubuntu-latest
     timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
         include:
+          - profile: desktop-resizable
+            experiment: none
+            avd_profile: desktop_large
+            density: 240
+            resolution: 1920x1080
+            extra_options: "-no-window -no-audio -gpu swiftshader_indirect -camera-back none"
+          - profile: desktop-resizable
+            experiment: plain-ground
+            avd_profile: desktop_large
+            density: 240
+            resolution: 1920x1080
+            extra_options: "-no-window -no-audio -gpu swiftshader_indirect -camera-back none"
+          - profile: desktop-resizable
+            experiment: no-marks
+            avd_profile: desktop_large
+            density: 240
+            resolution: 1920x1080
+            extra_options: "-no-window -no-audio -gpu swiftshader_indirect -camera-back none"
+          - profile: desktop-resizable
+            experiment: no-work
+            avd_profile: desktop_large
+            density: 240
+            resolution: 1920x1080
+            extra_options: "-no-window -no-audio -gpu swiftshader_indirect -camera-back none"
+          - profile: desktop-resizable
+            experiment: no-gauge
+            avd_profile: desktop_large
+            density: 240
+            resolution: 1920x1080
+            extra_options: "-no-window -no-audio -gpu swiftshader_indirect -camera-back none"
+          - profile: desktop-resizable
+            experiment: no-goods
+            avd_profile: desktop_large
+            density: 240
+            resolution: 1920x1080
+            extra_options: "-no-window -no-audio -gpu swiftshader_indirect -camera-back none"
           - profile: phone-portrait
+            experiment: plain-ground
             avd_profile: pixel_6
             density: 420
             resolution: 1080x2400
             extra_options: "-no-window -no-audio -gpu swiftshader_indirect -camera-back none"
-          - profile: tablet-landscape
-            avd_profile: pixel_tablet
-            density: 320
-            resolution: 2560x1600
+          - profile: phone-portrait
+            experiment: no-work
+            avd_profile: pixel_6
+            density: 420
+            resolution: 1080x2400
             extra_options: "-no-window -no-audio -gpu swiftshader_indirect -camera-back none"
-          - profile: desktop-resizable
-            avd_profile: desktop_large
-            density: 240
-            resolution: 1920x1080
+          - profile: phone-portrait
+            experiment: no-gauge
+            avd_profile: pixel_6
+            density: 420
+            resolution: 1080x2400
             extra_options: "-no-window -no-audio -gpu swiftshader_indirect -camera-back none"
 
     steps:
@@ -53,6 +92,18 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+
+      - name: Switch off one part of the drawing
+        run: |
+          D=core-ui/src/main/java/com/orbitfoundry/ui/scene
+          case "${{ matrix.experiment }}" in
+            plain-ground) sed -i 's/for (layer in 0 until GROUND_LAYERS) drawPath.*/drawRect(brush, plot.bounds.topLeft, plot.bounds.size, alpha)/; s/    if (!open) return$/    if (step > 0f) return/' $D/TerrainDrawing.kt ;;
+            no-marks) sed -i 's/    if (!open) return$/    if (step > 0f) return/' $D/TerrainDrawing.kt ;;
+            no-work) sed -i 's/if (building.isAnimated \&\& /if (radius < 0f \&\& /' $D/SceneDrawing.kt ;;
+            no-gauge) sed -i 's/^    val corner = CornerRadius(bar.height \/ 2f)$/    if (bar.width > 0f) return\n&/' core-ui/src/main/java/com/orbitfoundry/ui/components/Thermometer.kt ;;
+            no-goods) sed -i 's/^    drawGoods(layout.*//' $D/SceneDrawing.kt ;;
+          esac
+          git diff --stat -- core-ui
 
       - name: Make Gradle wrapper executable
         run: chmod +x gradlew
@@ -77,13 +128,13 @@ jobs:
             adb logcat -c || true
             (while sleep 5; do echo "$(date +%T) free MB $(free -m | awk '/^Mem/ {print $7}'), emulator KB $(ps -eo rss=,comm= | awk '/qemu/ {print $1}')"; done) > test_artifacts/${{ matrix.profile }}/memory.txt 2>&1 < /dev/null &
             adb logcat > test_artifacts/${{ matrix.profile }}/logcat.txt 2>&1 < /dev/null &
-            status=0; ./gradlew connectedDebugAndroidTest --stacktrace || status=$?; D=test_artifacts/${{ matrix.profile }}; timeout 30 adb exec-out screencap -p > $D/screen.png; timeout 30 adb shell dumpsys window | grep mCurrentFocus; grep -E "ANR in|Application is not responding" $D/logcat.txt; if [ $status -ne 0 ]; then echo "--- memory"; tail -n 30 $D/memory.txt; echo "--- host"; sudo dmesg | tail -n 25; echo "--- app"; grep -E "TestRunner|AndroidRuntime|lowmemorykiller|OutOfMemory|libc +:|DEBUG +:" $D/logcat.txt | tail -n 80; echo "--- last lines"; tail -n 40 $D/logcat.txt; fi; exit $status
+            status=0; ./gradlew connectedDebugAndroidTest --stacktrace || status=$?; D=test_artifacts/${{ matrix.profile }}; timeout 30 adb exec-out screencap -p > $D/screen.png; timeout 30 adb shell dumpsys window | grep mCurrentFocus; grep -E "ANR in|Application is not responding" $D/logcat.txt; if [ $status -ne 0 ]; then echo "--- memory"; tail -n 30 $D/memory.txt; echo "--- host"; sudo dmesg | tail -n 25; echo "--- crash"; sudo find / -name "*.dmp" -size +1k 2>/dev/null | while read x; do echo "$x"; sudo strings -n 8 "$x" | grep -iE "hang|deadlock|abort|fatal|assert|terminat|SIG" | head -40; done; echo "--- app"; grep -E "TestRunner|AndroidRuntime|lowmemorykiller|OutOfMemory|libc +:|DEBUG +:" $D/logcat.txt | tail -n 80; echo "--- last lines"; tail -n 40 $D/logcat.txt; fi; exit $status
 
       - name: Capture logcat on failure
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: emulator-artifacts-${{ matrix.profile }}
+          name: emulator-artifacts-${{ matrix.profile }}-${{ matrix.experiment }}
           path: |
             test_artifacts/${{ matrix.profile }}/
             **/build/reports/androidTests/
