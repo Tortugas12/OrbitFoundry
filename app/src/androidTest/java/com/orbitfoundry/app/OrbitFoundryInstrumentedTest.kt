@@ -4,119 +4,110 @@ import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.content.pm.FeatureInfo
 import android.content.pm.PackageManager
+import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertTextContains
-import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.orbitfoundry.app.ui.OrbitTestTags
+import com.orbitfoundry.sim.DistrictId
 import com.orbitfoundry.sim.ModuleType
 import com.orbitfoundry.sim.NumberFormatMode
 import com.orbitfoundry.sim.ThemeId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+
+private const val LOAD_MS = 10_000L
+
+/** Waits for the save to load and closes the "while you were away" card an earlier test may have caused. */
+internal fun AndroidComposeTestRule<*, MainActivity>.waitForGame() {
+    waitUntil(LOAD_MS) { onAllNodesWithTag(OrbitTestTags.GOAL_PILL).fetchSemanticsNodes().isNotEmpty() }
+    if (onAllNodesWithTag(OrbitTestTags.OVERLAY_BACKDROP).fetchSemanticsNodes().isNotEmpty()) {
+        onNodeWithTag(OrbitTestTags.OVERLAY_CLOSE_BTN).performClick()
+    }
+}
 
 @RunWith(AndroidJUnit4::class)
 class OrbitFoundryInstrumentedTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
 
+    @Before
+    fun startReady() = composeRule.waitForGame()
+
+    private fun tap(tag: String) = composeRule.onNodeWithTag(tag).performClick()
+
+    private fun tapInPanel(tag: String) = composeRule.onNodeWithTag(tag).performScrollTo().performClick()
+
+    /** Tests share one save, so a pad may still hold what an earlier test built there. */
+    private fun clearPad(index: Int) {
+        tap(OrbitTestTags.pad(index))
+        if (composeRule.onAllNodesWithTag(OrbitTestTags.DISMANTLE_BTN).fetchSemanticsNodes().isNotEmpty()) {
+            tapInPanel(OrbitTestTags.DISMANTLE_BTN)
+        }
+    }
+
     @Test
-    fun launchesWithHudAndDiegeticFtueAndTogglesZoom() {
+    fun launchesWithTheSceneTheBarAndAGoal() {
         composeRule.onNodeWithTag(OrbitTestTags.TOP_HUD).assertIsDisplayed()
-        composeRule.onNodeWithTag(OrbitTestTags.PLANET_RING_VIEW).assertIsDisplayed()
-        composeRule.onNodeWithTag(OrbitTestTags.FTUE_BANNER).assertIsDisplayed()
-
-        composeRule.onNodeWithTag(OrbitTestTags.ZOOM_TOGGLE_BTN).performClick()
-        composeRule.onNodeWithTag(OrbitTestTags.SOLAR_SYSTEM_VIEW).assertIsDisplayed()
-
-        composeRule.onNodeWithTag(OrbitTestTags.ZOOM_TOGGLE_BTN).performClick()
-        composeRule.onNodeWithTag(OrbitTestTags.PLANET_RING_VIEW).assertIsDisplayed()
+        composeRule.onNodeWithTag(OrbitTestTags.SCENE).assertIsDisplayed()
+        composeRule.onNodeWithTag(OrbitTestTags.GOAL_PILL).assertIsDisplayed()
+        composeRule.onNodeWithTag(OrbitTestTags.PAD_PANEL).assertDoesNotExist()
     }
 
     @Test
-    fun buildAndDismantleFlowAndSuppressesBottomDockWhenOverlayOpen() {
-        composeRule.onNodeWithTag(OrbitTestTags.slotChip(1)).performClick()
-        composeRule.onNodeWithTag(OrbitTestTags.INSPECTOR_PANEL).assertIsDisplayed()
-        composeRule
-            .onNodeWithTag(OrbitTestTags.buildButton(ModuleType.ORE_EXTRACTOR.name))
-            .performScrollTo()
-            .performClick()
-        composeRule
-            .onNodeWithTag(OrbitTestTags.DISMANTLE_BTN)
-            .performScrollTo()
-            .assertIsDisplayed()
-        composeRule.onNodeWithTag(OrbitTestTags.DISMANTLE_BTN).performClick()
-
-        // Close inspector on compact or leave open on expanded, then check Settings hides bottom dock.
-        val closeNodes = composeRule.onAllNodes(hasTestTag(OrbitTestTags.OVERLAY_CLOSE_BTN))
-        if (closeNodes.fetchSemanticsNodes().isNotEmpty()) {
-            composeRule.onNodeWithTag(OrbitTestTags.OVERLAY_CLOSE_BTN).performClick()
-        }
-        composeRule.onNodeWithTag(OrbitTestTags.NAV_SETTINGS_BTN).performClick()
-        composeRule.onNodeWithTag(OrbitTestTags.SETTINGS_PANEL).assertIsDisplayed()
-        composeRule.onNodeWithTag(OrbitTestTags.BOTTOM_DOCK).assertDoesNotExist()
-        composeRule
-            .onNodeWithTag(OrbitTestTags.themeButton(ThemeId.OLED_NEON.name))
-            .performScrollTo()
-            .performClick()
-        composeRule
-            .onNodeWithTag(OrbitTestTags.formatButton(NumberFormatMode.SCIENTIFIC.name))
-            .performScrollTo()
-            .performClick()
-        composeRule.onNodeWithTag(OrbitTestTags.OVERLAY_CLOSE_BTN).performClick()
-        composeRule.onNodeWithTag(OrbitTestTags.BOTTOM_DOCK).assertIsDisplayed()
+    fun theGoalLeadsToTheRightPlace() {
+        clearPad(FIRST_PAD)
+        clearPad(LAST_PAD)
+        tap(OrbitTestTags.PANEL_CLOSE_BTN)
+        tap(OrbitTestTags.GOAL_PILL)
+        composeRule.onNodeWithTag(OrbitTestTags.PAD_PANEL).assertIsDisplayed()
+        composeRule.onNodeWithTag(OrbitTestTags.buildButton(ModuleType.ORE_EXTRACTOR.name)).assertIsDisplayed()
     }
 
     @Test
-    fun buildMenuPreviewsLinksAndAModuleCanBeMoved() {
-        composeRule.onNodeWithTag(OrbitTestTags.slotChip(1)).performClick()
-        val extractor = OrbitTestTags.buildButton(ModuleType.ORE_EXTRACTOR.name)
-        composeRule.onNodeWithTag(extractor).performScrollTo().performClick()
-        closeInspectorIfModal()
+    fun aBuildingCanBeBuiltMovedAndDismantled() {
+        val extractor = composeRule.activity.getString(R.string.mod_ore_extractor)
+        clearPad(LAST_PAD)
+        clearPad(FIRST_PAD)
+        tapInPanel(OrbitTestTags.buildButton(ModuleType.ORE_EXTRACTOR.name))
+        composeRule.onNodeWithTag(OrbitTestTags.pad(FIRST_PAD)).assertContentDescriptionContains(extractor, true)
 
-        // A smelter beside the extractor is fed by it; one two slots away is not.
-        val smelterPreview = OrbitTestTags.linkPreview(ModuleType.ALLOY_SMELTER.name)
-        composeRule.onNodeWithTag(OrbitTestTags.slotChip(2)).performClick()
-        composeRule.onNodeWithTag(smelterPreview, useUnmergedTree = true).performScrollTo().assertIsDisplayed()
-        closeInspectorIfModal()
-        composeRule.onNodeWithTag(OrbitTestTags.slotChip(3)).performScrollTo().performClick()
-        composeRule.onNodeWithTag(smelterPreview, useUnmergedTree = true).assertDoesNotExist()
-        closeInspectorIfModal()
-
-        composeRule.onNodeWithTag(OrbitTestTags.slotChip(1)).performScrollTo().performClick()
-        composeRule.onNodeWithTag(OrbitTestTags.MOVE_BTN).performScrollTo().performClick()
+        tapInPanel(OrbitTestTags.MOVE_BTN)
         composeRule.onNodeWithTag(OrbitTestTags.MOVE_BANNER).assertIsDisplayed()
-        composeRule.onNodeWithTag(OrbitTestTags.slotChip(2)).performScrollTo().performClick()
+        tap(OrbitTestTags.pad(LAST_PAD))
         composeRule.onNodeWithTag(OrbitTestTags.MOVE_BANNER).assertDoesNotExist()
-        val extractorName = composeRule.activity.getString(R.string.mod_ore_extractor)
-        composeRule.onNodeWithTag(OrbitTestTags.slotChip(2)).assertTextContains(extractorName, substring = true)
+        composeRule.onNodeWithTag(OrbitTestTags.pad(LAST_PAD)).assertContentDescriptionContains(extractor, true)
+
+        tapInPanel(OrbitTestTags.DISMANTLE_BTN)
+        val empty = composeRule.activity.getString(R.string.pad_empty)
+        composeRule.onNodeWithTag(OrbitTestTags.pad(LAST_PAD)).assertContentDescriptionContains(empty, true)
     }
 
     @Test
-    fun dysonPanelListsTheMilestones() {
-        composeRule.onNodeWithTag(OrbitTestTags.NAV_DYSON_BTN).performClick()
-        composeRule.onNodeWithTag(OrbitTestTags.DYSON_MILESTONES).performScrollTo().assertIsDisplayed()
+    fun aClosedDistrictShowsItsPrice() {
+        tap(OrbitTestTags.district(DistrictId.EARTH_FOUNDRY_ROW))
+        composeRule.onNodeWithTag(OrbitTestTags.DISTRICT_PANEL).assertIsDisplayed()
+        composeRule.onNodeWithTag(OrbitTestTags.OPEN_DISTRICT_BTN).performScrollTo().assertIsNotEnabled()
     }
 
     @Test
-    fun techPanelListsTheBreakthroughs() {
-        composeRule.onNodeWithTag(OrbitTestTags.NAV_TECH_BTN).performClick()
-        composeRule.onNodeWithTag(OrbitTestTags.BREAKTHROUGH_LIST).performScrollTo().assertIsDisplayed()
-    }
-
-    private fun closeInspectorIfModal() {
-        val closeNodes = composeRule.onAllNodes(hasTestTag(OrbitTestTags.OVERLAY_CLOSE_BTN))
-        if (closeNodes.fetchSemanticsNodes().isNotEmpty()) {
-            composeRule.onNodeWithTag(OrbitTestTags.OVERLAY_CLOSE_BTN).performClick()
-        }
+    fun settingsChangeThemeAndNumbers() {
+        tap(OrbitTestTags.SETTINGS_BTN)
+        for (theme in ThemeId.entries) tapInPanel(OrbitTestTags.themeButton(theme.name))
+        tapInPanel(OrbitTestTags.formatButton(NumberFormatMode.SCIENTIFIC.name))
+        composeRule.onNodeWithTag(OrbitTestTags.OVERLAY_CLOSE_BTN).performScrollTo().performClick()
+        composeRule.onNodeWithTag(OrbitTestTags.SETTINGS_PANEL).assertDoesNotExist()
     }
 
     @Test
@@ -144,6 +135,8 @@ class OrbitFoundryInstrumentedTest {
     }
 
     companion object {
+        private const val FIRST_PAD = 1
+        private const val LAST_PAD = 3
         private const val PC_FEATURE = "android.hardware.type.pc"
     }
 }

@@ -1,6 +1,8 @@
 package com.orbitfoundry.platform.gpgs
 
 import com.orbitfoundry.sim.GameState
+import com.orbitfoundry.sim.NewerSaveException
+import com.orbitfoundry.sim.OutdatedSaveException
 import com.orbitfoundry.sim.SaveCodec
 import kotlinx.serialization.SerializationException
 import java.nio.charset.StandardCharsets
@@ -57,42 +59,65 @@ object SnapshotConflictMapper {
             is SnapshotOpenOutcome.Error -> CloudFetchResult.Error(outcome.reason)
         }
 
-    private fun decodeSingle(bytes: ByteArray): CloudFetchResult {
-        if (bytes.isEmpty()) return CloudFetchResult.Empty
-        val decoded = tryDecode(bytes) ?: return CloudFetchResult.Error("Snapshot JSON invalid")
-        return CloudFetchResult.Found(decoded)
-    }
+    private fun decodeSingle(bytes: ByteArray): CloudFetchResult =
+        when (val content = read(bytes)) {
+            is Content.Save -> CloudFetchResult.Found(content.state)
+            Content.Empty -> CloudFetchResult.Empty
+            Content.Outdated -> CloudFetchResult.Outdated
+            Content.Newer -> CloudFetchResult.FromNewerApp
+            Content.Unreadable -> CloudFetchResult.Error("Snapshot JSON invalid")
+        }
 
     private fun decodeConflict(outcome: SnapshotOpenOutcome.Conflict): CloudFetchResult {
-        val serverState = tryDecode(outcome.serverPayload.bytes)
-        val conflictingState = tryDecode(outcome.conflictingPayload.bytes)
+        val server = read(outcome.serverPayload.bytes)
+        val conflicting = read(outcome.conflictingPayload.bytes)
+        val sides = listOf(server, conflicting)
         return when {
-            serverState != null && conflictingState != null ->
+            // A newer save on either side must survive, so this version keeps its hands off both.
+            Content.Newer in sides -> CloudFetchResult.FromNewerApp
+            server is Content.Save && conflicting is Content.Save ->
                 CloudFetchResult.ManualConflict(
                     CloudConflictState(
                         conflictId = outcome.conflictId,
-                        localState = conflictingState,
-                        cloudState = serverState,
+                        localState = conflicting.state,
+                        cloudState = server.state,
                         localLabel = outcome.conflictingPayload.description,
                         cloudLabel = outcome.serverPayload.description,
                         localTimestampMs = outcome.conflictingPayload.lastModifiedEpochMs,
                         cloudTimestampMs = outcome.serverPayload.lastModifiedEpochMs
                     )
                 )
-            serverState != null -> CloudFetchResult.Found(serverState)
-            conflictingState != null -> CloudFetchResult.Found(conflictingState)
+            server is Content.Save -> CloudFetchResult.Found(server.state)
+            conflicting is Content.Save -> CloudFetchResult.Found(conflicting.state)
+            sides.all { it == Content.Outdated || it == Content.Empty } -> CloudFetchResult.Outdated
             else -> CloudFetchResult.Error("Both conflicting cloud snapshots are unreadable")
         }
     }
 
-    private fun tryDecode(bytes: ByteArray): GameState? {
-        if (bytes.isEmpty()) return null
+    private sealed interface Content {
+        data class Save(val state: GameState) : Content
+
+        data object Empty : Content
+
+        data object Outdated : Content
+
+        data object Newer : Content
+
+        data object Unreadable : Content
+    }
+
+    private fun read(bytes: ByteArray): Content {
+        if (bytes.isEmpty()) return Content.Empty
         return try {
-            SaveCodec.decode(bytes.toString(StandardCharsets.UTF_8))
+            Content.Save(SaveCodec.decode(bytes.toString(StandardCharsets.UTF_8)))
+        } catch (_: OutdatedSaveException) {
+            Content.Outdated
+        } catch (_: NewerSaveException) {
+            Content.Newer
         } catch (_: SerializationException) {
-            null
+            Content.Unreadable
         } catch (_: IllegalArgumentException) {
-            null
+            Content.Unreadable
         }
     }
 }

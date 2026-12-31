@@ -1,0 +1,108 @@
+package com.orbitfoundry.app.ui
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import com.orbitfoundry.app.R
+import com.orbitfoundry.sim.ActionProcessor
+import com.orbitfoundry.sim.BodyId
+import com.orbitfoundry.sim.GameState
+import com.orbitfoundry.sim.ModuleType
+import com.orbitfoundry.sim.ResourceType
+import com.orbitfoundry.ui.scene.BuildingSprites
+import com.orbitfoundry.ui.theme.LocalOrbitColors
+
+@Composable
+internal fun BuildMenu(
+    state: GameState,
+    bodyId: BodyId,
+    padIndex: Int,
+    suggested: ModuleType?,
+    onPick: (ModuleType) -> Unit
+) {
+    val options = remember(state, padIndex, suggested) { buildOptions(state, bodyId, padIndex, suggested) }
+    val pool = ActionProcessor.addMaps(state.body(bodyId).stockpiles, state.body(bodyId).pads[padIndex].investedCost)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (option in options) BuildRow(option, pool, state, bodyId, onPick)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun BuildRow(
+    option: BuildOption,
+    pool: Map<ResourceType, Double>,
+    state: GameState,
+    bodyId: BodyId,
+    onPick: (ModuleType) -> Unit
+) {
+    val tokens = LocalOrbitColors.current
+    val mode = state.settings.numberFormatMode
+    val shape = RoundedCornerShape(12.dp)
+    val spriteAlpha = if (option.affordable) 1f else 0.5f
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .testTag(OrbitTestTags.buildButton(option.type.name))
+                .clip(shape)
+                .background(tokens.surfaceElevated)
+                .border(if (option.isSuggested) 2.dp else 1.dp, frameColor(option), shape)
+                .clickable(role = Role.Button) { onPick(option.type) }
+                .padding(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Image(
+            painter = painterResource(BuildingSprites.resIdFor(bodyId, option.type)),
+            contentDescription = null,
+            alpha = spriteAlpha,
+            modifier = Modifier.size(52.dp)
+        )
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = stringResource(moduleNameRes(option.type)),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = tokens.onSurface
+                )
+                if (option.isSuggested) Tag(stringResource(R.string.tag_suggested), tokens.primaryAccent)
+                if (option.fits) Tag(fitText(), tokens.balanced)
+            }
+            Text(
+                text = stringResource(moduleDescRes(option.type)),
+                style = MaterialTheme.typography.labelSmall,
+                color = tokens.onSurfaceMuted
+            )
+            option.effect?.let { EffectSummary(effectLines(it, mode)) }
+            CostChips(option.cost, pool, mode)
+        }
+    }
+}
+
+@Composable
+private fun frameColor(option: BuildOption) =
+    if (option.isSuggested) LocalOrbitColors.current.primaryAccent else LocalOrbitColors.current.border

@@ -3,21 +3,21 @@ package com.orbitfoundry.app.ui
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-private val MEDIUM_BREAKPOINT = 600.dp
-private val EXPANDED_BREAKPOINT = 840.dp
+private val SIDE_PANEL_BREAKPOINT = 600.dp
+private val SIDE_PANEL_WIDTH = 340.dp
+private const val MAX_WIDTH_SHARE = 0.5f
 
-/** Compact: bottom dock and sheets. Medium: side rail and sheets. Expanded: bottom dock and a docked inspector. */
+/** Where the panel for the selected pad or district goes: under the scene, or beside it where there is room. */
 internal enum class WindowLayout {
-    COMPACT,
-    MEDIUM,
-    EXPANDED;
+    BOTTOM_SHEET,
+    SIDE_PANEL;
 
     companion object {
-        fun forWidth(width: Dp): WindowLayout =
-            when {
-                width >= EXPANDED_BREAKPOINT -> EXPANDED
-                width >= MEDIUM_BREAKPOINT -> MEDIUM
-                else -> COMPACT
-            }
+        /** A sheet never covers more of the scene than this. */
+        const val SHEET_SHARE = 0.56f
+
+        fun forWidth(width: Dp): WindowLayout = if (width >= SIDE_PANEL_BREAKPOINT) SIDE_PANEL else BOTTOM_SHEET
+
+        fun sidePanelWidth(width: Dp): Dp = minOf(SIDE_PANEL_WIDTH, width * MAX_WIDTH_SHARE)
     }
 }

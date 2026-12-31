@@ -2,7 +2,9 @@
 
 **Orbit Foundry** is a relaxing, ad-free casual factory and incremental game for Android (`com.orbitfoundry.app`), designed for phones, tablets, and Googlebook / Google Play Desktop.
 
-Players build automated orbital production rings across a 5-body Solar System, link worlds with automatic shuttle cargo routes, balance power and thermal budgets through gentle amber soft-throttling, construct a Dyson Sphere around the Sun, and trigger **FTL Travel** (prestige) to new star systems carrying permanent **Star-Chart Relics** and **FTL Blueprints**.
+You start on Earth with no way into space, build a factory district by district, and work your way outward: to the Moon, to the other planets, and one day to a Dyson Sphere that takes you somewhere else entirely. The design is in [`docs/v3-design.md`](docs/v3-design.md).
+
+> **Being rebuilt.** The new Earth is playable. Rockets, the Moon and everything beyond return step by step, so this version is not meant for the store yet.
 
 ## License
 
@@ -15,13 +17,13 @@ Players build automated orbital production rings across a 5-body Solar System, l
 - Zero custom backend servers or third-party tracking
 - Optional cloud saves & achievements via Google Play Games Services v2 (graceful local-only fallback offline or when Play Console IDs are unconfigured)
 
-## Key v1 Features
+## Features
 
-- **5-Body Solar System:** Earth (Ore → Alloys → Components → Hulls + Fuel), Moon (Helium-3), Mars (Silica + dust-cooling trade-off), Asteroid Belt (Titanium + zero gravity well), and Europa / Gas Giant (Cryo-Ice / Deuterium + super-cooling & Dyson/FTL fuel).
-- **Ring Links & Body Rules:** Neighboring modules boost each other, and every body plays by its own rule. See [`docs/v2-design.md`](docs/v2-design.md).
-- **Zero-Stress Factory Loop:** Finite orbital ring slots, soft-throttling Power/Heat budget (amber glow, nothing breaks or dies), 100% dismantle/swap refund, and 1–2 mutually exclusive tech choices per run.
-- **Deterministic Offline Progress:** 12-hour cap computed in coarse 1-minute ticks (~720 steps max). Strictly accumulates resources and delivers scheduled cargo — zero auto-upgrades, auto-builds, or auto-decisions — with a crisp "While you were away" summary card.
-- **Two-Level Zoom & Play Desktop Ready:** Macro Solar System map ↔ Planet Ring view with colorblind-safe status dot badges, responsive `WindowSizeClass` layouts (Compact / Medium / Expanded), full touch, mouse (hover tooltips, scroll-wheel zoom, right-click quick inspect/upgrade), and keyboard (`Space`, `1`–`5`, `Esc`, `Tab`/Arrows + `Enter`) support.
+- **Districts:** Each has its own ground, its own heat and buildings that do better there. Any building may stand anywhere.
+- **Nothing to regret:** Moving is free, swapping and dismantling give everything back, and a poor setup only runs slower.
+- **Honest numbers:** Every button shows what it would really change, and one goal pill points to the next step.
+- **Deterministic offline progress:** Up to 12 hours in 1-minute ticks. Nothing is built, spent or decided for you.
+- **Phones, tablets and desktop:** One scene that fills any window, with touch, mouse (hover, wheel, right-click to upgrade) and keyboard (`Space`, `Esc`, `Tab`/Arrows + `Enter`) support.
 - **3 Tokenized Themes:** Deep Space Indigo (default), OLED Neon, and NASA Ceramic, paired with centralized `strings.xml` and short-suffix / Scientific number formatting.
 - **Subtle Audio & Haptics:** Lightweight procedural SFX and gentle haptics with independent mute toggles in Settings.
 

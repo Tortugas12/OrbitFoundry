@@ -7,20 +7,27 @@
   <string name="orbit_ach_earth_foundry" translatable="false"></string>
   <string name="orbit_ach_moon_outpost" translatable="false"></string>
   <string name="orbit_ach_solar_network" translatable="false"></string>
-  <string name="orbit_ach_dyson_architect" translatable="false"></string>
-  <string name="orbit_ach_ftl_pioneer" translatable="false"></string>
 
-  <!-- Bodies -->
-  <string name="body_earth">Earth</string>
-  <string name="body_moon">Moon</string>
-  <string name="body_mars">Mars</string>
-  <string name="body_asteroid_belt">Asteroid Belt</string>
-  <string name="body_europa">Europa</string>
-  <string name="body_earth_desc">Industrial heart: supply links between neighbors are twice as strong. Core 4-stage chain + Fuel.</string>
-  <string name="body_moon_desc" formatted="false">Low gravity: half launch fuel and 50% more cargo per shuttle. Helium-3; limited passive cooling.</string>
-  <string name="body_mars_desc" formatted="false">Dust storms cut solar power by 60% but raise Silica output by 50%. Stored Silica improves cooling.</string>
-  <string name="body_belt_desc">Rich veins double Ore and Titanium until they run out, then refill while no miner works them. Almost no launch fuel; weak sunlight.</string>
-  <string name="body_europa_desc" formatted="false">The ocean absorbs any amount of heat, but every module draws 50% more power. Cryo-Ice; very weak sunlight.</string>
+  <!-- Worlds and districts -->
+  <string name="district_quarry">Quarry</string>
+  <string name="district_quarry_desc">Solid rock, full of ore. Everything starts here.</string>
+  <string name="district_foundry_row">Foundry Row</string>
+  <string name="district_foundry_row_desc">Heavy floors for heavy industry. The more that works here, the warmer it gets.</string>
+  <string name="district_power_ridge">Power Ridge</string>
+  <string name="district_power_ridge_desc">High ground with the clearest sky for miles.</string>
+  <string name="district_spaceport">Spaceport</string>
+  <string name="district_spaceport_desc">Flat, wide and far from everything that could catch fire.</string>
+  <string name="district_mare">Mare</string>
+  <string name="district_mare_desc">A dark plain of old lava, soft enough to dig.</string>
+  <string name="district_works">Works</string>
+  <string name="district_works_desc">Level ground for everything that has to be built up here.</string>
+  <string name="district_bright_ridge">Bright Ridge</string>
+  <string name="district_bright_ridge_desc">A crater rim that the Sun almost never leaves.</string>
+  <string name="district_pads">%1$d building spots</string>
+  <string name="district_pads_free">%1$d of %2$d spots free</string>
+  <string name="district_fits">Bonus of %1$s here for: %2$s</string>
+  <string name="district_open_after">Open %1$s first.</string>
+  <string name="district_closed_label">%1$s, not open yet</string>
 
   <!-- Resources -->
   <string name="res_ore">Ore</string>
@@ -29,201 +36,118 @@
   <string name="res_hulls">Hulls</string>
   <string name="res_fuel">Fuel</string>
   <string name="res_helium3">Helium-3</string>
-  <string name="res_silica">Silica</string>
-  <string name="res_titanium">Titanium</string>
-  <string name="res_cryo_ice">Cryo-Ice</string>
 
-  <!-- Modules -->
-  <string name="mod_solar_array">Solar Array</string>
-  <string name="mod_fusion_reactor">Fusion Reactor</string>
-  <string name="mod_radiator_fin">Radiator Fin</string>
-  <string name="mod_cryo_sink">Cryo Sink</string>
+  <!-- Buildings -->
   <string name="mod_ore_extractor">Ore Extractor</string>
+  <string name="mod_ore_extractor_desc">Digs up Ore.</string>
   <string name="mod_alloy_smelter">Alloy Smelter</string>
+  <string name="mod_alloy_smelter_desc">Turns Ore into Alloys.</string>
   <string name="mod_component_fab">Component Fab</string>
+  <string name="mod_component_fab_desc">Turns Alloys into Components.</string>
   <string name="mod_hull_shipyard">Hull Shipyard</string>
+  <string name="mod_hull_shipyard_desc">Turns Components into Hulls.</string>
   <string name="mod_fuel_refinery">Fuel Refinery</string>
-  <string name="mod_helium3_harvester">He-3 Harvester</string>
-  <string name="mod_silica_refinery">Silica Refinery</string>
-  <string name="mod_titanium_miner">Titanium Miner</string>
-  <string name="mod_cryo_extractor">Cryo Extractor</string>
+  <string name="mod_fuel_refinery_desc">Turns Ore into Fuel.</string>
+  <string name="mod_solar_array">Solar Array</string>
+  <string name="mod_solar_array_desc">Makes power for the whole planet.</string>
+  <string name="mod_radiator_fin">Radiator Fin</string>
+  <string name="mod_radiator_fin_desc">Cools the district it stands in.</string>
   <string name="mod_cargo_silo">Cargo Silo</string>
+  <string name="mod_cargo_silo_desc">Stores more of everything.</string>
   <string name="mod_launch_pad">Launch Pad</string>
+  <string name="mod_launch_pad_desc">Sends rockets on their way.</string>
 
-  <!-- Module codes drawn inside ring slots (3 characters) -->
-
-  <!-- Ring links, hints and body rules -->
-  <string name="link_supply">Fed by %1$s: +%2$s output</string>
-  <string name="link_cooling">Beside %1$s: +%2$s cooling</string>
-  <string name="link_matched">Paired with %1$s: +%2$s</string>
-  <string name="link_preview_own">Link here: +%1$s</string>
-  <string name="link_preview_neighbors">Neighbors: +%1$s</string>
-  <string name="link_preview_both">Link here: +%1$s · Neighbors: +%2$s</string>
-  <string name="hint_all_good">Everything is running smoothly.</string>
-  <string name="hint_low_power">Low power is slowing this ring. Add or upgrade a %1$s.</string>
-  <string name="hint_storm_power">Storm: solar power is down. A Fusion Reactor keeps working through it.</string>
-  <string name="hint_overheating">Heat is slowing this ring. Add a %1$s beside the hottest module.</string>
-  <string name="hint_missing_input">%1$s is short of %2$s. Add or upgrade a %3$s.</string>
-  <string name="hint_routes_fuel">Shuttles are waiting for Fuel. Add or upgrade a Fuel Refinery.</string>
-  <string name="hint_storage_full">%1$s storage is full. Ship some out or build a Cargo Silo.</string>
-  <string name="storm_active">Dust storm: solar -60%%, Silica +50%%. Clears in %1$s.</string>
-  <string name="storm_next">Next dust storm in %1$s.</string>
-  <string name="vein_remaining">Rich vein: %1$s left. Doubles Ore and Titanium mined here.</string>
-  <string name="vein_empty">Vein used up. It refills while no miner works this slot.</string>
-  <string name="move_pick_target">Moving %1$s. Pick any slot; a module already there trades places.</string>
+  <!-- Scene -->
+  <string name="pad_empty">Empty spot</string>
+  <string name="building_level">%1$s, level %2$d</string>
+  <string name="tooltip_empty_pad">Click to build</string>
+  <string name="tooltip_building">Click for details, right-click to upgrade</string>
+  <string name="action_overview">Overview</string>
+  <string name="move_pick_target">Moving %1$s. Pick any spot. A building already there trades places.</string>
   <string name="move_cancel">Cancel</string>
 
-  <!-- Status badges (colorblind-safe shape + label) -->
-  <string name="status_balanced">Balanced</string>
-  <string name="status_power_throttled">Low Power</string>
-  <string name="status_heat_throttled">Warm</string>
-  <string name="status_both_throttled">Throttled</string>
-  <string name="status_holding_cargo">Holding Cargo</string>
+  <!-- Goal pill -->
+  <string name="goal_build">Build your first %1$s</string>
+  <string name="goal_open">Open %1$s: %2$s / %3$s %4$s</string>
+  <string name="goal_open_ready">%1$s is ready to open</string>
+  <string name="goal_level">Raise %1$s to level %2$d (now %3$d)</string>
+  <string name="pill_problem_label">Problem</string>
+  <string name="problem_low_power">Low power is slowing everything down</string>
+  <string name="problem_heat">%1$s is running hot</string>
+  <string name="problem_input">%1$s is short of %2$s</string>
+  <string name="problem_storage">Not enough room for the %1$s to upgrade %2$s</string>
+  <string name="advice_build">Build a %1$s</string>
+  <string name="advice_upgrade">Upgrade the %1$s</string>
+  <string name="advice_swap">Swap the %1$s for a %2$s</string>
+  <string name="advice_move">Move the %1$s to %2$s</string>
 
-  <!-- Tech choices -->
-  <string name="tech_pair_energy">Energy Doctrine</string>
-  <string name="tech_pair_expansion">Expansion Doctrine</string>
-  <string name="tech_solar_superconductors">Solar Superconductors</string>
-  <string name="tech_solar_superconductors_desc" formatted="false">+25% Solar Array output across all bodies.</string>
-  <string name="tech_magnetic_confinement">Magnetic Confinement</string>
-  <string name="tech_magnetic_confinement_desc" formatted="false">-30% Fusion Reactor heat generation.</string>
-  <string name="tech_mass_driver">Mass Driver Network</string>
-  <string name="tech_mass_driver_desc" formatted="false">-50% shuttle launch fuel across all routes.</string>
-  <string name="tech_orbital_nanofab">Orbital Nanofab</string>
-  <string name="tech_orbital_nanofab_desc" formatted="false">+25% factory production rate on every ring.</string>
-  <string name="tech_selected">Active</string>
-  <string name="tech_locked_conflict">Exclusive</string>
-  <string name="tech_select_action">Select</string>
-  <string name="tech_panel_title">Doctrine Choices</string>
-  <string name="tech_panel_subtitle">Choose 1 per pair for this star system.</string>
-
-  <!-- Themes -->
-  <string name="theme_indigo">Deep Space Indigo</string>
-  <string name="theme_oled">OLED Neon</string>
-  <string name="theme_ceramic">NASA Ceramic</string>
-
-  <!-- Formatting -->
-  <string name="format_short_suffix">Short Suffix</string>
-  <string name="format_scientific">Scientific</string>
-
-  <!-- HUD & Navigation -->
-  <string name="nav_zoom_system">Solar System</string>
-  <string name="nav_zoom_planet">Planet Ring</string>
-  <string name="nav_routes">Routes</string>
-  <string name="nav_tech">Tech</string>
-  <string name="nav_dyson">Dyson &amp; FTL</string>
-  <string name="nav_settings">Settings</string>
+  <!-- Top bar -->
+  <string name="hud_power_label">Power</string>
+  <string name="hud_power_value">%1$s / %2$s</string>
+  <string name="hud_low">Low</string>
+  <string name="hud_full">Full</string>
+  <string name="hud_chip_description">%1$s: %2$s %3$s</string>
   <string name="action_overdrive">Overdrive</string>
   <string name="action_overdrive_active">Boosted %1$s</string>
   <string name="action_overdrive_cd">Cooldown %1$s</string>
   <string name="action_claim_boost">Claim Shuttle</string>
   <string name="action_close">Close</string>
-  <string name="hud_power_label">Power</string>
-  <string name="hud_heat_label">Cooling</string>
-  <string name="hud_power_value">Power %1$s</string>
-  <string name="hud_heat_value">Cooling %1$s</string>
-  <string name="hud_throttle_label">Output %1$s</string>
-  <string name="hud_system_label">System: %1$s (%2$s)</string>
-  <string name="hud_slot_count">Slots %1$d/%2$d</string>
-  <string name="hud_slot_short">%1$d Empty</string>
-  <string name="hud_slot_short_level">%1$d %2$s L%3$d</string>
-  <string name="hud_body_shortcut">%1$d %2$s</string>
-  <string name="hud_locked">Locked</string>
-  <string name="hud_body_shortcut_locked">%1$d %2$s (Locked)</string>
-  <string name="hud_hint_controls">Keys: Space Overdrive • 1-5 Bodies • Esc Zoom Out</string>
 
-  <!-- FTUE diegetic banner -->
-  <string name="ftue_build_ore">Tap an empty ring slot and build an Ore Extractor.</string>
-  <string name="ftue_build_alloy">Build an Alloy Smelter right beside the Ore Extractor. Linked neighbors make more.</string>
-  <string name="ftue_expand">Add a third module to balance your orbital ring.</string>
-  <string name="ftue_zoom_out">Zoom out to the Solar System map to inspect new worlds.</string>
+  <!-- Panels -->
+  <string name="cost_met">%1$s %2$s</string>
+  <string name="cost_short">%1$s / %2$s %3$s</string>
+  <string name="effect_storage">Storage</string>
+  <string name="effect_planet_speed">Whole planet: %1$s → %2$s speed</string>
+  <string name="effect_district_speed">%1$s: %2$s → %3$s speed</string>
+  <string name="tag_suggested">Suggested</string>
+  <string name="tag_fits">Fits here +%1$s</string>
+  <string name="tag_fed_by">Fed by %1$s +%2$s</string>
+  <string name="speed_full">Running at full speed</string>
+  <string name="speed_hot">Running at %1$s: this district is too hot</string>
+  <string name="speed_low_power">Running at %1$s: not enough power</string>
+  <string name="max_level">Highest level reached</string>
+  <string name="action_upgrade">Upgrade to level %1$d</string>
+  <string name="action_move">Move (free)</string>
+  <string name="action_swap">Swap for another building (full refund)</string>
+  <string name="action_dismantle">Dismantle (full refund)</string>
+  <string name="action_open_district">Open district</string>
+  <string name="note_milestone">Big jump in output at level %1$d.</string>
+  <string name="note_storage">This costs more than you can store. A Cargo Silo makes room.</string>
+  <string name="note_upgrade_better">Upgrading gives more for the price than building another one.</string>
+  <string name="note_build_better">Another %1$s would give more for the price.</string>
+  <string name="note_refund">You would get back %1$s.</string>
+  <string name="heat_label">Heat</string>
+  <string name="heat_value">%1$s of %2$s cooled</string>
+  <string name="heat_fine">Cool enough. Everything here runs at full speed.</string>
+  <string name="heat_hot">Too hot. Everything here runs at %1$s speed. Add a Radiator Fin or move something out.</string>
+  <string name="list_separator">,\u0020</string>
 
-  <!-- Inspector -->
-  <string name="inspector_title">Slot %1$d</string>
-  <string name="inspector_empty">Empty Orbital Slot</string>
-  <string name="inspector_level">Level %1$d</string>
-  <string name="inspector_build">Build</string>
-  <string name="inspector_upgrade">Upgrade</string>
-  <string name="inspector_dismantle">Dismantle (100% Refund)</string>
-  <string name="inspector_swap">Swap (100% Refund)</string>
-  <string name="inspector_swap_short">Swap</string>
-  <string name="inspector_move">Move to another slot (Free)</string>
-  <string name="inspector_expand_slot">Add Ring Slot</string>
-  <string name="inspector_cost_label">Cost: %1$s</string>
-  <string name="inspector_refund_label">Refund: %1$s</string>
-  <string name="inspector_pick_slot">Select a slot on the ring to build, upgrade, or swap.</string>
-  <string name="inspector_max_level">Max level reached</string>
-  <string name="inspector_unlock_body">Unlock %1$s</string>
-  <string name="tooltip_empty_slot">Empty slot — click to build</string>
-  <string name="tooltip_occupied_slot">Right-click to quick-upgrade</string>
-  <string name="tooltip_body_unlocked">Click to open ring</string>
-  <string name="tooltip_body_locked">Locked — click to unlock</string>
-
-  <!-- Routes -->
-  <string name="routes_title">Shuttle Cargo Routes</string>
-  <string name="routes_empty">Build a Launch Pad on any body to schedule automatic cargo shuttles.</string>
-  <string name="routes_add_to_dest">Add Route → %1$s</string>
-  <string name="routes_source_picker">Source Body</string>
-  <string name="routes_dest_picker">Destination</string>
-  <string name="routes_resource_picker">Cargo Resource</string>
-  <string name="routes_dyson_escrow">Dyson Escrow</string>
-  <string name="routes_source_label">From: %1$s</string>
-  <string name="routes_dest_label">To: %1$s</string>
-  <string name="routes_batch_label">Batch: %1$s %2$s</string>
-  <string name="routes_fuel_cost">Fuel/launch: %1$s</string>
-  <string name="routes_pause">Pause</string>
-  <string name="routes_resume">Resume</string>
-  <string name="routes_delete">Delete</string>
-  <string name="routes_in_flight">Shuttles in flight: %1$d</string>
-
-  <!-- Dyson & FTL -->
-  <string name="dyson_title">Dyson Sphere &amp; FTL</string>
-  <string name="dyson_progress">Segments: %1$d / %2$d (%3$s)</string>
-  <string name="dyson_picture_desc">Dyson Sphere, %1$s built</string>
-  <string name="milestones_title">Milestones</string>
-  <string name="milestones_desc">These bonuses last until you jump to the next star.</string>
-  <string name="milestone_active">Active</string>
-  <string name="milestone_next">Next: %1$d%%</string>
-  <string name="milestone_later">%1$d%%</string>
-  <string name="milestone_first_light">First Light</string>
-  <string name="milestone_first_light_desc" formatted="false">+50% Solar Array power on every body.</string>
-  <string name="milestone_power_beams">Power Beams</string>
-  <string name="milestone_power_beams_desc" formatted="false">+15% output on every ring.</string>
-  <string name="milestone_half_shell">Half Shell</string>
-  <string name="milestone_half_shell_desc" formatted="false">+50% cargo on every shuttle.</string>
-  <string name="milestone_stellar_furnace">Stellar Furnace</string>
-  <string name="milestone_stellar_furnace_desc" formatted="false">Another +25% output on every ring.</string>
-  <string name="msg_milestone">Dyson milestone: %1$s!</string>
-  <string name="dyson_escrow_title">Escrow Stockpile</string>
-  <string name="dyson_escrow_empty">Deliver Alloys, Components, Hulls, Helium-3, Silica, Titanium, and Cryo-Ice via shuttles.</string>
-  <string name="dyson_prestige_title">Permanent Prestige</string>
-  <string name="dyson_relics">Star-Chart Relics: %1$d</string>
-  <string name="dyson_blueprints">FTL Blueprints: %1$d</string>
-  <string name="dyson_multiplier">Production Multiplier: %1$sx</string>
-  <string name="dyson_archived_title">Archived Star Systems</string>
-  <string name="dyson_archived_empty">Complete your first Dyson Sphere to archive Sol and jump.</string>
-  <string name="dyson_archived_item">%1$s (%2$s) • +%3$d Relics, +%4$d Blueprint</string>
-  <string name="dyson_run_time">Time in this system: %1$s</string>
-  <string name="dyson_jump_action">Initiate FTL Jump</string>
-  <string name="dyson_jump_locked">Complete 100% Dyson Sphere to unlock FTL Jump</string>
-
-  <!-- Offline Summary -->
+  <!-- While you were away -->
   <string name="offline_title">While you were away</string>
-  <string name="offline_duration">Simulated %1$s in %2$d coarse ticks.</string>
-  <string name="offline_capped">Capped at 12 hours max.</string>
-  <string name="offline_note">Resources accumulated &amp; cargo delivered. Zero auto-upgrades performed.</string>
-  <string name="offline_dyson_gain">Dyson segments gained: +%1$d</string>
+  <string name="offline_duration">Your factory worked for %1$s.</string>
+  <string name="offline_capped">It stops after 12 hours without you.</string>
+  <string name="offline_note">Nothing was built or spent for you.</string>
   <string name="offline_shuttles_gain">Shuttles delivered: %1$d</string>
   <string name="offline_continue">Continue</string>
 
-  <!-- Cloud Conflict -->
+  <!-- Saves -->
   <string name="conflict_title">Choose Save Data</string>
-  <string name="conflict_subtitle">Local and cloud saves diverged. Pick the timeline to keep.</string>
+  <string name="conflict_subtitle">The game on this device and the one in the cloud went different ways. Which one do you want to keep?</string>
   <string name="conflict_local">Keep Local Save</string>
   <string name="conflict_cloud">Use Cloud Save</string>
-  <string name="conflict_summary">System %1$s • Dyson %2$d/%3$d • %4$s</string>
+  <string name="conflict_summary">Districts %1$d • Building levels %2$d • Played %3$s</string>
+  <string name="notice_outdated_title">A new Orbit Foundry</string>
+  <string name="notice_outdated_text">The game has been rebuilt from the ground up, so your earlier factory can\'t come along. A fresh one starts on Earth.</string>
+  <string name="notice_newer_title">Please update the app</string>
+  <string name="notice_newer_text">Your save was made by a newer version of Orbit Foundry. It is safe and won\'t be touched. Until you update, you can look around in a new game, but it won\'t be saved.</string>
+  <string name="notice_newer_cloud_text">Your cloud save was made by a newer version of Orbit Foundry. It is safe and won\'t be touched. Until you update, this game is saved on this device only.</string>
 
   <!-- Settings -->
+  <string name="theme_indigo">Deep Space Indigo</string>
+  <string name="theme_oled">OLED Neon</string>
+  <string name="theme_ceramic">NASA Ceramic</string>
+  <string name="format_short_suffix">Short Suffix</string>
+  <string name="format_scientific">Scientific</string>
   <string name="settings_title">Settings</string>
   <string name="settings_theme">Visual Theme</string>
   <string name="settings_number_format">Number Format</string>
@@ -239,7 +163,7 @@
   <string name="settings_cloud_unavailable">Cloud sync unavailable offline</string>
   <string name="settings_cloud_sync_now">Sync Now</string>
 
-  <!-- Feedback messages -->
+  <!-- Messages -->
   <string name="msg_saved_exported">Backup exported successfully.</string>
   <string name="msg_saved_imported">Backup imported successfully.</string>
   <string name="msg_import_failed">Import failed: invalid save file.</string>
@@ -250,70 +174,7 @@
   <string name="msg_cloud_sync_failed">Cloud sync unavailable. Your local save is safe.</string>
   <string name="msg_save_failed">Could not write the local save. Check free storage.</string>
   <string name="msg_save_unreadable">Save file was unreadable. Started a new game and kept the old file.</string>
-  <string name="msg_rejected_insufficient">Insufficient resources.</string>
-  <string name="msg_rejected_generic">Action unavailable right now.</string>
-  <string name="msg_ftl_complete">Arrived in %1$s!</string>
-  <string name="msg_retro_unlocked">Breakthrough unlocked: %1$s!</string>
-  <string name="msg_boost_capped">Boost Shuttle +capped! Build or upgrade a Cargo Silo for more headroom.</string>
-  <string name="msg_ftl_perk_chosen">FTL Blueprint perk installed: %1$s!</string>
-
-  <!-- Round 2 Storage Cap Advisory -->
-  <string name="hint_storage_cap_blocked">Build or upgrade a Cargo Silo to hold this upgrade\'s cost (%1$s needs %2$s %3$s; cap %4$s).</string>
-
-  <!-- Round 2 Cross-Planet Retro-Upgrades -->
-  <string name="retro_section_title">Cross-Planet Breakthroughs</string>
-  <string name="retro_ship_cue">Shipping %1$s here unlocks %2$s on %3$s!</string>
-  <string name="retro_progress_chip">%1$s delivered: %2$s → %3$s</string>
-  <string name="retro_section_subtitle">Ship these resources between bodies to unlock lasting upgrades in this star system.</string>
-  <string name="retro_delivery_goal">Ship %1$s from %2$s to %3$s: %4$s</string>
-  <string name="retro_any_body">any body</string>
-  <string name="list_separator">,\u0020</string>
-  <string name="offline_retro_gain">Breakthrough unlocked: %1$s</string>
-  <string name="retro_unlocked_badge">Unlocked</string>
-  <string name="retro_compact_fusion">Compact Fusion</string>
-  <string name="retro_compact_fusion_desc">2.2x Fusion Reactor power on Earth.</string>
-  <string name="retro_mass_assisted_launches">Mass-Assisted Launches</string>
-  <string name="retro_mass_assisted_launches_desc" formatted="false">50% lower launch fuel cost on Earth.</string>
-  <string name="retro_high_output_solar_glass">High-Output Solar Glass</string>
-  <string name="retro_high_output_solar_glass_desc">2.5x Solar Array output on Earth &amp; Moon; eases Mars dust penalties.</string>
-  <string name="retro_short_hop_mass_drivers">Short-Hop Mass Drivers</string>
-  <string name="retro_short_hop_mass_drivers_desc">Zero-fuel inner hops (Earth ↔ Moon ↔ Mars) at 0.6x transit time.</string>
-  <string name="retro_expanded_ring_frames">Expanded Ring Frames</string>
-  <string name="retro_expanded_ring_frames_desc">+2 orbital ring slots on Earth, Moon, and Mars + 2x base storage.</string>
-  <string name="retro_heavy_freighters">Heavy Freighters</string>
-  <string name="retro_heavy_freighters_desc">3x shuttle cargo payload on all active routes.</string>
-  <string name="retro_supercooled_radiators">Supercooled Radiators</string>
-  <string name="retro_supercooled_radiators_desc" formatted="false">-45% effective heat generation across all 5 bodies.</string>
-
-  <!-- Round 2 FTL Relic Breakdown & Blueprint Perk Tree -->
-  <string name="ftl_payout_preview">Next Jump Payout: +%1$d Star-Chart Relics</string>
-  <string name="ftl_payout_breakdown">Base %1$d + Breakthroughs %2$d + Peak %3$d × %4$sx</string>
-  <string name="ftl_perk_picker_title">Choose 1 Permanent FTL Blueprint Perk</string>
-  <string name="ftl_perk_picker_subtitle">Perks carry permanently into every future star system.</string>
-  <string name="ftl_perk_rank">Rank %1$d / %2$d</string>
-  <string name="ftl_perk_maxed">MAXED</string>
-  <string name="ftl_perk_select">Install Perk</string>
-  <string name="perk_orbital_head_start">Orbital Head Start</string>
-  <string name="perk_orbital_head_start_desc">Start every new star system with +2 extra ring slots on Earth per rank.</string>
-  <string name="perk_express_transit">Express Transit</string>
-  <string name="perk_express_transit_desc">Permanent +1x shuttle speed across all routes (2x → 3x → 4x).</string>
-  <string name="perk_zero_waste_refineries">Zero-Waste Refineries</string>
-  <string name="perk_zero_waste_refineries_desc" formatted="false">Permanent +35% module output with zero added heat per rank.</string>
-  <string name="perk_solar_synergy">Solar Synergy</string>
-  <string name="perk_solar_synergy_desc" formatted="false">+40% Dyson build contribution &amp; solar array efficiency per rank.</string>
-  <string name="perk_multiplicative_relic_scaling">Multiplicative Relic Scaling</string>
-  <string name="perk_multiplicative_relic_scaling_desc">Multiplies future FTL Star-Chart Relic payouts by 1.5x per rank.</string>
-
-  <!-- Enhanced Cloud Conflict Summary -->
-  <string name="conflict_summary_v2">System %1$s • Jumps %2$d • Bodies %3$d/5 • Dyson %4$d/%5$d • Breakthroughs %6$d/7 • %7$s</string>
-
-  <!-- Round 2B Diorama & Minimal Chrome -->
-  <string name="nav_build">Build</string>
-  <string name="nav_solar_map">Solar Map</string>
-  <string name="diorama_brand">ORBIT FOUNDRY</string>
-  <string name="diorama_tier_label">Tier %1$d</string>
-  <string name="joined_facts">%1$s • %2$s</string>
-  <string name="hud_chip_description">%1$s: %2$s</string>
-  <string name="hud_shuttles_label">Shuttles in flight</string>
-  <string name="hud_dyson_label">Dyson Sphere</string>
+  <string name="msg_rejected_insufficient">Not enough for that yet.</string>
+  <string name="msg_rejected_generic">That isn\'t possible right now.</string>
+  <string name="msg_boost_capped">Your storage was too full for all of it. A Cargo Silo makes room.</string>
 </resources>

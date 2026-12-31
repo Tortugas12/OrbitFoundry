@@ -1,6 +1,8 @@
 package com.orbitfoundry.platform.persistence
 
 import com.orbitfoundry.sim.GameState
+import com.orbitfoundry.sim.NewerSaveException
+import com.orbitfoundry.sim.OutdatedSaveException
 import com.orbitfoundry.sim.SaveCodec
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -19,6 +21,12 @@ sealed interface SaveLoadResult {
     data class Loaded(val state: GameState, val recoveredFromBackup: Boolean) : SaveLoadResult
 
     data object NotFound : SaveLoadResult
+
+    /** Written before the version 3 rebuild. The player starts fresh. */
+    data object Outdated : SaveLoadResult
+
+    /** Written by a newer app. It stays untouched, and nothing is saved over it until the app is updated. */
+    data object FromNewerApp : SaveLoadResult
 
     data class Corrupted(val reason: String) : SaveLoadResult
 }
@@ -45,6 +53,7 @@ class FileAtomicSaveStore(
 ) : SaveStore {
     // Saves are fired from many call sites; without the lock two writers would share one temp file.
     private val fileLock = Mutex()
+    private var newerSaveOnDisk = false
     private val primaryFile: File get() = File(directory, PRIMARY_FILE_NAME)
     private val backupFile: File get() = File(directory, BACKUP_FILE_NAME)
     private val tempFile: File get() = File(directory, TEMP_FILE_NAME)
@@ -62,6 +71,14 @@ class FileAtomicSaveStore(
                     recoveredFromBackup = false
                 )
             }
+            if (primaryAttempt.exceptionOrNull() is NewerSaveException) {
+                newerSaveOnDisk = true
+                return@lockedIo SaveLoadResult.FromNewerApp
+            }
+            // The backup of an old save is at least as old, so there is nothing to recover.
+            if (primaryAttempt.exceptionOrNull() is OutdatedSaveException) {
+                return@lockedIo SaveLoadResult.Outdated
+            }
             if (primaryAttempt.exceptionOrNull() is SerializationException) {
                 // Set the unreadable file aside so the next save cannot rotate it over the good backup.
                 primaryFile.renameTo(corruptFile)
@@ -73,6 +90,13 @@ class FileAtomicSaveStore(
                     recoveredFromBackup = true
                 )
             }
+            when (backupAttempt.exceptionOrNull()) {
+                is NewerSaveException -> {
+                    newerSaveOnDisk = true
+                    return@lockedIo SaveLoadResult.FromNewerApp
+                }
+                is OutdatedSaveException -> return@lockedIo SaveLoadResult.Outdated
+            }
             val reason =
                 primaryAttempt.exceptionOrNull()?.message
                     ?: backupAttempt.exceptionOrNull()?.message
@@ -82,6 +106,7 @@ class FileAtomicSaveStore(
 
     override suspend fun save(state: GameState): SaveWriteResult =
         lockedIo {
+            if (newerSaveOnDisk) return@lockedIo SaveWriteResult.Failure("The save on disk is from a newer app")
             try {
                 if (!directory.exists() && !directory.mkdirs()) {
                     return@lockedIo SaveWriteResult.Failure("Failed to create save directory")

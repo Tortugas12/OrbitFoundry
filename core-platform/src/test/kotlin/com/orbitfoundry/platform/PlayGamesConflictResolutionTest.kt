@@ -9,9 +9,9 @@ import com.orbitfoundry.platform.gpgs.SnapshotOpenOutcome
 import com.orbitfoundry.platform.gpgs.SnapshotPayload
 import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.GameState
-import com.orbitfoundry.sim.RetroUpgradeId
 import com.orbitfoundry.sim.SaveCodec
 import com.orbitfoundry.sim.SimulationEngine
+import com.orbitfoundry.sim.TechId
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -33,7 +33,7 @@ class PlayGamesConflictResolutionTest {
         val local =
             SimulationEngine.createInitialState(seed = 1L).copy(
                 simTimeSec = 900.0,
-                retroUpgradesUnlocked = setOf(RetroUpgradeId.COMPACT_FUSION)
+                knowledge = setOf(TechId.ROCKETRY)
             )
         val cloud =
             SimulationEngine.createInitialState(seed = 1L).copy(
@@ -65,7 +65,7 @@ class PlayGamesConflictResolutionTest {
         assertEquals("conflict_42", conflict.conflictId)
         assertEquals("Phone", conflict.localLabel)
         assertEquals("Tablet", conflict.cloudLabel)
-        assertEquals(setOf(RetroUpgradeId.COMPACT_FUSION), conflict.localState.retroUpgradesUnlocked)
+        assertEquals(setOf(TechId.ROCKETRY), conflict.localState.knowledge)
         assertTrue(conflict.cloudState.bodies.getValue(BodyId.MOON).unlocked)
     }
 
@@ -98,6 +98,32 @@ class PlayGamesConflictResolutionTest {
                 )
             )
         assertTrue(bothCorrupt is CloudFetchResult.Error)
+    }
+
+    @Test
+    fun oldAndNewerCloudSavesAreRecognized() {
+        fun payload(version: Int) = SnapshotPayload("{\"schemaVersion\":$version}".toByteArray(StandardCharsets.UTF_8))
+
+        fun conflict(
+            server: SnapshotPayload,
+            other: SnapshotPayload
+        ) = SnapshotConflictMapper.mapOpenOutcome(SnapshotOpenOutcome.Conflict("c", server, other))
+        val old = payload(2)
+        val newer = payload(99)
+        val current =
+            SnapshotPayload(SaveCodec.encode(SimulationEngine.createInitialState()).toByteArray(StandardCharsets.UTF_8))
+        assertEquals(
+            CloudFetchResult.Outdated,
+            SnapshotConflictMapper.mapOpenOutcome(SnapshotOpenOutcome.Clean(old))
+        )
+        assertEquals(
+            CloudFetchResult.FromNewerApp,
+            SnapshotConflictMapper.mapOpenOutcome(SnapshotOpenOutcome.Clean(newer))
+        )
+        assertEquals(CloudFetchResult.Outdated, conflict(old, old))
+        assertTrue(conflict(old, current) is CloudFetchResult.Found)
+        assertEquals(CloudFetchResult.FromNewerApp, conflict(current, newer))
+        assertEquals(CloudFetchResult.FromNewerApp, conflict(newer, old))
     }
 
     @Test

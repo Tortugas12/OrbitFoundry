@@ -1,0 +1,355 @@
+package com.orbitfoundry.app.ui
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.lerp
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
+import com.orbitfoundry.sim.BodyId
+import com.orbitfoundry.sim.DistrictId
+import com.orbitfoundry.ui.canvas.rememberAmbientPhase
+import com.orbitfoundry.ui.components.HoverTooltipCard
+import com.orbitfoundry.ui.scene.SceneCamera
+import com.orbitfoundry.ui.scene.SceneGeometry
+import com.orbitfoundry.ui.scene.SceneLayout
+import com.orbitfoundry.ui.scene.SceneMotion
+import com.orbitfoundry.ui.scene.SceneText
+import com.orbitfoundry.ui.scene.SceneView
+import com.orbitfoundry.ui.scene.drawSceneLife
+import com.orbitfoundry.ui.scene.drawTerrain
+import com.orbitfoundry.ui.theme.LocalOrbitColors
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlin.math.roundToInt
+
+private const val CAMERA_MS = 420
+private const val BURST_MS = 650
+
+/** What the scene tells the game. */
+internal class SceneActions(
+    val onPad: (Int) -> Unit,
+    val onDistrict: (DistrictId) -> Unit,
+    val onQuickUpgrade: (Int) -> Unit,
+    val onSky: () -> Unit,
+    val onZoomedIn: (Boolean) -> Unit
+)
+
+/** What the view should show. A new value moves the camera there; after that the player may look elsewhere. */
+internal data class SceneFocus(
+    val district: DistrictId?,
+    val overviewRequests: Int
+)
+
+/** The camera in dp, kept valid for the size of the window and the part of it that no panel covers. */
+@Stable
+private class SceneCameraState {
+    var scene by mutableStateOf(Size.Zero)
+    var visible by mutableStateOf(Size.Zero)
+    private var wanted by mutableStateOf(SceneCamera())
+
+    val shown: SceneCamera
+        get() = SceneCamera.clamp(wanted, scene, visible)
+
+    fun pan(by: Offset) {
+        val from = shown
+        wanted = SceneCamera.clamp(from.copy(offset = from.offset + by), scene, visible)
+    }
+
+    fun zoom(
+        factor: Float,
+        pivot: Offset
+    ) {
+        wanted = SceneCamera.zoom(shown, factor, pivot, scene, visible)
+    }
+
+    suspend fun glideTo(target: SceneCamera) {
+        val start = shown
+        animate(0f, 1f, animationSpec = tween(CAMERA_MS, easing = FastOutSlowInEasing)) { part, _ ->
+            wanted =
+                SceneCamera(lerp(start.scale, target.scale, part), lerp(start.offset, target.offset, part))
+        }
+    }
+}
+
+@Composable
+internal fun PlanetScene(
+    bodyId: BodyId,
+    view: SceneView,
+    labels: SceneLabels,
+    focus: SceneFocus,
+    covered: Offset,
+    actions: SceneActions,
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalOrbitColors.current
+    val density = LocalDensity.current
+    BoxWithConstraints(modifier = modifier.fillMaxSize().clipToBounds().testTag(OrbitTestTags.SCENE)) {
+        val size = Size(maxWidth.value, maxHeight.value)
+        val layout = remember(bodyId, size) { SceneGeometry.layout(bodyId, size) }
+        val camera = remember { SceneCameraState() }
+        val visible = Size(size.width - covered.x, size.height - covered.y)
+        camera.scene = size
+        camera.visible = visible
+        CameraMoves(camera, layout, focus, visible, actions)
+
+        val latestActions by rememberUpdatedState(actions)
+        val latestLayout by rememberUpdatedState(layout)
+        val latestView by rememberUpdatedState(view)
+        var pointer by remember { mutableStateOf<Offset?>(null) }
+        val openDistricts = remember(view.districts) { view.districts.filter { it.isOpen }.map { it.id }.toSet() }
+
+        // The ground keeps its drawing while the camera moves; only its layer is scaled.
+        Canvas(
+            modifier =
+                Modifier.fillMaxSize().graphicsLayer {
+                    val shown = camera.shown
+                    transformOrigin = TransformOrigin(0f, 0f)
+                    scaleX = shown.scale
+                    scaleY = shown.scale
+                    translationX = shown.offset.x * this.density
+                    translationY = shown.offset.y * this.density
+                }
+        ) {
+            scale(this.density, pivot = Offset.Zero) { drawTerrain(bodyId, layout, openDistricts, tokens) }
+        }
+        SceneLifeCanvas(
+            view = view,
+            layout = layout,
+            camera = camera,
+            modifier =
+                Modifier.fillMaxSize().pointerInput(camera) {
+                    val toDp = 1f / this.density
+
+                    fun scenePoint(px: Offset) = camera.shown.toScene(px * toDp)
+                    detectCanvasGestures(
+                        CanvasGestureHandlers(
+                            onTap = { latestActions.hit(latestLayout, scenePoint(it), camera.shown.scale) },
+                            onSecondaryTap = { at ->
+                                val pad = SceneGeometry.padAt(latestLayout, scenePoint(at), camera.shown.scale)
+                                val isBuilt = pad != null && latestView.buildings[pad] != null
+                                if (pad != null && isBuilt) latestActions.onQuickUpgrade(pad)
+                            },
+                            onHover = { pointer = it },
+                            onPan = { camera.pan(it * toDp) },
+                            onZoom = { factor, at -> camera.zoom(factor, at * toDp) }
+                        )
+                    )
+                }
+        )
+        SceneTargets(layout, camera, view, labels, actions)
+        pointer?.let { at ->
+            val spot = camera.shown.toScene(at / density.density)
+            SceneGeometry.padAt(layout, spot, camera.shown.scale)?.let { labels.pads[it] }?.let { label ->
+                HoverTooltipCard(label.title, label.place, label.hint, Modifier.tooltipNear(at))
+            }
+        }
+    }
+}
+
+private fun SceneActions.hit(
+    layout: SceneLayout,
+    point: Offset,
+    scale: Float
+) {
+    val pad = SceneGeometry.padAt(layout, point, scale)
+    val district = SceneGeometry.districtAt(layout, point)
+    when {
+        pad != null -> onPad(pad)
+        district != null -> onDistrict(district)
+        point.y < layout.horizonY -> onSky()
+    }
+}
+
+@Composable
+private fun CameraMoves(
+    camera: SceneCameraState,
+    layout: SceneLayout,
+    focus: SceneFocus,
+    visible: Size,
+    actions: SceneActions
+) {
+    val latestActions by rememberUpdatedState(actions)
+    var overviewSeen by remember { mutableStateOf(focus.overviewRequests) }
+    LaunchedEffect(focus, layout, visible) {
+        val whole = Rect(Offset.Zero, layout.size)
+        if (focus.overviewRequests != overviewSeen) {
+            overviewSeen = focus.overviewRequests
+            camera.glideTo(SceneCamera.focusOn(whole, layout.size, visible).copy(scale = SceneCamera.MIN_SCALE))
+        } else if (focus.district != null) {
+            camera.glideTo(SceneCamera.focusOn(layout.plot(focus.district).bounds, layout.size, visible))
+        }
+    }
+    LaunchedEffect(camera) {
+        snapshotFlow { camera.shown.isZoomedIn }.distinctUntilChanged().collectLatest { latestActions.onZoomedIn(it) }
+    }
+}
+
+@Composable
+private fun SceneLifeCanvas(
+    view: SceneView,
+    layout: SceneLayout,
+    camera: SceneCameraState,
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalOrbitColors.current
+    val phase = rememberAmbientPhase()
+    val measurer = rememberTextMeasurer(cacheSize = 48)
+    val style = MaterialTheme.typography.labelSmall
+    val fontScale = LocalDensity.current.fontScale
+    val text = remember(measurer, style, fontScale) { SceneText(measurer, style, fontScale) }
+    val burst = rememberGrowthBurst(view)
+    Canvas(modifier = modifier) {
+        val shown = camera.shown
+        val pxPerDp = density
+        withTransform({
+            translate(shown.offset.x * pxPerDp, shown.offset.y * pxPerDp)
+            scale(shown.scale * pxPerDp, shown.scale * pxPerDp, Offset.Zero)
+        }) {
+            val (pad, progress) = burst.value
+            drawSceneLife(layout, view, SceneMotion(phase.value, pad, progress), text, tokens)
+        }
+    }
+}
+
+/** Sparks around a building that was just built or raised. */
+@Composable
+private fun rememberGrowthBurst(view: SceneView): State<Pair<Int?, Float>> {
+    val burst = remember { mutableStateOf<Pair<Int?, Float>>(null to 0f) }
+    val levels = view.buildings.map { it?.level ?: 0 }
+    var before by remember { mutableStateOf(levels) }
+    LaunchedEffect(levels) {
+        val grown = levels.indices.singleOrNull { levels[it] > before.getOrElse(it) { 0 } }
+        before = levels
+        if (grown != null) {
+            Animatable(0f).animateTo(1f, tween(BURST_MS)) { burst.value = grown to value }
+        }
+        burst.value = null to 0f
+    }
+    return burst
+}
+
+/** What Tab, Enter and screen readers use. Fingers and the mouse go through to the scene below. */
+@Composable
+private fun SceneTargets(
+    layout: SceneLayout,
+    camera: SceneCameraState,
+    view: SceneView,
+    labels: SceneLabels,
+    actions: SceneActions
+) {
+    for (plot in layout.plots.reversed()) {
+        val district = view.districts.first { it.id == plot.id }
+        val sign = if (district.isOpen) Rect(plot.sign, SceneGeometry.MIN_TOUCH_RADIUS / 2f) else plot.bounds
+        SceneTarget(
+            tag = OrbitTestTags.district(plot.id),
+            bounds = sign,
+            label = labels.districts.getValue(plot.id),
+            camera = camera,
+            onActivate = { actions.onDistrict(plot.id) }
+        )
+        if (!district.isOpen) continue
+        for (pad in plot.padIndices) {
+            val label = labels.pads[pad]
+            SceneTarget(
+                tag = OrbitTestTags.pad(pad),
+                bounds = Rect(layout.padCenters[pad], layout.padRadius),
+                label = "${label.title}. ${label.place}",
+                camera = camera,
+                onActivate = { actions.onPad(pad) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun SceneTarget(
+    tag: String,
+    bounds: Rect,
+    label: String,
+    camera: SceneCameraState,
+    onActivate: () -> Unit
+) {
+    val tokens = LocalOrbitColors.current
+    val interactions = remember { MutableInteractionSource() }
+    val focused by interactions.collectIsFocusedAsState()
+    val latestActivate by rememberUpdatedState(onActivate)
+    Box(
+        modifier =
+            Modifier
+                .layout { measurable, _ ->
+                    val shown = camera.shown
+                    val topLeft = shown.toScreen(bounds.topLeft) * density
+                    val side = bounds.size * shown.scale * density
+                    val placeable = measurable.measure(Constraints.fixed(side.width.toInt(), side.height.toInt()))
+                    layout(placeable.width, placeable.height) {
+                        placeable.place(topLeft.x.roundToInt(), topLeft.y.roundToInt())
+                    }
+                }.testTag(tag)
+                .semantics {
+                    contentDescription = label
+                    role = Role.Button
+                    onClick {
+                        latestActivate()
+                        true
+                    }
+                }.onKeyEvent {
+                    val isEnter = it.key == Key.Enter || it.key == Key.NumPadEnter || it.key == Key.DirectionCenter
+                    if (isEnter && it.type == KeyEventType.KeyDown) latestActivate()
+                    isEnter
+                }.focusable(interactionSource = interactions)
+                .then(
+                    if (focused) {
+                        Modifier.border(3.dp, tokens.primaryAccent, RoundedCornerShape(12.dp))
+                    } else {
+                        Modifier
+                    }
+                )
+    )
+}

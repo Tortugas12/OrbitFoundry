@@ -19,7 +19,6 @@ enum class SoundCue(val freqHz: Double, val durationMs: Int, val amplitude: Doub
     DISMANTLE(320.0, 80, 0.18),
     ZOOM(440.0, 55, 0.15),
     OVERDRIVE(780.0, 140, 0.26),
-    FTL_JUMP(280.0, 260, 0.28),
     REJECT(180.0, 65, 0.16)
 }
 

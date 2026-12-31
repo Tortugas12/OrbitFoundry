@@ -1,0 +1,215 @@
+package com.orbitfoundry.app.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.orbitfoundry.app.R
+import com.orbitfoundry.sim.ActionPreview
+import com.orbitfoundry.sim.ActionProcessor
+import com.orbitfoundry.sim.BodyState
+import com.orbitfoundry.sim.Catalog
+import com.orbitfoundry.sim.DistrictLinks
+import com.orbitfoundry.sim.Districts
+import com.orbitfoundry.sim.GameState
+import com.orbitfoundry.sim.GrowthChoice
+import com.orbitfoundry.sim.ModuleType
+import com.orbitfoundry.sim.NumberFormatter
+import com.orbitfoundry.sim.Pad
+import com.orbitfoundry.sim.SimInputEvent
+import com.orbitfoundry.sim.ThrottleCalculator
+import com.orbitfoundry.ui.theme.LocalOrbitColors
+
+/** For an empty pad, what can be built there. For a building, how it does and what can be done with it. */
+@Composable
+internal fun PadPanel(
+    state: GameState,
+    body: BodyState,
+    pad: Pad,
+    suggested: ModuleType?,
+    onAction: (SimInputEvent) -> Unit,
+    onMove: () -> Unit,
+    onClose: () -> Unit
+) {
+    val type = pad.activeType
+    val district = Districts.districtOf(body.id, pad.index)?.let { stringResource(districtNameRes(it)) }
+    Column(
+        modifier = Modifier.fillMaxWidth().testTag(OrbitTestTags.PAD_PANEL),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        val title =
+            if (type == null) {
+                stringResource(R.string.pad_empty)
+            } else {
+                stringResource(R.string.building_level, stringResource(moduleNameRes(type)), pad.level)
+            }
+        PanelHeader(title, district, OrbitTestTags.PANEL_CLOSE_BTN, onClose)
+        if (type == null) {
+            BuildMenu(state, body.id, pad.index, suggested) {
+                onAction(SimInputEvent.BuildModule(body.id, pad.index, it))
+            }
+        } else {
+            WorkSummary(state, body, pad, type)
+            UpgradeSection(state, body, pad, type, onAction)
+            Rearrange(state, body, pad, onAction, onMove)
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WorkSummary(
+    state: GameState,
+    body: BodyState,
+    pad: Pad,
+    type: ModuleType
+) {
+    val tokens = LocalOrbitColors.current
+    val budget = remember(state) { ThrottleCalculator.computeBodyBudget(body, state) }
+    val district = Districts.districtOf(body.id, pad.index)
+    val speed = district?.let { budget.throttleFor(it) } ?: 1.0
+    val isHot = district != null && (budget.districts[district]?.thermalThrottle ?: 1.0) <= speed
+    val percent = NumberFormatter.formatPercent(speed)
+    val makesThings = Catalog.moduleDef(type).outputsPerSec.isNotEmpty()
+    if (makesThings) {
+        Text(
+            text =
+                when {
+                    speed >= 1.0 -> stringResource(R.string.speed_full)
+                    isHot -> stringResource(R.string.speed_hot, percent)
+                    else -> stringResource(R.string.speed_low_power, percent)
+                },
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (speed >= 1.0) tokens.onSurface else tokens.warningAmber
+        )
+    }
+    val suppliers = DistrictLinks.linksFor(body, pad.index).mapNotNull { body.pads[it.supplierIndex].activeType }
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        if (DistrictLinks.fitBonus(body, pad.index) > 0.0) Tag(fitText(), tokens.balanced)
+        val fed = DistrictLinks.supplyBonus(body, pad.index)
+        for (supplier in suppliers.distinct()) {
+            val name = stringResource(moduleNameRes(supplier))
+            val bonus = NumberFormatter.formatPercent(fed)
+            Tag(stringResource(R.string.tag_fed_by, name, bonus), tokens.primaryAccent)
+        }
+    }
+}
+
+@Composable
+internal fun fitText(): String = stringResource(R.string.tag_fits, NumberFormatter.formatPercent(Districts.FIT_BONUS))
+
+@Composable
+private fun UpgradeSection(
+    state: GameState,
+    body: BodyState,
+    pad: Pad,
+    type: ModuleType,
+    onAction: (SimInputEvent) -> Unit
+) {
+    val tokens = LocalOrbitColors.current
+    if (pad.level >= Catalog.MAX_LEVEL) {
+        Text(stringResource(R.string.max_level), style = MaterialTheme.typography.bodyMedium)
+        return
+    }
+    val mode = state.settings.numberFormatMode
+    val action = SimInputEvent.UpgradeModule(body.id, pad.index)
+    val cost = ActionProcessor.costOf(state, action)
+    val effect = remember(state, pad.index) { ActionPreview.of(state, body.id, action) }
+    val choice = remember(state, pad.index) { ActionPreview.growthChoice(state, body.id, pad.index) }
+    val cap = remember(state) { ThrottleCalculator.effectiveStorageCap(body) }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        effect?.let { EffectSummary(effectLines(it, mode)) }
+        CostChips(cost, body.stockpiles, mode)
+        Button(
+            onClick = { onAction(action) },
+            enabled = ActionProcessor.canAfford(body.stockpiles, cost),
+            colors =
+                ButtonDefaults.buttonColors(
+                    containerColor = tokens.primaryAccent,
+                    contentColor = tokens.background,
+                    disabledContainerColor = tokens.surfaceElevated,
+                    disabledContentColor = tokens.onSurfaceMuted
+                ),
+            modifier = Modifier.fillMaxWidth().testTag(OrbitTestTags.UPGRADE_BTN)
+        ) {
+            Text(stringResource(R.string.action_upgrade, pad.level + 1), style = MaterialTheme.typography.labelMedium)
+        }
+        val notes =
+            listOfNotNull(
+                stringResource(R.string.note_storage).takeIf { cost.values.any { it > cap } },
+                Catalog.nextMilestone(pad.level)?.let { stringResource(R.string.note_milestone, it) },
+                when (choice) {
+                    GrowthChoice.UPGRADE -> stringResource(R.string.note_upgrade_better)
+                    GrowthChoice.BUILD_NEW ->
+                        stringResource(R.string.note_build_better, stringResource(moduleNameRes(type)))
+                    null -> null
+                }
+            )
+        for (note in notes) {
+            Text(text = note, style = MaterialTheme.typography.labelSmall, color = tokens.onSurfaceMuted)
+        }
+    }
+}
+
+/** Everything here is free or refunded in full, and says so. */
+@Composable
+private fun Rearrange(
+    state: GameState,
+    body: BodyState,
+    pad: Pad,
+    onAction: (SimInputEvent) -> Unit,
+    onMove: () -> Unit
+) {
+    var swapping by remember(pad.index) { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        OutlinedButton(onClick = onMove, modifier = Modifier.fillMaxWidth().testTag(OrbitTestTags.MOVE_BTN)) {
+            Text(stringResource(R.string.action_move), style = MaterialTheme.typography.labelMedium)
+        }
+        OutlinedButton(
+            onClick = { swapping = !swapping },
+            modifier = Modifier.fillMaxWidth().testTag(OrbitTestTags.SWAP_BTN)
+        ) {
+            Text(stringResource(R.string.action_swap), style = MaterialTheme.typography.labelMedium)
+        }
+        if (swapping) {
+            BuildMenu(state, body.id, pad.index, suggested = null) {
+                swapping = false
+                onAction(SimInputEvent.SwapModule(body.id, pad.index, it))
+            }
+        }
+        OutlinedButton(
+            onClick = { onAction(SimInputEvent.DismantleModule(body.id, pad.index)) },
+            modifier = Modifier.fillMaxWidth().testTag(OrbitTestTags.DISMANTLE_BTN)
+        ) {
+            Text(stringResource(R.string.action_dismantle), style = MaterialTheme.typography.labelMedium)
+        }
+        val refund =
+            pad.investedCost.entries.map { (resource, amount) ->
+                val value = NumberFormatter.format(amount, state.settings.numberFormatMode)
+                "$value ${stringResource(resourceNameRes(resource))}"
+            }
+        Text(
+            text = stringResource(R.string.note_refund, refund.joinToString(stringResource(R.string.list_separator))),
+            style = MaterialTheme.typography.labelSmall,
+            color = LocalOrbitColors.current.onSurfaceMuted
+        )
+    }
+}

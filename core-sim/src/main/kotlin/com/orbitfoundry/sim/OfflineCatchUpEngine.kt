@@ -6,10 +6,7 @@ data class OfflineSummary(
     val ticksExecuted: Int,
     val wasCapped: Boolean,
     val resourceDeltas: Map<ResourceType, Double>,
-    val dysonSegmentsGained: Int,
-    val shuttlesDelivered: Int,
-    val milestonesReached: List<DysonMilestone> = emptyList(),
-    val retroUpgradesUnlocked: List<RetroUpgradeId> = emptyList()
+    val shuttlesDelivered: Int
 )
 
 data class OfflineResult(
@@ -38,14 +35,12 @@ object OfflineCatchUpEngine {
                         ticksExecuted = 0,
                         wasCapped = wasCapped,
                         resourceDeltas = emptyMap(),
-                        dysonSegmentsGained = 0,
                         shuttlesDelivered = 0
                     )
             )
         }
 
         val initialTotals = ActionProcessor.combinedStockpiles(state)
-        val initialSegments = state.dyson.segmentsCompleted
         var current = state
         val fullTicks = (clamped / COARSE_TICK_LONG).toInt()
         val remainderSec = (clamped % COARSE_TICK_LONG).toDouble()
@@ -88,10 +83,7 @@ object OfflineCatchUpEngine {
                     ticksExecuted = ticksExecuted,
                     wasCapped = wasCapped,
                     resourceDeltas = deltas,
-                    dysonSegmentsGained = current.dyson.segmentsCompleted - initialSegments,
-                    shuttlesDelivered = shuttlesDelivered,
-                    milestonesReached = DysonMilestones.reachedBetween(state.dyson, current.dyson),
-                    retroUpgradesUnlocked = (current.retroUpgradesUnlocked - state.retroUpgradesUnlocked).sorted()
+                    shuttlesDelivered = shuttlesDelivered
                 )
         )
     }

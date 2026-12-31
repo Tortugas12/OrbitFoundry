@@ -112,9 +112,7 @@ class MainActivity : ComponentActivity() {
                 "first_module" to R.string.orbit_ach_first_module,
                 "earth_foundry" to R.string.orbit_ach_earth_foundry,
                 "moon_outpost" to R.string.orbit_ach_moon_outpost,
-                "solar_network" to R.string.orbit_ach_solar_network,
-                "dyson_architect" to R.string.orbit_ach_dyson_architect,
-                "ftl_pioneer" to R.string.orbit_ach_ftl_pioneer
+                "solar_network" to R.string.orbit_ach_solar_network
             )
     }
 }
