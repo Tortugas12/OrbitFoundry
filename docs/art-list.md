@@ -24,9 +24,9 @@ These two borrow a picture that belongs to another building.
 
 | File | Prompt |
 |---|---|
-| `bld_earth_hull_shipyard.png` | A shipyard: an open gantry with a half-built rocket hull lying in it, a crane arm, welding sparks |
-| `bld_earth_fuel_refinery.png` | A fuel refinery: two round tanks, a slim distillation column, curved pipes, a small orange flame |
-| `bld_earth_ore_extractor.png` | A mining drill rig over a dark shaft, sturdy legs, an ore hopper at the side (replaces the one with white patches) |
+| `bld_earth_hull_shipyard.png` |Isometric 3D game asset, clean rounded shapes, soft studio light from the upper left, friendly industrial design, cream-white panels, slate-blue metal, small glowing orange details, no text, no logos, no people. A shipyard: an open gantry with a half-built rocket hull lying in it, a crane arm, welding sparks |
+| `bld_earth_fuel_refinery.png` |Isometric 3D game asset, clean rounded shapes, soft studio light from the upper left, friendly industrial design, cream-white panels, slate-blue metal, small glowing orange details, no text, no logos, no people. A fuel refinery: two round tanks, a slim distillation column, curved pipes, a small orange flame |
+| `bld_earth_ore_extractor.png` |Isometric 3D game asset, clean rounded shapes, soft studio light from the upper left, friendly industrial design, cream-white panels, slate-blue metal, small glowing orange details, no text, no logos, no people. A mining drill rig over a dark shaft, sturdy legs, an ore hopper at the side (replaces the one with white patches) |
 
 ## 2. Backgrounds without pads
 
