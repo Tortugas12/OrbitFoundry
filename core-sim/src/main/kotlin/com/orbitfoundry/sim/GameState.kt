@@ -35,7 +35,8 @@ data class BodyState(
     val openDistricts: Set<DistrictId>,
     /** Every pad of the planet, also those in districts that are still closed. */
     val pads: List<Pad>,
-    val stockpiles: Map<ResourceType, Double>
+    val stockpiles: Map<ResourceType, Double>,
+    val silo: SiloState = SiloState()
 ) {
     fun stock(resource: ResourceType): Double = stockpiles[resource] ?: 0.0
 

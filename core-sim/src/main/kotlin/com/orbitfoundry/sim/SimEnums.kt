@@ -27,7 +27,6 @@ enum class ModuleType {
     FUEL_REFINERY,
     SOLAR_ARRAY,
     RADIATOR_FIN,
-    CARGO_SILO,
     LAUNCH_PAD
 }
 
@@ -92,5 +91,6 @@ enum class RejectionReason {
     CHOICE_NOT_OPEN,
     PROJECT_NOT_READY,
     NO_LAUNCH_PAD,
-    INVALID_ROUTE
+    INVALID_ROUTE,
+    INVALID_SPLIT
 }

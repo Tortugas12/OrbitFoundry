@@ -25,7 +25,6 @@ data class ModuleDefinition(
     val coolingProvided: Double = 0.0,
     /** This share of its cooling also reaches every other open district. */
     val sharedCooling: Double = 0.0,
-    val storageBonus: Double = 0.0,
     val inputsPerSec: Map<ResourceType, Double> = emptyMap(),
     val outputsPerSec: Map<ResourceType, Double> = emptyMap(),
     /** Knowledge needed before this can be built. */
@@ -35,7 +34,6 @@ data class ModuleDefinition(
 object Catalog {
     const val MAX_LEVEL = 25
     const val COST_GROWTH_FACTOR = 1.5
-    const val BASE_STORAGE_CAP = 50_000.0
     const val ROUTE_COOLDOWN_SEC = 60.0
     const val BASE_LAUNCH_FUEL = 4.0
     const val DEFAULT_BATCH_SIZE = 40.0
@@ -124,13 +122,6 @@ object Catalog {
                 coolingProvided = 14.0
             ),
             ModuleDefinition(
-                type = ModuleType.CARGO_SILO,
-                baseCost = mapOf(ResourceType.ORE to 60.0, ResourceType.ALLOYS to 30.0),
-                powerDemand = 1.0,
-                heatGenerated = 0.5,
-                storageBonus = 40_000.0
-            ),
-            ModuleDefinition(
                 type = ModuleType.LAUNCH_PAD,
                 baseCost = mapOf(ResourceType.ALLOYS to 70.0, ResourceType.COMPONENTS to 20.0),
                 powerDemand = 4.0,
@@ -164,7 +155,7 @@ object Catalog {
         return moduleDef(type).baseCost.mapValues { (_, base) -> ceil(base * scale) }
     }
 
-    /** What a building makes: goods, power, cooling or storage. Also scales the goods it uses. */
+    /** What a building makes: goods, power or cooling. Also scales the goods it uses. */
     fun outputScale(level: Int): Double = levelScale(level, outputSteps)
 
     /** The power it draws and the heat it gives off grow more slowly, so a higher level is always a better one. */

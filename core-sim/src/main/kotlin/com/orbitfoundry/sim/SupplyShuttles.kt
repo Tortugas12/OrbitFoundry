@@ -124,16 +124,21 @@ object SupplyShuttles {
             val burst = ceil(kotlin.math.abs(rates[shortage] ?: 0.0) * kind.worthSec * SHORTAGE_FACTOR)
             load[shortage] = maxOf(load[shortage] ?: 0.0, SHORTAGE_MIN * kind.leastLoads, burst)
         }
+        // Nothing is brought for which there is no space at all, unless there is no space for anything.
+        val welcome = load.filterKeys { CommonSilo.spaceFor(earth.silo, it) > 0.0 }.ifEmpty { load }
         val (chosen, nextRng) =
             if (kind == SupplyKind.COMMON) {
-                pickOne(state, load, shortage)
+                pickOne(state, welcome, shortage?.takeIf { it in welcome })
             } else {
-                load to state.rngState
+                welcome to state.rngState
             }
-        val cap = ThrottleCalculator.effectiveStorageCap(earth)
         val extra = if (Evolutions.hasPerk(earth, EvolutionPerk.BIGGER_SUPPLIES)) DEPOT_FACTOR else 1.0
         val brought = chosen.mapValues { (_, amount) -> amount * extra }
-        val delivered = brought.mapValues { (res, amount) -> min(amount, (cap - earth.stock(res)).coerceAtLeast(0.0)) }
+        val delivered =
+            brought.mapValues { (resource, amount) ->
+                val room = CommonSilo.spaceFor(earth.silo, resource) - earth.stock(resource)
+                min(amount, room.coerceAtLeast(0.0))
+            }
         return SupplyReward(
             delivered = delivered.filterValues { it >= 1.0 },
             wasCapped = delivered.any { (resource, amount) -> amount < brought.getValue(resource) },

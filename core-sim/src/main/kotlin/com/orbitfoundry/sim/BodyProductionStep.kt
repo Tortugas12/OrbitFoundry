@@ -65,20 +65,18 @@ object BodyProductionStep {
     ): Map<Int, Double> {
         if (!body.unlocked) return emptyMap()
         val budget = ThrottleCalculator.computeBodyBudget(body, state)
-        val fed = mutableMapOf<Int, Double>()
-        advanceBody(body, state, deltaSec = 1.0) { pad, share -> fed[pad] = share }
+        val busy = mutableMapOf<Int, Double>()
+        advanceBody(body, state, deltaSec = 1.0) { pad, share -> busy[pad] = share }
         return body.builtPads().associate { pad ->
             val def = Evolutions.workingDef(pad) ?: return@associate pad.index to 0.0
             val district = Districts.districtOf(body.id, pad.index)
             val speed = district?.let { budget.throttleFor(it) } ?: 1.0
-            val hasNoRoom =
-                def.inputsPerSec.isEmpty() && def.outputsPerSec.keys.all { body.stock(it) >= budget.storageCap }
             pad.index to
                 when {
                     def.powerProduced > 0.0 -> 1.0
                     def.coolingProvided > 0.0 -> coolingShare(budget.districts[district])
-                    def.outputsPerSec.isEmpty() || hasNoRoom -> 0.0
-                    else -> speed * (fed[pad.index] ?: 0.0)
+                    def.outputsPerSec.isEmpty() -> 0.0
+                    else -> speed * (busy[pad.index] ?: 0.0)
                 }
         }
     }
@@ -97,60 +95,117 @@ object BodyProductionStep {
         return Catalog.outputScale(pad.level) * throttle * Overdrive.outputFactor(state, district)
     }
 
+    /** What one building could do in this tick. */
+    private class Job(
+        val pad: Pad,
+        val def: ModuleDefinition,
+        val work: Double,
+        val boost: Double
+    ) {
+        /** What there is room for. */
+        var wanted = work
+
+        fun made(resource: ResourceType): Double = (def.outputsPerSec[resource] ?: 0.0) * work * boost
+    }
+
+    private fun jobsOf(
+        body: BodyState,
+        state: GameState,
+        deltaSec: Double
+    ): List<List<Job>> {
+        val budget = ThrottleCalculator.computeBodyBudget(body, state)
+        return stageOrder.map { stage ->
+            body.pads.filter { it.activeType == stage }.mapNotNull { pad ->
+                Evolutions.workingDef(pad)?.let { def ->
+                    val work = workRate(body, pad, budget, state) * deltaSec
+                    Job(pad, def, work, DistrictLinks.outputMultiplier(body, pad.index))
+                }
+            }
+        }
+    }
+
+    /**
+     * From the last stage back to the first, so each one knows how much the next will take. A factory whose product
+     * finds no room waits and uses nothing up. Makers of the same thing slow down together.
+     */
+    private fun limitToRoom(
+        body: BodyState,
+        stages: List<List<Job>>
+    ) {
+        val taken = mutableMapOf<ResourceType, Double>()
+        for (jobs in stages.asReversed()) {
+            val open =
+                jobs.flatMap { it.def.outputsPerSec.keys }.distinct().associateWith { resource ->
+                    val space = CommonSilo.spaceFor(body.silo, resource)
+                    val room = space - body.stock(resource) + (taken[resource] ?: 0.0)
+                    val made = jobs.sumOf { it.made(resource) }
+                    when {
+                        space <= 0.0 -> 0.0
+                        made <= 0.0 -> 1.0
+                        else -> (room / made).coerceIn(0.0, 1.0)
+                    }
+                }
+            for (job in jobs) {
+                job.wanted = job.work * (job.def.outputsPerSec.keys.maxOfOrNull { open.getValue(it) } ?: 1.0)
+                for ((resource, rate) in job.def.inputsPerSec) {
+                    taken[resource] = (taken[resource] ?: 0.0) + rate * job.wanted
+                }
+            }
+        }
+    }
+
+    /** [onRun] is told which share of what it could do each building really did. */
     private fun advanceBody(
         body: BodyState,
         state: GameState,
         deltaSec: Double,
-        onRun: (padIndex: Int, fedShare: Double) -> Unit = { _, _ -> }
+        onRun: (padIndex: Int, share: Double) -> Unit = { _, _ -> }
     ): BodyState {
-        val budget = ThrottleCalculator.computeBodyBudget(body, state)
+        val stages = jobsOf(body, state, deltaSec)
+        limitToRoom(body, stages)
         val pool = body.stockpiles.toMutableMap()
         val held = mutableMapOf<ResourceType, Double>()
-        for (stage in stageOrder) {
+        for (jobs in stages) {
             // Whatever makes a resource runs before anything that uses it, so all of this tick's output is in by now.
-            for (resource in Catalog.moduleDef(stage).inputsPerSec.keys) {
+            for (resource in jobs.flatMap { it.def.inputsPerSec.keys }) {
                 held.getOrPut(resource) {
                     val stock = body.stock(resource)
-                    val target = BuilderReserve.target(body, resource, budget.storageCap)
-                    BuilderReserve.held(target, stock, (pool[resource] ?: 0.0) - stock)
+                    BuilderReserve.held(BuilderReserve.target(body, resource), stock, (pool[resource] ?: 0.0) - stock)
                 }
             }
-            for (pad in body.pads.filter { it.activeType == stage }) {
-                onRun(pad.index, runPad(body, pad, pool, held, workRate(body, pad, budget, state) * deltaSec))
+            for (job in jobs) {
+                val done = run(job, pool, held)
+                onRun(job.pad.index, if (job.work > 0.0) done / job.work else 0.0)
             }
         }
-        // Production never fills past the cap, but stock already above it (refunds, a dismantled silo) is kept.
+        // Production never fills past the space there is, but stock already above it (a refund) is kept.
         val capped =
             pool.mapValues { (resource, value) ->
-                val limit = max(budget.storageCap, body.stock(resource))
+                val limit = max(CommonSilo.spaceFor(body.silo, resource), body.stock(resource))
                 if (value.isNaN() || value < 0.0) 0.0 else min(value, limit)
             }
         return body.copy(stockpiles = capped)
     }
 
-    /** Returns which share of its materials the building got. */
-    private fun runPad(
-        body: BodyState,
-        pad: Pad,
+    /** Returns how much work the building got done with the materials there are. */
+    private fun run(
+        job: Job,
         pool: MutableMap<ResourceType, Double>,
-        held: Map<ResourceType, Double>,
-        work: Double
+        held: Map<ResourceType, Double>
     ): Double {
-        val def = Evolutions.workingDef(pad) ?: return 0.0
         val fed =
-            def.inputsPerSec.entries.minOfOrNull { (resource, rate) ->
-                val needed = rate * work
+            job.def.inputsPerSec.entries.minOfOrNull { (resource, rate) ->
+                val needed = rate * job.wanted
                 val free = (pool[resource] ?: 0.0) - (held[resource] ?: 0.0)
                 if (needed <= 0.0) 1.0 else (free / needed).coerceIn(0.0, 1.0)
             } ?: 1.0
-        val done = work * fed
-        val boost = DistrictLinks.outputMultiplier(body, pad.index)
-        for ((resource, rate) in def.inputsPerSec) {
+        val done = job.wanted * fed
+        for ((resource, rate) in job.def.inputsPerSec) {
             pool[resource] = ((pool[resource] ?: 0.0) - rate * done).coerceAtLeast(0.0)
         }
-        for ((resource, rate) in def.outputsPerSec) {
-            pool[resource] = (pool[resource] ?: 0.0) + rate * done * boost
+        for ((resource, rate) in job.def.outputsPerSec) {
+            pool[resource] = (pool[resource] ?: 0.0) + rate * done * job.boost
         }
-        return fed
+        return done
     }
 }

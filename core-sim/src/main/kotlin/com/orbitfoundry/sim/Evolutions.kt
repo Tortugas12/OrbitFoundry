@@ -55,9 +55,7 @@ object Evolutions {
             ModuleType.HULL_SHIPYARD to (lowPower to lowHeat),
             ModuleType.FUEL_REFINERY to (lowPower to lowHeat),
             ModuleType.SOLAR_ARRAY to (Evolution(output = 1.5, heat = 4.0) to Evolution(output = 1.2, heat = 0.25)),
-            ModuleType.RADIATOR_FIN to (Evolution(output = 1.2, power = 0.0) to Evolution(output = 1.7, power = 7.0)),
-            ModuleType.CARGO_SILO to
-                (Evolution(output = 1.6) to Evolution(output = 1.1, perk = EvolutionPerk.BIGGER_SUPPLIES))
+            ModuleType.RADIATOR_FIN to (Evolution(output = 1.2, power = 0.0) to Evolution(output = 1.7, power = 7.0))
         )
 
     private val specialties: Map<ModuleType, Pair<Evolution, Evolution>> =
@@ -145,10 +143,15 @@ object Evolutions {
     fun fee(
         type: ModuleType,
         tier: EvolutionTier
+    ): Map<ResourceType, Double> = feeFrom(tier) { Catalog.moduleCostForLevel(type, it) }
+
+    internal fun feeFrom(
+        tier: EvolutionTier,
+        costForLevel: (Int) -> Map<ResourceType, Double>
     ): Map<ResourceType, Double> {
         val spent =
             (1..tier.level).fold(emptyMap<ResourceType, Double>()) { sum, level ->
-                ActionProcessor.addMaps(sum, Catalog.moduleCostForLevel(type, level))
+                ActionProcessor.addMaps(sum, costForLevel(level))
             }
         return spent.mapValues { (_, amount) -> ceil(amount * FEE_SHARE) }
     }
@@ -157,11 +160,12 @@ object Evolutions {
         body: BodyState,
         perk: EvolutionPerk
     ): Boolean =
-        body.pads.any { pad ->
-            val type = pad.activeType
-            type != null && !pad.isRefitting &&
-                EvolutionTier.entries.any { of(type, it, pad.choice(it))?.perk == perk }
-        }
+        CommonSilo.hasPerk(body.silo, perk) ||
+            body.pads.any { pad ->
+                val type = pad.activeType
+                type != null && !pad.isRefitting &&
+                    EvolutionTier.entries.any { of(type, it, pad.choice(it))?.perk == perk }
+            }
 
     fun choose(
         state: GameState,
@@ -201,8 +205,9 @@ object Evolutions {
         body: BodyState,
         deltaSec: Double
     ): BodyState {
-        if (body.pads.none { it.isRefitting }) return body
+        if (!body.silo.isRefitting && body.pads.none { it.isRefitting }) return body
         return body.copy(
+            silo = body.silo.copy(refitSec = (body.silo.refitSec - deltaSec).coerceAtLeast(0.0)),
             pads = body.pads.map { it.copy(refitSec = (it.refitSec - deltaSec).coerceAtLeast(0.0)) }
         )
     }
@@ -218,7 +223,6 @@ object Evolutions {
             heatGenerated = def.heatGenerated * evolution.heat,
             coolingProvided = def.coolingProvided * evolution.output,
             sharedCooling = def.sharedCooling + evolution.sharedCooling,
-            storageBonus = def.storageBonus * evolution.output,
             inputsPerSec = def.inputsPerSec.mapValues { (_, rate) -> rate * evolution.input },
             outputsPerSec = ActionProcessor.addMaps(made, evolution.extraOutputs)
         )

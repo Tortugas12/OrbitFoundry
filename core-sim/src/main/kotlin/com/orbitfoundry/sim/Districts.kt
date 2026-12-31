@@ -29,7 +29,7 @@ object Districts {
 
     private val industry = setOf(ModuleType.ALLOY_SMELTER, ModuleType.COMPONENT_FAB, ModuleType.HULL_SHIPYARD)
     private val power = setOf(ModuleType.SOLAR_ARRAY)
-    private val spaceport = setOf(ModuleType.FUEL_REFINERY, ModuleType.CARGO_SILO, ModuleType.LAUNCH_PAD)
+    private val spaceport = setOf(ModuleType.FUEL_REFINERY, ModuleType.LAUNCH_PAD)
 
     private val definitions: Map<DistrictId, DistrictDefinition> =
         listOf(
@@ -45,7 +45,7 @@ object Districts {
                 id = DistrictId.EARTH_POWER_RIDGE,
                 padCount = 4,
                 fits = power,
-                openCost = mapOf(ResourceType.ALLOYS to 2_000.0, ResourceType.COMPONENTS to 700.0),
+                openCost = mapOf(ResourceType.ALLOYS to 1_200.0, ResourceType.COMPONENTS to 600.0),
                 after = DistrictId.EARTH_FOUNDRY_ROW
             ),
             DistrictDefinition(

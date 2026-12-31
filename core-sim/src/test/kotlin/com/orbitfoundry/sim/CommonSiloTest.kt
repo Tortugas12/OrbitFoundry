@@ -1,0 +1,179 @@
+package com.orbitfoundry.sim
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** One silo in the middle, split between the resources the way the player likes. */
+class CommonSiloTest {
+    private val delta = 1e-6
+    private val ore = ResourceType.ORE
+    private val alloys = ResourceType.ALLOYS
+    private val components = ResourceType.COMPONENTS
+
+    private fun earth(state: GameState) = state.body(BodyId.EARTH)
+
+    private fun space(
+        body: BodyState,
+        resource: ResourceType
+    ) = CommonSilo.spaceFor(body.silo, resource)
+
+    private fun factory(
+        silo: SiloState,
+        stock: Map<ResourceType, Double>,
+        vararg modules: Pair<Int, ModuleType>
+    ) = TestStates.body(BodyId.EARTH, *modules, stock = stock).copy(silo = silo)
+
+    private fun assign(vararg shares: Pair<ResourceType, Double>) =
+        SiloInputEvent.AssignSpace(BodyId.EARTH, shares.toMap())
+
+    @Test
+    fun `a new game splits a hundred thousand evenly between ore and alloys`() {
+        val body = earth(SimulationEngine.createInitialState())
+        assertEquals(listOf(ore, alloys), body.silo.known)
+        assertEquals(50_000.0, space(body, ore), delta)
+        assertEquals(50_000.0, space(body, alloys), delta)
+    }
+
+    @Test
+    fun `a new product gets a place but no space, and nobody else loses any`() {
+        val body = factory(CommonSilo.start, mapOf(alloys to 5_000.0))
+        val build = SimInputEvent.BuildModule(BodyId.EARTH, 5, ModuleType.COMPONENT_FAB)
+        val built = earth(TestStates.send(TestStates.stateWith(body), build).state)
+        assertEquals(0.0, built.silo.shares.getValue(components), delta)
+        assertEquals(50_000.0, space(built, ore), delta)
+    }
+
+    @Test
+    fun `a factory without space for its product waits and uses nothing up`() {
+        val silo = CommonSilo.withProductsOf(CommonSilo.start, ModuleType.COMPONENT_FAB)
+        val pads = arrayOf(0 to ModuleType.SOLAR_ARRAY, 5 to ModuleType.COMPONENT_FAB)
+        val state = TestStates.stateWith(factory(silo, mapOf(alloys to 5_000.0), *pads))
+        val later = SimulationEngine.step(state, 60.0).state
+        assertEquals(5_000.0, earth(later).stock(alloys), delta)
+        assertEquals(0.0, BodyProductionStep.activity(earth(state), state).getValue(5), delta)
+        val advice = checkNotNull(BottleneckAdvisor.advise(earth(state), state))
+        assertEquals(Problem.NoSpace(components), advice.problem)
+        val fixed = TestStates.send(state, checkNotNull(advice.action)).state
+        assertTrue(space(earth(fixed), components) > 30_000.0)
+        assertTrue(earth(SimulationEngine.step(fixed, 60.0).state).stock(components) > 0.0)
+    }
+
+    @Test
+    fun `a factory with a full store stops eating its materials`() {
+        val stock = mapOf(ore to 20_000.0, alloys to 50_000.0)
+        val pads = arrayOf(0 to ModuleType.SOLAR_ARRAY, 4 to ModuleType.ALLOY_SMELTER)
+        val state = TestStates.stateWith(factory(CommonSilo.start, stock, *pads))
+        val later = OfflineCatchUpEngine.simulateOffline(state, 3_600L).state
+        assertEquals(20_000.0, earth(later).stock(ore), delta)
+        assertEquals(50_000.0, earth(later).stock(alloys), delta)
+    }
+
+    @Test
+    fun `a full store still passes on what the next factory takes`() {
+        val silo = SiloState(level = 1, shares = CommonSilo.evenShares(listOf(ore, alloys, components)))
+        val full = space(factory(silo, emptyMap()), alloys)
+        val pads =
+            arrayOf(
+                0 to ModuleType.SOLAR_ARRAY,
+                1 to ModuleType.SOLAR_ARRAY,
+                4 to ModuleType.ALLOY_SMELTER,
+                5 to ModuleType.COMPONENT_FAB
+            )
+        val state = TestStates.stateWith(factory(silo, mapOf(ore to 20_000.0, alloys to full), *pads))
+        val later = OfflineCatchUpEngine.simulateOffline(state, 3_600L).state
+        assertEquals(full, earth(later).stock(alloys), delta)
+        assertTrue(earth(later).stock(components) > 100.0)
+        var watched = state
+        repeat(3_600) { watched = SimulationEngine.step(watched, 1.0, shuttlesFly = false).state }
+        for (resource in ResourceType.entries) {
+            val away = earth(later).stock(resource)
+            assertEquals("$resource", earth(watched).stock(resource), away, 1.0 + away * 0.02)
+        }
+    }
+
+    @Test
+    fun `less space throws out what no longer fits and tells so beforehand`() {
+        val body = factory(CommonSilo.start, mapOf(ore to 30_000.0, alloys to 60_000.0))
+        val state = TestStates.stateWith(body)
+        val less = assign(ore to 0.2, alloys to 0.5)
+        val lost = CommonSilo.lostWith(body, less.shares)
+        assertEquals(setOf(ore), lost.keys)
+        assertEquals(10_000.0, lost.getValue(ore), 1.0)
+        val after = earth(TestStates.send(state, less).state)
+        assertEquals(20_000.0, after.stock(ore), 1.0)
+        // Refunds may lie above the space. They stay as long as nobody makes that space smaller.
+        assertEquals(60_000.0, after.stock(alloys), delta)
+    }
+
+    @Test
+    fun `impossible splits are refused`() {
+        val state = SimulationEngine.createInitialState()
+        val wrong =
+            listOf(
+                assign(ore to 0.6, alloys to 0.6),
+                assign(ore to -0.1, alloys to 0.5),
+                assign(ore to Double.NaN, alloys to 0.5),
+                assign(ore to 0.5),
+                assign(ore to 0.5, alloys to 0.2, components to 0.2)
+            )
+        for (event in wrong) {
+            val result = TestStates.send(state, event)
+            assertEquals("$event", RejectionReason.INVALID_SPLIT, TestStates.rejection(result))
+            assertEquals(earth(state), earth(result.state))
+        }
+    }
+
+    @Test
+    fun `a bigger silo keeps the split and gives everyone more`() {
+        val state = TestStates.stateWith(factory(CommonSilo.start, mapOf(ore to 9_000.0, alloys to 9_000.0)))
+        val upgrade = SiloInputEvent.Upgrade(BodyId.EARTH)
+        val result = TestStates.send(state, upgrade)
+        assertNull(TestStates.rejection(result))
+        assertEquals(65_000.0, space(earth(result.state), ore), delta)
+        assertEquals(65_000.0, space(earth(result.state), alloys), delta)
+        val top = earth(state).copy(silo = CommonSilo.start.copy(level = Catalog.MAX_LEVEL))
+        val refused = TestStates.send(state.withBody(top), upgrade)
+        assertEquals(RejectionReason.MAX_LEVEL_REACHED, TestStates.rejection(refused))
+    }
+
+    @Test
+    fun `everything there is can be paid for out of a silo of the same level`() {
+        for (level in 1 until Catalog.MAX_LEVEL) {
+            val total = CommonSilo.capacity(SiloState(level = level))
+            val buildings = ModuleType.entries.map { Catalog.moduleCostForLevel(it, level + 1) }
+            for (price in buildings + CommonSilo.costForLevel(level + 1)) assertTrue(
+                "level $level: $price",
+                price.values.sum() <= total
+            )
+        }
+    }
+
+    @Test
+    fun `the silo picks a version at level 5 like any building`() {
+        val stock = ResourceType.entries.associateWith { 9_000.0 }
+        val pick = SiloInputEvent.ChooseVersion(BodyId.EARTH, EvolutionOption.SECOND)
+        val small = TestStates.stateWith(factory(CommonSilo.start, stock))
+        assertEquals(RejectionReason.CHOICE_NOT_OPEN, TestStates.rejection(TestStates.send(small, pick)))
+        val state = TestStates.stateWith(factory(CommonSilo.start.copy(level = 5), stock))
+        val depot = TestStates.send(state, pick).state
+        assertTrue(Evolutions.hasPerk(earth(depot), EvolutionPerk.BIGGER_SUPPLIES))
+        assertEquals(9_000.0 - CommonSilo.versionFee.getValue(ore), earth(depot).stock(ore), delta)
+        val changed = TestStates.send(depot, pick.copy(option = EvolutionOption.FIRST)).state
+        assertTrue(earth(changed).silo.isRefitting)
+        val done = OfflineCatchUpEngine.simulateOffline(changed, 600L).state
+        assertEquals(CommonSilo.capacity(earth(state).silo) * 1.6, CommonSilo.capacity(earth(done).silo), delta)
+    }
+
+    @Test
+    fun `room is only ever made out of space nobody needs`() {
+        val silo = SiloState(level = 1, shares = CommonSilo.evenShares(listOf(ore, alloys)) + (components to 0.0))
+        val state = TestStates.stateWith(factory(silo, mapOf(ore to 49_000.0, alloys to 10_000.0)))
+        val split = checkNotNull(StoragePlanner.makeRoom(earth(state), state, components, 33_000.0))
+        assertTrue(CommonSilo.lostWith(earth(state), split.shares).isEmpty())
+        assertEquals(33_000.0, space(earth(TestStates.send(state, split).state), components), 1.0)
+        val full = TestStates.stateWith(factory(silo, mapOf(ore to 50_000.0, alloys to 50_000.0)))
+        assertNull(StoragePlanner.makeRoom(earth(full), full, components, 33_000.0))
+    }
+}

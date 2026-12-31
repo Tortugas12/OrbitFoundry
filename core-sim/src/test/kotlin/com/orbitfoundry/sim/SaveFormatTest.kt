@@ -2,8 +2,10 @@ package com.orbitfoundry.sim
 
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -46,6 +48,38 @@ class SaveFormatTest {
     }
 
     @Test
+    fun `silos from before the common one are refunded and nothing is lost`() {
+        val stock = mapOf(ResourceType.ORE to 48_000.0, ResourceType.ALLOYS to 70_000.0)
+        val body =
+            TestStates.body(BodyId.EARTH, 0 to ModuleType.SOLAR_ARRAY, 5 to ModuleType.COMPONENT_FAB, stock = stock)
+        val before = TestStates.stateWith(body)
+        val now = Json.parseToJsonElement(SaveCodec.encode(before)).jsonObject
+        val bodies = now.getValue("bodies").jsonObject
+        val earth = bodies.getValue("EARTH").jsonObject
+        val oldSilo =
+            Json.parseToJsonElement(
+                """{"index":13,"moduleType":"CARGO_SILO","level":2,"version":"FIRST",
+                    "investedCost":{"ORE":150.0,"ALLOYS":75.0}}"""
+            )
+        val pads = earth.getValue("pads").jsonArray.mapIndexed { index, pad -> if (index == 13) oldSilo else pad }
+        val oldBodies =
+            bodies.mapValues { (_, value) -> JsonObject(value.jsonObject - "silo") } +
+                ("EARTH" to JsonObject(earth - "silo" + ("pads" to JsonArray(pads))))
+        val home = JsonObject(mapOf("simTimeSec" to JsonPrimitive(1.0), "bodies" to JsonObject(oldBodies)))
+        val parked = JsonObject(mapOf("HOME" to home))
+        val old = JsonObject(now + mapOf("bodies" to JsonObject(oldBodies), "parkedUniverses" to parked))
+        val loaded = SaveCodec.decode(old.toString())
+        for (universe in listOf(loaded.bodies, loaded.parkedUniverses.getValue(UniverseId.HOME).bodies)) {
+            val read = universe.getValue(BodyId.EARTH)
+            assertEquals(body.pads, read.pads)
+            assertEquals(48_150.0, read.stock(ResourceType.ORE), 1e-6)
+            assertEquals(70_075.0, read.stock(ResourceType.ALLOYS), 1e-6)
+            assertEquals(listOf(ResourceType.ORE, ResourceType.ALLOYS, ResourceType.COMPONENTS), read.silo.known)
+            for (resource in read.silo.known) assertTrue(CommonSilo.spaceFor(read.silo, resource) >= 50_000.0)
+        }
+    }
+
+    @Test
     fun `older and newer saves are told apart`() {
         fun version(number: Int) =
             SaveCodec.encode(state).replaceFirst("\"schemaVersion\":3", "\"schemaVersion\":$number")
@@ -66,6 +100,8 @@ class SaveFormatTest {
                 state.withBody(earth.copy(openDistricts = earth.openDistricts + DistrictId.MOON_MARE)),
                 state.withBody(earth.copy(stockpiles = mapOf(ResourceType.ORE to -1.0))),
                 state.withBody(earth.copy(pads = earth.pads.map { it.copy(level = 99) })),
+                state.withBody(earth.copy(silo = earth.silo.copy(level = 99))),
+                state.withBody(earth.copy(silo = earth.silo.copy(shares = mapOf(ResourceType.ORE to 1.5)))),
                 state.copy(parkedUniverses = mapOf(UniverseId.HOME to ParkedUniverse(0.0, emptyMap())))
             )
         broken.forEachIndexed { index, bad ->

@@ -1,49 +1,20 @@
 package com.orbitfoundry.sim
 
-/** Goods on their way from the building that makes them to one that uses them. */
+/** Goods on the belt between a building and the common silo. */
 data class GoodsFlow(
-    val fromPad: Int,
-    val toPad: Int,
+    val padIndex: Int,
     val resource: ResourceType,
-    /** Grows with the levels of both ends. */
-    val volume: Int
+    /** False for goods the building fetches. */
+    val toSilo: Boolean
 )
 
-/** Who supplies whom at this moment. Only for the eye: the stock itself is shared by the whole planet. */
+/** Everything that is made goes to the silo first, and from there to whoever needs it. */
 object GoodsFlows {
-    private const val LEVELS_PER_STEP = 5
-
     fun of(body: BodyState): List<GoodsFlow> =
-        body.builtPads().flatMap { consumer ->
-            val inputs = Evolutions.workingDef(consumer)?.inputsPerSec?.keys.orEmpty()
-            inputs.flatMap { resource ->
-                suppliersFor(body, consumer, resource).map { supplier ->
-                    val volume = 1 + minOf(supplier.level, consumer.level) / LEVELS_PER_STEP
-                    GoodsFlow(supplier.index, consumer.index, resource, volume)
-                }
-            }
+        body.builtPads().flatMap { pad ->
+            val def = Evolutions.workingDef(pad)
+            val brought = def?.outputsPerSec?.keys.orEmpty().map { GoodsFlow(pad.index, it, toSilo = true) }
+            val fetched = def?.inputsPerSec?.keys.orEmpty().map { GoodsFlow(pad.index, it, toSilo = false) }
+            brought + fetched
         }
-
-    /** Neighbours in the same district first, since those give the supply bonus. Otherwise one from elsewhere. */
-    private fun suppliersFor(
-        body: BodyState,
-        consumer: Pad,
-        resource: ResourceType
-    ): List<Pad> {
-        val linked =
-            DistrictLinks.linksFor(body, consumer.index)
-                .filter { it.resource == resource }
-                .map { body.pads[it.supplierIndex] }
-        if (linked.isNotEmpty()) return linked
-        val makers = body.builtPads().filter { isMaker(it, resource) }
-        if (makers.isEmpty()) return emptyList()
-        // Spreads the consumers over the makers instead of sending everyone to the same one.
-        val sameKind = body.builtPads().filter { it.activeType == consumer.activeType }
-        return listOf(makers[sameKind.indexOf(consumer) % makers.size])
-    }
-
-    private fun isMaker(
-        pad: Pad,
-        resource: ResourceType
-    ): Boolean = Evolutions.workingDef(pad)?.let { resource in it.outputsPerSec } == true
 }

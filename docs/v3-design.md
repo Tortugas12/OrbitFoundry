@@ -35,7 +35,7 @@ A planet has 3 or 4 districts. Any building may stand anywhere.
 |---|---|---|---|
 | Quarry | 4 | Ore Extractor | open from the start |
 | Foundry Row | 5 | Smelter, Fab, Shipyard | 250 Alloys |
-| Power Ridge | 4 | Solar Array | 2,000 Alloys, 700 Components |
+| Power Ridge | 4 | Solar Array | 1,200 Alloys, 600 Components |
 | Spaceport | 3 | Refinery, Silo, Launch Pad | 4,000 Components, 900 Hulls |
 
 - A building that **fits** makes 25% more.

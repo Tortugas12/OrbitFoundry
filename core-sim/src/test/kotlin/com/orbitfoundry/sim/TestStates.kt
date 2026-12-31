@@ -3,6 +3,9 @@ package com.orbitfoundry.sim
 /** Small builders shared by the simulation tests. */
 internal object TestStates {
     private val initial = SimulationEngine.createInitialState(seed = 7L)
+
+    /** Room for everything, so that a test is only about storage when it says so. */
+    private val roomySilo = SiloState(level = 12, shares = CommonSilo.evenShares(ResourceType.entries))
     private val rich = ResourceType.entries.associateWith { 20_000.0 }
 
     /** Every district open, only the named pads built. */
@@ -17,7 +20,8 @@ internal object TestStates {
             unlocked = true,
             openDistricts = Districts.forBody(id).map { it.id }.toSet(),
             pads = List(Districts.padCount(id)) { Pad(it, placed[it], if (it in placed) level else 0) },
-            stockpiles = stock
+            stockpiles = stock,
+            silo = roomySilo
         )
     }
 
