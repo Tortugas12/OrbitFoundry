@@ -3,7 +3,6 @@ package com.orbitfoundry.app.ui
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
@@ -25,7 +24,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
@@ -46,6 +44,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -53,7 +52,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -65,6 +63,7 @@ import com.orbitfoundry.app.viewmodel.StatusMessage
 import com.orbitfoundry.platform.persistence.SafBackupController
 import com.orbitfoundry.platform.persistence.SaveWriteResult
 import com.orbitfoundry.sim.BodyId
+import com.orbitfoundry.sim.DistrictId
 import com.orbitfoundry.sim.Districts
 import com.orbitfoundry.sim.SimInputEvent
 import com.orbitfoundry.ui.scene.rememberBuildingSprites
@@ -76,6 +75,9 @@ import kotlinx.coroutines.launch
 /** Many file providers report a downloaded .json file as plain text or generic binary data. */
 private val IMPORT_MIME_TYPES = arrayOf("application/json", "text/plain", "application/octet-stream")
 private const val STATUS_BANNER_TIMEOUT_MS = 2_600L
+
+/** What the goal pill and the Overview button need at the top of the scene, in dp. */
+private const val TOP_STRIP = 60f
 
 @Composable
 fun OrbitAppRoot(
@@ -157,57 +159,72 @@ private fun AdaptiveGameScaffold(
     ) {
         val canStepBack = hasOverlay || uiState.hasSelection || uiState.movingFromPad != null || uiState.isZoomedIn
         BackHandler(enabled = canStepBack) { stepBack(viewModel) }
-        val windowWidth = maxWidth
-        Column(modifier = Modifier.fillMaxSize()) {
-            TopHudBar(
-                state = uiState.gameState,
-                bodyId = uiState.selectedBody,
-                isNarrow = WindowLayout.forWidth(windowWidth) == WindowLayout.BOTTOM_SHEET,
-                onTriggerOverdrive = { viewModel.dispatch(SimInputEvent.TriggerOverdrive) },
-                onClaimBoost = { viewModel.dispatch(SimInputEvent.ClaimBoostShuttle) },
-                onOpenSettings = { viewModel.openOverlay(ActiveOverlay.SETTINGS) }
-            )
-            GameArea(uiState, viewModel, windowWidth, Modifier.weight(1f).fillMaxWidth())
-        }
-        if (hasOverlay) ActiveOverlayHost(uiState, viewModel, onExportJson, onImportJson)
-        uiState.statusMessage?.let { message ->
-            StatusToastPill(message, Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp))
+        val scale = DisplayScale.forWindow(maxWidth, maxHeight, uiState.gameState.settings.displaySize)
+        val isNarrow = WindowLayout.forWidth(maxWidth / scale) == WindowLayout.BOTTOM_SHEET
+        val stage = remember { SupplyStage() }
+        ScaledDisplay(scale) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                TopHudBar(
+                    state = uiState.gameState,
+                    bodyId = uiState.selectedBody,
+                    isNarrow = isNarrow,
+                    stage = stage,
+                    onTriggerOverdrive = { viewModel.dispatch(SimInputEvent.TriggerOverdrive) },
+                    onOpenSettings = { viewModel.openOverlay(ActiveOverlay.SETTINGS) }
+                )
+                GameArea(uiState, viewModel, scale, stage, Modifier.weight(1f).fillMaxWidth())
+            }
+            SupplyGains(uiState.lastCatch, stage, uiState.gameState.settings.numberFormatMode)
+            if (hasOverlay) ActiveOverlayHost(uiState, viewModel, onExportJson, onImportJson)
+            uiState.statusMessage?.let { message ->
+                StatusToastPill(message, Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp))
+            }
         }
     }
 }
 
-/** The scene fills everything below the top bar. Whatever is open lies on top of it. */
+/**
+ * The scene fills everything below the top bar. Whatever is open lies on top of it. Everything but the scene itself is
+ * enlarged by [scale].
+ */
 @Composable
 private fun GameArea(
     uiState: OrbitUiState,
     viewModel: OrbitViewModel,
-    windowWidth: Dp,
+    scale: Float,
+    stage: SupplyStage,
     modifier: Modifier = Modifier
 ) {
     val state = uiState.gameState
     val bodyId = uiState.selectedBody
-    val body = state.body(bodyId)
     val sprites by rememberBuildingSprites(bodyId)
     val topic = remember(state, bodyId) { PillLogic.topic(state, bodyId) }
-    val isSide = WindowLayout.forWidth(windowWidth) == WindowLayout.SIDE_PANEL
-    val density = LocalDensity.current.density
     var panelSize by remember { mutableStateOf(IntSize.Zero) }
-    val covered =
-        when {
-            !uiState.hasSelection -> Offset.Zero
-            isSide -> Offset(panelSize.width / density, 0f)
-            else -> Offset(0f, panelSize.height / density)
-        }
-    val focusDistrict = uiState.selectedDistrict ?: uiState.selectedPad?.let { Districts.districtOf(bodyId, it) }
     BoxWithConstraints(modifier = modifier) {
-        PlanetScene(
-            bodyId = bodyId,
-            view = rememberSceneView(uiState, sprites),
-            labels = sceneLabels(body),
-            focus = SceneFocus(focusDistrict, uiState.overviewRequests),
-            covered = covered,
-            actions = remember(viewModel, bodyId) { sceneActions(viewModel, bodyId) }
-        )
+        val isSide = WindowLayout.forWidth(maxWidth) == WindowLayout.SIDE_PANEL
+        val sceneDensity = LocalDensity.current.density / scale
+        val covered =
+            when {
+                !uiState.hasSelection -> Offset.Zero
+                isSide -> Offset(panelSize.width / sceneDensity, 0f)
+                else -> Offset(0f, panelSize.height / sceneDensity)
+            }
+        ScaledDisplay(1f / scale) {
+            PlanetScene(
+                bodyId = bodyId,
+                view = rememberSceneView(uiState, sprites),
+                labels = sceneLabels(state.body(bodyId)),
+                focus = SceneFocus(uiState.focusDistrict(), uiState.overviewRequests, TOP_STRIP * scale),
+                covered = covered,
+                displayScale = scale,
+                actions = remember(viewModel, bodyId) { sceneActions(viewModel, bodyId) }
+            )
+            state.supply.flight?.takeIf { bodyId == BodyId.EARTH }?.let { flight ->
+                val whole = Size(constraints.maxWidth / sceneDensity, constraints.maxHeight / sceneDensity)
+                val area = Size(whole.width - covered.x, whole.height - covered.y)
+                SupplyShuttleLayer(flight, area, stage) { viewModel.dispatch(SimInputEvent.CatchSupplyShuttle) }
+            }
+        }
         val sidePanelWidth = if (uiState.hasSelection && isSide) WindowLayout.sidePanelWidth(maxWidth) else 0.dp
         SceneOverlays(uiState, topic, viewModel, Modifier.fillMaxSize().padding(end = sidePanelWidth))
         if (uiState.hasSelection) {
@@ -224,6 +241,9 @@ private fun GameArea(
         }
     }
 }
+
+private fun OrbitUiState.focusDistrict(): DistrictId? =
+    selectedDistrict ?: selectedPad?.let { Districts.districtOf(selectedBody, it) }
 
 private fun sceneActions(
     viewModel: OrbitViewModel,
@@ -337,15 +357,12 @@ private fun SelectionPanel(
     val body = state.body(uiState.selectedBody)
     val pad = uiState.selectedPad?.let { body.pads.getOrNull(it) }
     val district = uiState.selectedDistrict
-    // A new selection starts at the top of its panel.
-    val scroll = remember(uiState.selectedPad, district) { ScrollState(0) }
     Box(
         modifier =
             modifier
                 // Swallows taps on the panel itself so they do not reach the scene.
                 .pointerInput(Unit) { detectTapGestures {} }
                 .background(tokens.surface)
-                .verticalScroll(scroll)
                 .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
         if (pad != null) {

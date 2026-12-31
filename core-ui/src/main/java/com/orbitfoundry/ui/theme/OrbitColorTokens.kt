@@ -131,6 +131,13 @@ private val OrbitTypography =
                 fontSize = 14.sp,
                 lineHeight = 20.sp
             ),
+        labelLarge =
+            TextStyle(
+                fontFamily = FontFamily.SansSerif,
+                fontWeight = FontWeight.Medium,
+                fontSize = 13.sp,
+                lineHeight = 17.sp
+            ),
         labelMedium =
             TextStyle(
                 fontFamily = FontFamily.SansSerif,

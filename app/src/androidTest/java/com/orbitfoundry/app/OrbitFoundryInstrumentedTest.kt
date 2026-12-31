@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -16,9 +17,11 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.orbitfoundry.app.ui.OrbitTestTags
+import com.orbitfoundry.sim.DisplaySize
 import com.orbitfoundry.sim.DistrictId
 import com.orbitfoundry.sim.ModuleType
 import com.orbitfoundry.sim.NumberFormatMode
+import com.orbitfoundry.sim.TemperatureUnit
 import com.orbitfoundry.sim.ThemeId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -95,16 +98,30 @@ class OrbitFoundryInstrumentedTest {
     }
 
     @Test
+    fun theTemperatureStaysInViewWhileBuilding() {
+        clearPad(FIRST_PAD)
+        val types = ModuleType.entries.map { OrbitTestTags.buildButton(it.name) }
+        val last = types.last { composeRule.onAllNodesWithTag(it).fetchSemanticsNodes().isNotEmpty() }
+        composeRule.onNodeWithTag(last).performScrollTo()
+        composeRule.onNodeWithTag(OrbitTestTags.THERMOMETER).assertIsDisplayed()
+    }
+
+    @Test
     fun aClosedDistrictShowsItsPrice() {
         tap(OrbitTestTags.district(DistrictId.EARTH_FOUNDRY_ROW))
         composeRule.onNodeWithTag(OrbitTestTags.DISTRICT_PANEL).assertIsDisplayed()
+        composeRule.onNodeWithTag(OrbitTestTags.THERMOMETER).assertDoesNotExist()
         composeRule.onNodeWithTag(OrbitTestTags.OPEN_DISTRICT_BTN).performScrollTo().assertIsNotEnabled()
     }
 
     @Test
-    fun settingsChangeThemeAndNumbers() {
+    fun settingsChangeThemeSizeAndUnits() {
         tap(OrbitTestTags.SETTINGS_BTN)
         for (theme in ThemeId.entries) tapInPanel(OrbitTestTags.themeButton(theme.name))
+        for (size in DisplaySize.entries) tapInPanel(OrbitTestTags.sizeButton(size.name))
+        tapInPanel(OrbitTestTags.sizeButton(DisplaySize.MEDIUM.name))
+        for (unit in TemperatureUnit.entries) tapInPanel(OrbitTestTags.unitButton(unit.name))
+        composeRule.onNodeWithTag(OrbitTestTags.unitButton(TemperatureUnit.CELSIUS.name)).assertIsSelected()
         tapInPanel(OrbitTestTags.formatButton(NumberFormatMode.SCIENTIFIC.name))
         composeRule.onNodeWithTag(OrbitTestTags.OVERLAY_CLOSE_BTN).performScrollTo().performClick()
         composeRule.onNodeWithTag(OrbitTestTags.SETTINGS_PANEL).assertDoesNotExist()

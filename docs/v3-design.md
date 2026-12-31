@@ -68,9 +68,15 @@ Factories leave enough stock in place to afford the next level of whatever makes
   on phones.
 - The game draws the ground and the pads itself (`core-ui/.../scene`), so they fit every window. The camera cannot show
   past the edge of the scene.
-- One warning per hot district, on its sign. Lines between buildings show only for the selected one.
+- The top bar shows **spare** power in MW. Every card shows by how much it will change.
+- Each open district has a thermometer on its sign and in the panel, in °F or °C. One warning per hot district.
+- Buildings move only while they work. Small drones carry goods between them; those of the selected one stand out.
+- A supply shuttle flies by every 4 to 7 minutes while the game is open. Catching it gives a small extra. Missing it
+  costs nothing.
+- Text and buttons are 30% larger on tablets and can be set to Small, Medium or Large. With reduced motion on the
+  device, everything stands still.
 - Touch: tap, drag, pinch. Mouse: click, right-click to upgrade, wheel to zoom, hover for names. Keyboard: Tab, arrows
-  and Enter to pick, Space for Overdrive, Esc to step back.
+  and Enter to pick, Space for Overdrive, C to catch the shuttle, Esc to step back.
 - Tabs for the Solar System and Research appear in step 2, when there is something in them.
 
 ### Saves

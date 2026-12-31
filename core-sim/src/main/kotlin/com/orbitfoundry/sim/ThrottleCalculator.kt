@@ -7,7 +7,9 @@ data class DistrictBudget(
     val heat: Double,
     val cooling: Double,
     val thermalRatio: Double,
-    val thermalThrottle: Double
+    val thermalThrottle: Double,
+    /** In °F. */
+    val temperature: Double
 ) {
     val isHot: Boolean
         get() = thermalRatio < 1.0
@@ -24,6 +26,10 @@ data class BodyBudget(
     val storageCap: Double,
     val statusHealth: StatusHealth
 ) {
+    /** What is left over. Negative when the planet needs more than it makes. */
+    val sparePower: Double
+        get() = powerProduced - powerDemand
+
     val hotDistricts: List<DistrictId>
         get() = districts.values.filter { it.isHot }.map { it.id }
 
@@ -82,7 +88,8 @@ object ThrottleCalculator {
                 }
                 val ratio = computeRatio(cooling, heat)
                 val throttle = computeSoftThrottleFromRatio(ratio)
-                district.id to DistrictBudget(district.id, heat, cooling, ratio, throttle)
+                val temperature = Temperature.of(body.id, heat, cooling)
+                district.id to DistrictBudget(district.id, heat, cooling, ratio, throttle, temperature)
             }
         val powerRatio = computeRatio(produced, demand)
         return BodyBudget(

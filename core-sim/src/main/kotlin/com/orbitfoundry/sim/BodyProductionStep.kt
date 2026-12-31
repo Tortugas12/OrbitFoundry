@@ -58,6 +58,34 @@ object BodyProductionStep {
         return ResourceType.entries.associateWith { after.stock(it) - body.stock(it) }
     }
 
+    /** For each building, how much of its full speed it really works at right now. 0 means it stands still. */
+    fun activity(
+        body: BodyState,
+        state: GameState
+    ): Map<Int, Double> {
+        if (!body.unlocked) return emptyMap()
+        val budget = ThrottleCalculator.computeBodyBudget(body, state)
+        val fed = mutableMapOf<Int, Double>()
+        advanceBody(body, state, deltaSec = 1.0) { pad, share -> fed[pad] = share }
+        return body.builtPads().associate { pad ->
+            val def = Catalog.moduleDef(checkNotNull(pad.activeType))
+            val district = Districts.districtOf(body.id, pad.index)
+            val speed = district?.let { budget.throttleFor(it) } ?: 1.0
+            val hasNoRoom =
+                def.inputsPerSec.isEmpty() && def.outputsPerSec.keys.all { body.stock(it) >= budget.storageCap }
+            pad.index to
+                when {
+                    def.powerProduced > 0.0 -> 1.0
+                    def.coolingProvided > 0.0 -> coolingShare(budget.districts[district])
+                    def.outputsPerSec.isEmpty() || hasNoRoom -> 0.0
+                    else -> speed * (fed[pad.index] ?: 0.0)
+                }
+        }
+    }
+
+    private fun coolingShare(district: DistrictBudget?): Double =
+        if (district == null || district.cooling <= 0.0) 0.0 else (district.heat / district.cooling).coerceIn(0.0, 1.0)
+
     fun globalMultiplier(state: GameState): Double = if (state.overdrive.isActive) OVERDRIVE_MULTIPLIER else 1.0
 
     private fun workRate(
@@ -72,7 +100,8 @@ object BodyProductionStep {
     private fun advanceBody(
         body: BodyState,
         state: GameState,
-        deltaSec: Double
+        deltaSec: Double,
+        onRun: (padIndex: Int, fedShare: Double) -> Unit = { _, _ -> }
     ): BodyState {
         val budget = ThrottleCalculator.computeBodyBudget(body, state)
         val tickScale = globalMultiplier(state) * deltaSec
@@ -88,7 +117,7 @@ object BodyProductionStep {
                 }
             }
             for (pad in body.pads.filter { it.activeType == stage }) {
-                runPad(body, pad, pool, held, workRate(body, pad, budget) * tickScale)
+                onRun(pad.index, runPad(body, pad, pool, held, workRate(body, pad, budget) * tickScale))
             }
         }
         // Production never fills past the cap, but stock already above it (refunds, a dismantled silo) is kept.
@@ -100,14 +129,15 @@ object BodyProductionStep {
         return body.copy(stockpiles = capped)
     }
 
+    /** Returns which share of its materials the building got. */
     private fun runPad(
         body: BodyState,
         pad: Pad,
         pool: MutableMap<ResourceType, Double>,
         held: Map<ResourceType, Double>,
         work: Double
-    ) {
-        val def = pad.activeType?.let { Catalog.moduleDef(it) } ?: return
+    ): Double {
+        val def = pad.activeType?.let { Catalog.moduleDef(it) } ?: return 0.0
         val fed =
             def.inputsPerSec.entries.minOfOrNull { (resource, rate) ->
                 val needed = rate * work
@@ -122,5 +152,6 @@ object BodyProductionStep {
         for ((resource, rate) in def.outputsPerSec) {
             pool[resource] = (pool[resource] ?: 0.0) + rate * done * boost
         }
+        return fed
     }
 }

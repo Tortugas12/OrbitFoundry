@@ -30,7 +30,8 @@ Two parts, each its own pull request, so there is something new to play sooner. 
 - **Goods travel between buildings** all the time, small, and more of them at higher levels. They replace the arrows.
   Selecting a building makes its own deliveries brighter.
 - A short bounce and flash for every upgrade.
-- A trial: the Ore Extractor's drill really turns. It needs one extra picture.
+- The Ore Extractor throws up rocks and dust while it digs.
+- The ground of a district fades into the grass with a rough edge instead of ending in a square.
 - Everything stands still when the device is set to reduce motion.
 
 ### The supply shuttle
@@ -45,11 +46,11 @@ Two parts, each its own pull request, so there is something new to play sooner. 
 | Golden, rare | A big load | Fast, one pass |
 
 - A missed one costs nothing, and the next is never far off. No shuttle flies or is lost while you are away.
-- It can also be caught with the keyboard and with a screen reader.
+- It can also be caught with the keyboard (C) and with a screen reader.
 
 ### Bigger display
 - Top bar, goal pill, panels and text about 30% bigger on tablets, plus a size setting: Small, Medium, Large.
-- The Overview button moves so that it no longer covers a district's sign.
+- The strip under the goal pill stays free, so that the Overview button no longer covers a district's sign.
 - The ring around a selected building lies under it (already done).
 
 ## Part B: the road to orbit
@@ -74,7 +75,7 @@ up.
 ### Also
 - Three tabs: Factory, Solar System, Research.
 - Overdrive works on one district and heats it, which the thermometer shows.
-- Short messages from the crew that never interrupt, can be read again and can be turned off. Suggested names: **Dot**
+- Short messages from the crew that never interrupt, can be read again and can be turned off. Names: **Dot**
   the engineer, **Ellis** the scientist, **Juno** the pilot.
 
 ## How we know it works
@@ -87,5 +88,5 @@ up.
 
 ## Pictures that would help
 Everything has a stand-in, so nothing waits for these.
-- **Part A:** the Ore Extractor's drill alone, and a supply shuttle.
+- **Part A:** a supply shuttle.
 - **Part B:** the test stand, test rocket, satellite and three portraits from `art-list.md`.

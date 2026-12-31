@@ -5,17 +5,23 @@ import com.orbitfoundry.app.viewmodel.ActiveOverlay
 import com.orbitfoundry.app.viewmodel.OrbitViewModel
 import com.orbitfoundry.sim.SimInputEvent
 
-/** Space and Esc. While a panel covers the game only Esc acts, so keys never change the game behind it. */
+/** Space, C and Esc. While a panel covers the game only Esc acts, so keys never change the game behind it. */
 internal fun handleGameShortcut(
     event: KeyEvent,
     viewModel: OrbitViewModel
 ): Boolean {
     if (event.action != KeyEvent.ACTION_DOWN || event.repeatCount > 0) return false
-    val overlayOpen = viewModel.uiState.value.activeOverlay != ActiveOverlay.NONE
+    val state = viewModel.uiState.value
+    val overlayOpen = state.activeOverlay != ActiveOverlay.NONE
+    val canCatch = state.gameState.supply.flight != null && !overlayOpen
     return when {
         event.keyCode == KeyEvent.KEYCODE_ESCAPE -> stepBack(viewModel)
         event.keyCode == KeyEvent.KEYCODE_SPACE && !overlayOpen -> {
             viewModel.dispatch(SimInputEvent.TriggerOverdrive)
+            true
+        }
+        event.keyCode == KeyEvent.KEYCODE_C && canCatch -> {
+            viewModel.dispatch(SimInputEvent.CatchSupplyShuttle)
             true
         }
         else -> false

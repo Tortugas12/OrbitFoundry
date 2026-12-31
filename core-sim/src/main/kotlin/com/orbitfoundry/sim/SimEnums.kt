@@ -69,6 +69,14 @@ enum class NumberFormatMode {
     SCIENTIFIC
 }
 
+/** How large the bar, the panels and all text are. */
+@Serializable
+enum class DisplaySize {
+    SMALL,
+    MEDIUM,
+    LARGE
+}
+
 @Serializable
 enum class RejectionReason {
     INSUFFICIENT_RESOURCES,
@@ -80,7 +88,7 @@ enum class RejectionReason {
     MODULE_NOT_AVAILABLE,
     MAX_LEVEL_REACHED,
     OVERDRIVE_ON_COOLDOWN,
-    BOOST_NOT_READY,
+    SHUTTLE_GONE,
     NO_LAUNCH_PAD,
     INVALID_ROUTE
 }

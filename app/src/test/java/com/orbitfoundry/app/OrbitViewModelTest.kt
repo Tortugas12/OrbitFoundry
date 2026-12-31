@@ -26,6 +26,9 @@ import com.orbitfoundry.sim.SaveCodec
 import com.orbitfoundry.sim.SettingsState
 import com.orbitfoundry.sim.SimInputEvent
 import com.orbitfoundry.sim.SimulationEngine
+import com.orbitfoundry.sim.SupplyFlight
+import com.orbitfoundry.sim.SupplyKind
+import com.orbitfoundry.sim.SupplyState
 import com.orbitfoundry.sim.ThemeId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -165,6 +168,39 @@ class OrbitViewModelTest {
             )
             assertTrue(sound.played.contains(SoundCue.BUILD))
             assertTrue(haptics.performed.contains(HapticCue.CONFIRM))
+        }
+
+    @Test
+    fun catchingAShuttleShowsWhatWasInItAndALateTapIsNoMistake() =
+        runTest {
+            val flight = SupplyFlight(number = 1, kind = SupplyKind.LOADED, remainingSec = 20.0)
+            val seeded =
+                SimulationEngine.createInitialState(nowEpochSec = 10_000L).copy(supply = SupplyState(flight, 0.0, 1))
+            val sound = NoOpSound()
+            val vm =
+                OrbitViewModel(
+                    savedStateHandle = SavedStateHandle(),
+                    saveStore = FakeSaveStore(saved = seeded),
+                    gamesAdapter = FakeGamesAdapter(),
+                    soundPlayer = sound,
+                    hapticsPlayer = NoOpHaptics(),
+                    clockProvider = FakeClock(),
+                    mainDispatcher = StandardTestDispatcher(testScheduler)
+                )
+            advanceUntilIdle()
+            val before = vm.uiState.value.gameState.body(BodyId.EARTH).stockpiles
+            vm.dispatch(SimInputEvent.CatchSupplyShuttle)
+            val caught = checkNotNull(vm.uiState.value.lastCatch)
+            val after = vm.uiState.value.gameState.body(BodyId.EARTH).stockpiles
+            assertTrue(caught.rewards.isNotEmpty())
+            for ((resource, amount) in caught.rewards) {
+                assertEquals(amount, after.getValue(resource) - (before[resource] ?: 0.0), 1e-6)
+            }
+            sound.played.clear()
+            vm.dispatch(SimInputEvent.CatchSupplyShuttle)
+            assertEquals("nothing new was caught", caught, vm.uiState.value.lastCatch)
+            assertNull(vm.uiState.value.statusMessage)
+            assertTrue(sound.played.isEmpty())
         }
 
     @Test

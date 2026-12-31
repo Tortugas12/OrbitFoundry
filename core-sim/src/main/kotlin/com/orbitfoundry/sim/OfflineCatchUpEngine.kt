@@ -52,7 +52,7 @@ object OfflineCatchUpEngine {
                     state = current,
                     deltaSec = COARSE_TICK_SECONDS,
                     inputEvents = emptyList(),
-                    allowBoostSpawn = false
+                    shuttlesFly = false
                 )
             current = result.state
             shuttlesDelivered += result.emittedEvents.count { it is SimEmittedEvent.ShuttleDelivered }
@@ -65,7 +65,7 @@ object OfflineCatchUpEngine {
                     state = current,
                     deltaSec = remainderSec,
                     inputEvents = emptyList(),
-                    allowBoostSpawn = false
+                    shuttlesFly = false
                 )
             current = result.state
             shuttlesDelivered += result.emittedEvents.count { it is SimEmittedEvent.ShuttleDelivered }

@@ -1,19 +1,19 @@
 package com.orbitfoundry.ui.scene
 
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.lerp
 import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.DeterministicRng
@@ -21,6 +21,10 @@ import com.orbitfoundry.sim.DistrictId
 import com.orbitfoundry.ui.canvas.drawProceduralBody
 import com.orbitfoundry.ui.theme.OrbitColorTokens
 import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.pow
+import kotlin.math.sign
 import kotlin.math.sin
 
 /** The colors of one world by day. [Tone] fits them to the theme. */
@@ -83,15 +87,17 @@ internal class Tone(private val tokens: OrbitColorTokens) {
     fun of(color: Color): Color = lerp(color, tokens.background, amount)
 }
 
-private const val PLOT_CORNER = 26f
-private const val EDGE = 3f
+private const val OUTLINE_STEPS = 144
+private const val GROUND_LAYERS = 9
+private const val OPEN_LAYER_ALPHA = 0.27f
+private const val CLOSED_LAYER_ALPHA = 0.045f
+private const val SPECKS = 60
+private const val TUFT_INSET = 0.055f
 private const val RIDGE_STEPS = 96
 private const val PLANT_SEED = 40127L
 private const val PLANTS_BETWEEN = 34
 private const val PLANTS_PER_CLOSED_PLOT = 14
-private const val CLOSED_ALPHA = 0.30f
 private const val TERRACES = 3
-private const val FURROWS = 5
 
 /** Everything that stands still: sky, hills, roads and the ground of each district. */
 fun DrawScope.drawTerrain(
@@ -120,7 +126,7 @@ fun DrawScope.drawTerrain(
     drawPlants(ground, PLANTS_BETWEEN, PLANT_SEED, palette, tone, layout)
     for (plot in layout.plots) {
         val open = plot.id in openDistricts
-        drawPlot(plot, open, tone)
+        drawPlot(plot, open, palette, tone, layout)
         if (!open) {
             drawPlants(plot.bounds, PLANTS_PER_CLOSED_PLOT, PLANT_SEED + plot.id.ordinal, palette, tone, layout)
         }
@@ -209,75 +215,169 @@ private fun DrawScope.drawRoads(
     drawPath(path, color.copy(alpha = alpha), style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round))
 }
 
+/**
+ * The rim of a district: a rounded shape with an uneven edge. [inset] moves it towards the middle. It never leaves the
+ * district's bounds.
+ */
+internal fun plotOutline(
+    plot: DistrictPlot,
+    inset: Float = 0f,
+    roughness: Float = 1f
+): Path {
+    val area = plot.bounds
+    val shift = plot.id.ordinal * 1.7f
+    val squareness = 0.58f
+    val fullTurn = (2.0 * PI).toFloat()
+    return Path().apply {
+        for (step in 0 until OUTLINE_STEPS) {
+            val angle = step * fullTurn / OUTLINE_STEPS
+            val broad = sin(angle * 3f + shift) * 0.026f
+            val middling = sin(angle * 8f + shift * 2f) * 0.016f * roughness
+            val fine = sin(angle * 19f + shift * 5f) * 0.006f * roughness
+            val reach = 0.95f - inset + broad + middling + fine
+            val across = sign(cos(angle)) * abs(cos(angle)).pow(squareness)
+            val down = sign(sin(angle)) * abs(sin(angle)).pow(squareness)
+            val x = area.center.x + across * reach * area.width / 2f
+            val y = area.center.y + down * reach * area.height / 2f
+            if (step == 0) moveTo(x, y) else lineTo(x, y)
+        }
+        close()
+    }
+}
+
+/** Worn ground that fades into the grass around it, layer by layer. */
 private fun DrawScope.drawPlot(
     plot: DistrictPlot,
     open: Boolean,
-    tone: Tone
+    palette: Palette,
+    tone: Tone,
+    layout: SceneLayout
 ) {
     val (light, dark) = districtGround.getValue(plot.id)
-    val corner = CornerRadius(PLOT_CORNER)
-    val alpha = if (open) 1f else CLOSED_ALPHA
-    val top = plot.bounds.topLeft
-    val size = plot.bounds.size
-    if (open) {
-        // A darker edge underneath gives the ground some thickness.
-        val edgeShade = 0.35f
-        drawRoundRect(tone.of(lerp(dark, Color.Black, edgeShade)), top + Offset(0f, EDGE), size, corner)
-    }
-    drawRoundRect(
-        brush =
-            Brush.verticalGradient(
-                listOf(tone.of(light).copy(alpha = alpha), tone.of(dark).copy(alpha = alpha)),
-                startY = plot.bounds.top,
-                endY = plot.bounds.bottom
-            ),
-        topLeft = top,
-        size = size,
-        cornerRadius = corner
-    )
-    if (open) drawPlotMarks(plot, tone.of(dark), tone.of(light))
+    val soil = 0.22f
+    val top = tone.of(lerp(light, palette.groundTop, soil))
+    val bottom = tone.of(lerp(dark, palette.groundBottom, soil))
+    val brush = Brush.verticalGradient(listOf(top, bottom), startY = plot.bounds.top, endY = plot.bounds.bottom)
+    val alpha = if (open) OPEN_LAYER_ALPHA else CLOSED_LAYER_ALPHA
+    val step = 0.022f
+    for (layer in 0 until GROUND_LAYERS) drawPath(plotOutline(plot, layer * step), brush, alpha)
+    if (!open) return
+    drawPlotMarks(plot, bottom, top, layout)
+    drawSpecks(plot, bottom, top)
+    drawTufts(plot, tone.of(palette.plantLight), tone.of(palette.plantDark))
 }
 
-/** Terraces, floor slabs, rows or a runway, depending on the district. */
+/** Dug steps, worn floors or a runway, depending on the district. */
 private fun DrawScope.drawPlotMarks(
+    plot: DistrictPlot,
+    dark: Color,
+    light: Color,
+    layout: SceneLayout
+) {
+    val area = plot.bounds
+    val faint = 0.40f
+    val line = 2f
+    when (plot.id) {
+        DistrictId.EARTH_QUARRY, DistrictId.MOON_MARE ->
+            for (ring in 1..TERRACES) {
+                val inset = 0.09f + ring * 0.13f
+                val step = plotOutline(plot, inset, roughness = 0.3f)
+                val shade = lerp(dark, Color.Black, 0.25f)
+                translate(top = line) { drawPath(step, light.copy(alpha = faint), style = Stroke(line)) }
+                drawPath(step, shade.copy(alpha = faint), style = Stroke(line * 2f))
+            }
+        DistrictId.EARTH_POWER_RIDGE, DistrictId.MOON_BRIGHT_RIDGE ->
+            for (ring in 1..TERRACES) {
+                val inset = 0.12f + ring * 0.16f
+                drawPath(
+                    plotOutline(plot, inset, roughness = 0.3f),
+                    light.copy(alpha = faint / 2f),
+                    style = Stroke(line * 2f)
+                )
+            }
+        else -> {
+            val floor = lerp(light, Color.White, 0.10f)
+            for (pad in plot.padIndices) drawFloor(layout.padCenters[pad], layout.padRadius, floor)
+        }
+    }
+    if (plot.id == DistrictId.EARTH_SPACEPORT) {
+        val dash = PathEffect.dashPathEffect(floatArrayOf(18f, 12f))
+        val y = area.bottom - area.height * 0.09f
+        val inset = area.width * 0.10f
+        drawLine(light, Offset(area.left + inset, y), Offset(area.right - inset, y), line, pathEffect = dash)
+    }
+}
+
+/** A worn floor around a building, without a hard edge. */
+private fun DrawScope.drawFloor(
+    center: Offset,
+    radius: Float,
+    color: Color
+) {
+    val reach = radius * 1.5f
+    val flat = 0.6f
+    val strong = 0.62f
+    val solid = 0.55f
+    val middle = center + Offset(0f, radius * 0.35f)
+    val brush =
+        Brush.radialGradient(
+            0f to color.copy(alpha = strong),
+            solid to color.copy(alpha = strong),
+            1f to color.copy(alpha = 0f),
+            center = middle,
+            radius = reach
+        )
+    scale(1f, flat, middle) { drawCircle(brush, reach, middle) }
+}
+
+/** Small stones and stains, so that the ground doesn't look painted. */
+private fun DrawScope.drawSpecks(
     plot: DistrictPlot,
     dark: Color,
     light: Color
 ) {
     val area = plot.bounds
-    val faint = 0.45f
-    val thin = 1.5f
-    val outline = Path().apply { addRoundRect(RoundRect(area, CornerRadius(PLOT_CORNER))) }
-    clipPath(outline) {
-        when (plot.id) {
-            DistrictId.EARTH_QUARRY, DistrictId.MOON_MARE ->
-                for (ring in 1..TERRACES) {
-                    val inset = area.height * 0.13f * ring
-                    drawOval(
-                        color = dark.copy(alpha = faint),
-                        topLeft = area.topLeft + Offset(inset, inset),
-                        size = Size(area.width - inset * 2f, area.height - inset * 2f),
-                        style = Stroke(thin * 2f)
-                    )
-                }
-            DistrictId.EARTH_POWER_RIDGE, DistrictId.MOON_BRIGHT_RIDGE ->
-                for (row in 1..FURROWS) {
-                    val y = area.top + area.height * row / (FURROWS + 1f)
-                    drawLine(dark.copy(alpha = faint), Offset(area.left, y), Offset(area.right, y - PLOT_CORNER), thin)
-                }
-            DistrictId.EARTH_SPACEPORT -> {
-                val dash = PathEffect.dashPathEffect(floatArrayOf(18f, 12f))
-                val y = area.bottom - 10f
-                drawLine(light, Offset(area.left, y), Offset(area.right, y), thin * 2f, pathEffect = dash)
-            }
-            else -> {
-                val slab = area.width / plot.padIndices.size
-                for (nth in 1 until plot.padIndices.size) {
-                    val x = area.left + slab * nth
-                    drawLine(dark.copy(alpha = faint), Offset(x, area.top), Offset(x, area.bottom), thin)
-                }
-            }
+    val spread = 0.84f
+    val alpha = 0.55f
+    var rng = PLANT_SEED * 3L + plot.id.ordinal
+    repeat(SPECKS) { nth ->
+        val (x, afterX) = DeterministicRng.nextDouble(rng)
+        val (y, afterY) = DeterministicRng.nextDouble(afterX)
+        val (extra, next) = DeterministicRng.nextDouble(afterY)
+        rng = next
+        val across = (x.toFloat() - 0.5f) * spread * area.width
+        val down = (y.toFloat() - 0.5f) * spread * area.height
+        val wide = 1.5f + extra.toFloat() * 3.5f
+        val color = if (nth % 3 == 0) lerp(light, Color.White, 0.2f) else lerp(dark, Color.Black, 0.18f)
+        val oval = Size(wide, wide * 0.6f)
+        drawOval(color.copy(alpha = alpha), area.center + Offset(across, down), oval)
+    }
+}
+
+/** Grass that grows in over the edge. */
+private fun DrawScope.drawTufts(
+    plot: DistrictPlot,
+    light: Color,
+    dark: Color
+) {
+    val measure = PathMeasure().apply { setPath(plotOutline(plot, TUFT_INSET), forceClosed = true) }
+    val gap = 11f
+    val blade = 5f
+    val width = 1.4f
+    var rng = PLANT_SEED * 7L + plot.id.ordinal
+    var along = 0f
+    while (along < measure.length) {
+        val (roll, next) = DeterministicRng.nextDouble(rng)
+        rng = next
+        val lean = roll.toFloat() - 0.5f
+        val foot = measure.getPosition(along) + Offset(lean * gap, lean * gap)
+        val color = if (roll > 0.5) light else dark
+        for (side in -1..1) {
+            val tip = foot + Offset(side * blade * 0.6f + lean * 2f, -blade * (1f - abs(side) * 0.3f))
+            drawLine(color, foot, tip, width, StrokeCap.Round)
         }
+        val stride = gap * (0.5f + roll.toFloat() * 1.6f)
+        along += stride
     }
 }
 

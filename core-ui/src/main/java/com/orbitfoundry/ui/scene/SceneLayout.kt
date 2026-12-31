@@ -211,15 +211,20 @@ data class SceneCamera(
             )
         }
 
-        /** Fills the visible part of the window with [target]. */
+        /**
+         * Fills the visible part of the window with [target]. The strip of [topInset] at the top stays free for the goal
+         * and the way back, so that they don't cover the district's sign.
+         */
         fun focusOn(
             target: Rect,
             scene: Size,
-            visible: Size
+            visible: Size,
+            topInset: Float = 0f
         ): SceneCamera {
-            val fit = min(visible.width / target.width, visible.height / target.height) * FOCUS_FILL
+            val room = visible.height - topInset
+            val fit = min(visible.width / target.width, room / target.height) * FOCUS_FILL
             val scale = fit.coerceIn(MIN_SCALE, MAX_FOCUS_SCALE)
-            val middle = Offset(visible.width / 2f, visible.height / 2f)
+            val middle = Offset(visible.width / 2f, topInset + room / 2f)
             return clamp(SceneCamera(scale, middle - target.center * scale), scene, visible)
         }
 

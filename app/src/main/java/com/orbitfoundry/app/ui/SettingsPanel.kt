@@ -2,7 +2,6 @@ package com.orbitfoundry.app.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -22,11 +22,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.orbitfoundry.app.R
 import com.orbitfoundry.platform.gpgs.GamesSignInState
+import com.orbitfoundry.sim.DisplaySize
 import com.orbitfoundry.sim.NumberFormatMode
 import com.orbitfoundry.sim.SettingsState
+import com.orbitfoundry.sim.TemperatureUnit
 import com.orbitfoundry.sim.ThemeId
 import com.orbitfoundry.ui.theme.LocalOrbitColors
 
@@ -55,47 +58,41 @@ fun SettingsPanel(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         OverlayHeader(title = stringResource(R.string.settings_title), onClose = onClose)
-        ThemeSelectorSection(settings = settings, onUpdateSettings = onUpdateSettings)
-        FormatSelectorSection(settings = settings, onUpdateSettings = onUpdateSettings)
+        DisplaySections(settings = settings, onUpdateSettings = onUpdateSettings)
         AudioHapticsSection(settings = settings, onUpdateSettings = onUpdateSettings)
         BackupSection(onExportJson = onExportJson, onImportJson = onImportJson)
         CloudSyncSection(signInState = signInState, onCloudSync = onCloudSync)
     }
 }
 
+/** One row of choices, of which exactly one is picked. */
 @Composable
-private fun ThemeSelectorSection(
-    settings: SettingsState,
-    onUpdateSettings: (SettingsState) -> Unit
+private fun <T> ChoiceSection(
+    title: String,
+    options: List<T>,
+    selected: T,
+    nameOf: @Composable (T) -> String,
+    tagOf: (T) -> String,
+    onPick: (T) -> Unit
 ) {
     val tokens = LocalOrbitColors.current
+    val shape = RoundedCornerShape(8.dp)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-            text = stringResource(R.string.settings_theme),
-            style = MaterialTheme.typography.titleMedium,
-            color = tokens.onSurface
-        )
+        Text(text = title, style = MaterialTheme.typography.titleMedium, color = tokens.onSurface)
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (theme in ThemeId.entries) {
-                val selected = settings.themeId == theme
+            for (option in options) {
+                val isSelected = option == selected
                 Text(
-                    text = stringResource(themeNameRes(theme)),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (selected) tokens.background else tokens.onSurface,
+                    text = nameOf(option),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (isSelected) tokens.background else tokens.onSurface,
                     modifier =
                         Modifier
                             .weight(1f)
-                            .testTag(OrbitTestTags.themeButton(theme.name))
-                            .background(
-                                color = if (selected) tokens.primaryAccent else tokens.surfaceElevated,
-                                shape = RoundedCornerShape(8.dp)
-                            )
-                            .border(
-                                1.dp,
-                                if (selected) tokens.primaryAccent else tokens.border,
-                                RoundedCornerShape(8.dp)
-                            )
-                            .clickable { onUpdateSettings(settings.copy(themeId = theme)) }
+                            .testTag(tagOf(option))
+                            .background(if (isSelected) tokens.primaryAccent else tokens.surfaceElevated, shape)
+                            .border(1.dp, if (isSelected) tokens.primaryAccent else tokens.border, shape)
+                            .selectable(selected = isSelected, role = Role.RadioButton) { onPick(option) }
                             .padding(horizontal = 8.dp, vertical = 10.dp)
                 )
             }
@@ -104,43 +101,42 @@ private fun ThemeSelectorSection(
 }
 
 @Composable
-private fun FormatSelectorSection(
+private fun DisplaySections(
     settings: SettingsState,
     onUpdateSettings: (SettingsState) -> Unit
 ) {
-    val tokens = LocalOrbitColors.current
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-            text = stringResource(R.string.settings_number_format),
-            style = MaterialTheme.typography.titleMedium,
-            color = tokens.onSurface
-        )
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (mode in NumberFormatMode.entries) {
-                val selected = settings.numberFormatMode == mode
-                Text(
-                    text = stringResource(formatNameRes(mode)),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (selected) tokens.background else tokens.onSurface,
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .testTag(OrbitTestTags.formatButton(mode.name))
-                            .background(
-                                color = if (selected) tokens.primaryAccent else tokens.surfaceElevated,
-                                shape = RoundedCornerShape(8.dp)
-                            )
-                            .border(
-                                1.dp,
-                                if (selected) tokens.primaryAccent else tokens.border,
-                                RoundedCornerShape(8.dp)
-                            )
-                            .clickable { onUpdateSettings(settings.copy(numberFormatMode = mode)) }
-                            .padding(horizontal = 10.dp, vertical = 8.dp)
-                )
-            }
-        }
-    }
+    ChoiceSection(
+        title = stringResource(R.string.settings_theme),
+        options = ThemeId.entries,
+        selected = settings.themeId,
+        nameOf = { stringResource(themeNameRes(it)) },
+        tagOf = { OrbitTestTags.themeButton(it.name) },
+        onPick = { onUpdateSettings(settings.copy(themeId = it)) }
+    )
+    ChoiceSection(
+        title = stringResource(R.string.settings_display_size),
+        options = DisplaySize.entries,
+        selected = settings.displaySize,
+        nameOf = { stringResource(displaySizeRes(it)) },
+        tagOf = { OrbitTestTags.sizeButton(it.name) },
+        onPick = { onUpdateSettings(settings.copy(displaySize = it)) }
+    )
+    ChoiceSection(
+        title = stringResource(R.string.settings_temperature),
+        options = TemperatureUnit.entries,
+        selected = settings.temperatureUnit,
+        nameOf = { stringResource(unitNameRes(it)) },
+        tagOf = { OrbitTestTags.unitButton(it.name) },
+        onPick = { onUpdateSettings(settings.copy(temperatureUnit = it)) }
+    )
+    ChoiceSection(
+        title = stringResource(R.string.settings_number_format),
+        options = NumberFormatMode.entries,
+        selected = settings.numberFormatMode,
+        nameOf = { stringResource(formatNameRes(it)) },
+        tagOf = { OrbitTestTags.formatButton(it.name) },
+        onPick = { onUpdateSettings(settings.copy(numberFormatMode = it)) }
+    )
 }
 
 @Composable

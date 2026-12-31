@@ -47,6 +47,11 @@ class AdvicePreviewTest {
             }
             assertEquals("$action", newBudget.powerRatio, effect.power.after, delta)
             assertEquals("$action", newBudget.storageCap - oldBudget.storageCap, effect.storage, delta)
+            assertEquals("$action", newBudget.sparePower, effect.sparePower.after, delta)
+            for (id in newBudget.districts.keys) {
+                val shown = effect.temperature[id]?.after ?: oldBudget.districts.getValue(id).temperature
+                assertEquals("$action $id", newBudget.districts.getValue(id).temperature, shown, delta)
+            }
             for ((id, change) in effect.heat) {
                 assertEquals("$action $id", newBudget.districts.getValue(id).thermalRatio, change.after, delta)
             }

@@ -31,7 +31,7 @@ object SimulationEngine {
         state: GameState,
         deltaSec: Double,
         inputEvents: List<SimInputEvent> = emptyList(),
-        allowBoostSpawn: Boolean = true
+        shuttlesFly: Boolean = true
     ): StepResult {
         val events = mutableListOf<SimEmittedEvent>()
         var current = state
@@ -39,8 +39,9 @@ object SimulationEngine {
             current = ActionProcessor.processEvent(current, input, events)
         }
         if (deltaSec > 0.0 && deltaSec.isFinite()) {
-            val ready = current.copy(overdrive = advanceOverdrive(current.overdrive, deltaSec, allowBoostSpawn))
-            val produced = ready.copy(bodies = BodyProductionStep.advanceBodies(ready, deltaSec))
+            val ready = current.copy(overdrive = cool(current.overdrive, deltaSec))
+            val flown = if (shuttlesFly) SupplyShuttles.advance(ready, deltaSec) else ready
+            val produced = flown.copy(bodies = BodyProductionStep.advanceBodies(flown, deltaSec))
             val (moved, cargoEvents) = CargoLogisticsStep.advanceLogistics(produced, deltaSec)
             events.addAll(cargoEvents)
             current =
@@ -52,18 +53,12 @@ object SimulationEngine {
         return StepResult(state = Achievements.evaluate(current, events), emittedEvents = events)
     }
 
-    private fun advanceOverdrive(
+    private fun cool(
         overdrive: OverdriveState,
-        deltaSec: Double,
-        allowBoostSpawn: Boolean
-    ): OverdriveState {
-        val cooled =
-            overdrive.copy(
-                activeRemainingSec = (overdrive.activeRemainingSec - deltaSec).coerceAtLeast(0.0),
-                cooldownRemainingSec = (overdrive.cooldownRemainingSec - deltaSec).coerceAtLeast(0.0)
-            )
-        if (!allowBoostSpawn || overdrive.boostShuttleReady) return cooled
-        val nextSpawn = (overdrive.nextBoostSpawnSec - deltaSec).coerceAtLeast(0.0)
-        return cooled.copy(boostShuttleReady = nextSpawn <= 0.0, nextBoostSpawnSec = nextSpawn)
-    }
+        deltaSec: Double
+    ): OverdriveState =
+        overdrive.copy(
+            activeRemainingSec = (overdrive.activeRemainingSec - deltaSec).coerceAtLeast(0.0),
+            cooldownRemainingSec = (overdrive.cooldownRemainingSec - deltaSec).coerceAtLeast(0.0)
+        )
 }

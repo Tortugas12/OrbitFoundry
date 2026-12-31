@@ -1,6 +1,6 @@
 package com.orbitfoundry.sim
 
-data class RatioChange(
+data class Change(
     val before: Double,
     val after: Double
 )
@@ -9,10 +9,12 @@ data class RatioChange(
 data class ActionEffect(
     val rates: Map<ResourceType, Double>,
     val powerProduced: Double,
-    val powerDemand: Double,
+    val sparePower: Change,
     val storage: Double,
-    val power: RatioChange,
-    val heat: Map<DistrictId, RatioChange>
+    val power: Change,
+    val heat: Map<DistrictId, Change>,
+    /** In °F, for every district the action warms or cools. */
+    val temperature: Map<DistrictId, Change>
 )
 
 enum class GrowthChoice {
@@ -113,15 +115,21 @@ object ActionPreview {
         val heat =
             now.districts
                 .mapValues { (id, district) ->
-                    RatioChange(was.districts[id]?.thermalRatio ?: 1.0, district.thermalRatio)
+                    Change(was.districts[id]?.thermalRatio ?: 1.0, district.thermalRatio)
                 }.filterValues { kotlin.math.abs(it.after - it.before) > EPSILON }
+        val base = Catalog.bodyDef(before.id).baseTemperature
+        val temperature =
+            now.districts
+                .mapValues { (id, district) -> Change(was.districts[id]?.temperature ?: base, district.temperature) }
+                .filterValues { kotlin.math.abs(it.after - it.before) > EPSILON }
         return ActionEffect(
             rates = rates,
             powerProduced = now.powerProduced - was.powerProduced,
-            powerDemand = now.powerDemand - was.powerDemand,
+            sparePower = Change(was.sparePower, now.sparePower),
             storage = now.storageCap - was.storageCap,
-            power = RatioChange(was.powerRatio, now.powerRatio),
-            heat = heat
+            power = Change(was.powerRatio, now.powerRatio),
+            heat = heat,
+            temperature = temperature
         )
     }
 }

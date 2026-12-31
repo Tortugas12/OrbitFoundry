@@ -41,21 +41,23 @@ internal class GameFeedback(
             is SimEmittedEvent.DistrictOpened -> playFeedback(SoundCue.UPGRADE, HapticCue.MILESTONE, settings)
             is SimEmittedEvent.ModuleDismantled -> playFeedback(SoundCue.DISMANTLE, HapticCue.TAP, settings)
             SimEmittedEvent.OverdriveActivated,
-            is SimEmittedEvent.BoostShuttleClaimed -> playFeedback(SoundCue.OVERDRIVE, HapticCue.MILESTONE, settings)
+            is SimEmittedEvent.SupplyCaught -> playFeedback(SoundCue.OVERDRIVE, HapticCue.MILESTONE, settings)
             is SimEmittedEvent.AchievementUnlocked -> onAchievement(event.achievementId)
-            is SimEmittedEvent.ActionRejected -> soundPlayer.play(SoundCue.REJECT, settings.sfxMuted)
+            is SimEmittedEvent.ActionRejected ->
+                if (event.reason != RejectionReason.SHUTTLE_GONE) soundPlayer.play(SoundCue.REJECT, settings.sfxMuted)
             else -> Unit
         }
     }
 
     private fun messageFor(event: SimEmittedEvent): StatusMessage? =
         when (event) {
-            is SimEmittedEvent.BoostShuttleClaimed -> StatusMessage.BOOST_CAPPED.takeIf { event.wasCapped }
+            is SimEmittedEvent.SupplyCaught -> StatusMessage.SUPPLY_CAPPED.takeIf { event.wasCapped }
             is SimEmittedEvent.ActionRejected ->
-                if (event.reason == RejectionReason.INSUFFICIENT_RESOURCES) {
-                    StatusMessage.NOT_ENOUGH
-                } else {
-                    StatusMessage.ACTION_REJECTED
+                when (event.reason) {
+                    RejectionReason.INSUFFICIENT_RESOURCES -> StatusMessage.NOT_ENOUGH
+                    // A tap that came a moment late is no mistake.
+                    RejectionReason.SHUTTLE_GONE -> null
+                    else -> StatusMessage.ACTION_REJECTED
                 }
             else -> null
         }

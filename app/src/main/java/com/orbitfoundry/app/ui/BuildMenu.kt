@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
@@ -30,6 +31,8 @@ import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.GameState
 import com.orbitfoundry.sim.ModuleType
 import com.orbitfoundry.sim.ResourceType
+import com.orbitfoundry.ui.components.Thermometer
+import com.orbitfoundry.ui.components.ThermometerReading
 import com.orbitfoundry.ui.scene.BuildingSprites
 import com.orbitfoundry.ui.theme.LocalOrbitColors
 
@@ -58,7 +61,7 @@ private fun BuildRow(
     onPick: (ModuleType) -> Unit
 ) {
     val tokens = LocalOrbitColors.current
-    val mode = state.settings.numberFormatMode
+    val price = Price(option.cost, pool, state.settings.numberFormatMode)
     val shape = RoundedCornerShape(12.dp)
     val spriteAlpha = if (option.affordable) 1f else 0.5f
     Row(
@@ -97,9 +100,35 @@ private fun BuildRow(
                 style = MaterialTheme.typography.labelSmall,
                 color = tokens.onSurfaceMuted
             )
-            option.effect?.let { EffectSummary(effectLines(it, mode)) }
-            CostChips(option.cost, pool, mode)
+            option.effect?.let { effect ->
+                EffectSummary(effectLines(effect, state.settings))
+                for (change in effect.temperature.values) {
+                    if (shownDegrees(change, state.settings.temperatureUnit) == 0L) continue
+                    Thermometer(ThermometerReading.of(bodyId, change.before, change.after), isSlim = true)
+                }
+            }
+            BuildPrice(price)
         }
+    }
+}
+
+/** The whole card can be pressed. This part looks like the button, so that it is clear what a press does and costs. */
+@Composable
+private fun BuildPrice(price: Price) {
+    val tokens = LocalOrbitColors.current
+    val ready = price.isAffordable
+    val color = if (ready) tokens.background else tokens.onSurface
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .background(if (ready) tokens.primaryAccent else tokens.surface, RoundedCornerShape(10.dp))
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(text = stringResource(R.string.action_build), style = MaterialTheme.typography.titleMedium, color = color)
+        PriceLine(price, color, Alignment.Start, Modifier.weight(1f))
     }
 }
 
