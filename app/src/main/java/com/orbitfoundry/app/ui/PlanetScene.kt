@@ -35,6 +35,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
@@ -74,7 +75,9 @@ import com.orbitfoundry.ui.scene.SceneText
 import com.orbitfoundry.ui.scene.SceneTools
 import com.orbitfoundry.ui.scene.SceneView
 import com.orbitfoundry.ui.scene.drawSceneLife
+import com.orbitfoundry.ui.scene.drawSceneSky
 import com.orbitfoundry.ui.scene.drawTerrain
+import com.orbitfoundry.ui.scene.rememberJourneyArt
 import com.orbitfoundry.ui.scene.rememberSceneArt
 import com.orbitfoundry.ui.theme.LocalOrbitColors
 import kotlinx.coroutines.flow.collectLatest
@@ -169,19 +172,12 @@ internal fun PlanetScene(
         // The ground is a lot of drawing that rarely changes. The outer layer keeps the finished picture, so what moves
         // in front of it costs nothing here. The inner one keeps the drawing itself while the camera moves.
         val keepPicture = Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-        Canvas(
-            modifier =
-                Modifier.fillMaxSize().then(keepPicture).graphicsLayer {
-                    val shown = camera.shown
-                    transformOrigin = TransformOrigin(0f, 0f)
-                    scaleX = shown.scale
-                    scaleY = shown.scale
-                    translationX = shown.offset.x * this.density
-                    translationY = shown.offset.y * this.density
-                }
-        ) {
-            scale(this.density, pivot = Offset.Zero) { drawTerrain(bodyId, layout, openDistricts, tokens) }
-        }
+        val light = view.light
+        val journey by rememberJourneyArt()
+        // By day and at night the land looks the same for a long time, so it keeps its picture while the sky moves on.
+        val lightOnLand = remember(light?.inSteps()) { light }
+        StillCanvas(camera) { drawSceneSky(layout, light, journey, tokens) }
+        StillCanvas(camera, keepPicture) { drawTerrain(bodyId, layout, openDistricts, lightOnLand, tokens) }
         SceneLifeCanvas(
             view = view,
             layout = layout,
@@ -226,6 +222,28 @@ internal fun PlanetScene(
                 }
             }
         }
+    }
+}
+
+/** Something that doesn't move by itself, only with the camera. */
+@Composable
+private fun StillCanvas(
+    camera: SceneCameraState,
+    modifier: Modifier = Modifier,
+    draw: DrawScope.() -> Unit
+) {
+    Canvas(
+        modifier =
+            Modifier.fillMaxSize().then(modifier).graphicsLayer {
+                val shown = camera.shown
+                transformOrigin = TransformOrigin(0f, 0f)
+                scaleX = shown.scale
+                scaleY = shown.scale
+                translationX = shown.offset.x * this.density
+                translationY = shown.offset.y * this.density
+            }
+    ) {
+        scale(this.density, pivot = Offset.Zero, block = draw)
     }
 }
 
@@ -285,6 +303,7 @@ private fun SceneLifeCanvas(
 ) {
     val tokens = LocalOrbitColors.current
     val art by rememberSceneArt()
+    val journey by rememberJourneyArt()
     val plan = remember(layout, view.connectedPads) { BeltPlan.of(layout, view.connectedPads) }
     val traffic = remember(plan) { BeltTraffic(plan) }
     DisposableEffect(traffic, view.routes) {
@@ -306,7 +325,7 @@ private fun SceneLifeCanvas(
             scale(shown.scale * pxPerDp, shown.scale * pxPerDp, Offset.Zero)
         }) {
             val motion = SceneMotion(clock, growth.value, launch.value)
-            drawSceneLife(layout, view, motion, SceneTools(art, plan, traffic, text, tokens))
+            drawSceneLife(layout, view, motion, SceneTools(art, journey, plan, traffic, text, tokens))
         }
     }
 }
@@ -361,6 +380,11 @@ private fun SceneTargets(
     labels: SceneLabels,
     actions: SceneActions
 ) {
+    view.dateText?.let { date ->
+        val sky = Rect(0f, 0f, layout.size.width, layout.horizonY)
+        val text = Modifier.testTag(OrbitTestTags.DATE_SIGN).semantics { contentDescription = date }
+        Box(modifier = Modifier.follow(camera, sky).then(text))
+    }
     labels.site?.let { site ->
         SceneTarget(OrbitTestTags.PROJECT_SITE, layout.site, site, camera) { actions.onProject() }
     }
@@ -390,6 +414,21 @@ private fun SceneTargets(
     }
 }
 
+/** Keeps an invisible box over a part of the scene. */
+private fun Modifier.follow(
+    camera: SceneCameraState,
+    bounds: Rect
+): Modifier =
+    layout { measurable, _ ->
+        val shown = camera.shown
+        val topLeft = shown.toScreen(bounds.topLeft) * density
+        val side = bounds.size * shown.scale * density
+        val placeable = measurable.measure(Constraints.fixed(side.width.toInt(), side.height.toInt()))
+        layout(placeable.width, placeable.height) {
+            placeable.place(topLeft.x.roundToInt(), topLeft.y.roundToInt())
+        }
+    }
+
 @Composable
 private fun SceneTarget(
     tag: String,
@@ -405,15 +444,8 @@ private fun SceneTarget(
     Box(
         modifier =
             Modifier
-                .layout { measurable, _ ->
-                    val shown = camera.shown
-                    val topLeft = shown.toScreen(bounds.topLeft) * density
-                    val side = bounds.size * shown.scale * density
-                    val placeable = measurable.measure(Constraints.fixed(side.width.toInt(), side.height.toInt()))
-                    layout(placeable.width, placeable.height) {
-                        placeable.place(topLeft.x.roundToInt(), topLeft.y.roundToInt())
-                    }
-                }.testTag(tag)
+                .follow(camera, bounds)
+                .testTag(tag)
                 .semantics {
                     contentDescription = label
                     role = Role.Button

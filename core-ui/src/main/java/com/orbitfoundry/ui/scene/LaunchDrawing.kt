@@ -42,7 +42,7 @@ object LaunchFlight {
     private const val IGNITION = 0.18f
     private const val BURNOUT = 0.40f
     private const val TURN = 0.52f
-    private const val PEAK = 0.42f
+    private const val PEAK = 0.34f
     private const val TOP = 1.3f
 
     fun pose(moment: LaunchMoment): LaunchPose {
@@ -81,46 +81,41 @@ object LaunchFlight {
 private val flameCore = Color(0xFFFFF1C2)
 private val flameEdge = Color(0xFFFF8A2B)
 private val steam = Color(0xFFF4F6FA)
-private val canopy = Color(0xFFF08A3C)
-private const val ENGINE_BOTTOM = 0.93f
-private const val STAND_NOZZLE = 0.74f
 
 internal fun DrawScope.drawSite(
+    art: JourneyArt,
     site: ProjectSite,
     layout: SceneLayout,
     tokens: OrbitColorTokens
-) {
-    for (part in ProjectArt.onSite(site.project)) {
-        drawPart(part, layout.site, part.color, part.stage <= site.delivered, tokens.onSurface)
-    }
-}
+) = drawUnfinished(
+    art,
+    ProjectArt.onSite(site.project),
+    layout.site,
+    finished(site.project, site.delivered),
+    tokens.onSurface
+)
 
 internal fun DrawScope.drawLaunch(
+    art: JourneyArt,
     moment: LaunchMoment,
     layout: SceneLayout,
-    seconds: Float,
-    tokens: OrbitColorTokens
+    seconds: Float
 ) {
     val pose = LaunchFlight.pose(moment)
     val site = layout.site
     val (ground, flying) = ProjectArt.onSite(moment.project).partition { it.staysOnGround }
-    for (part in ground) drawPart(part, site, part.color, isBuilt = true, ghost = tokens.onSurface)
+    for (piece in ground) drawPiece(art, piece, site)
     val shift = Offset(pose.drift * site.width * 1.6f, -pose.rise * layout.horizonY)
     val craft = site.translate(shift)
-    val nozzleShare = if (moment.project == ProjectId.ENGINE_TEST_STAND) STAND_NOZZLE else ENGINE_BOTTOM
     drawSteam(moment.progress, Offset(site.center.x, site.bottom), site.width)
     rotate(pose.tilt, craft.center) {
-        if (pose.flame > 0f) {
-            val nozzle = Offset(craft.center.x, craft.top + craft.height * nozzleShare)
-            val jet = Size(site.width * 0.16f, site.height * 0.42f * pose.flame)
-            drawFlame(nozzle, jet.width, jet.height, seconds)
-        }
-        for (part in flying) drawPart(part, craft, part.color, isBuilt = true, ghost = tokens.onSurface)
-        if (pose.hasParachute) drawParachute(craft)
+        if (pose.hasParachute) drawParachute(art, flying.first().place(art, craft))
+        if (pose.flame > 0f) drawJets(art, flying, craft, pose.flame, seconds)
+        for (piece in flying) drawPiece(art, piece, craft)
     }
 }
 
-private fun DrawScope.drawFlame(
+internal fun DrawScope.drawJet(
     nozzle: Offset,
     width: Float,
     length: Float,
@@ -155,13 +150,14 @@ private fun DrawScope.drawSteam(
     }
 }
 
-private fun DrawScope.drawParachute(craft: Rect) {
-    val wide = craft.width * 0.9f
-    val dome = Rect(Offset(craft.center.x - wide / 2f, craft.top - wide * 0.62f), Size(wide, wide * 0.8f))
-    val halfTurn = 180f
-    val line = 1f
-    val knot = Offset(craft.center.x, craft.top + craft.height * 0.18f)
-    val rim = dome.center.y
-    for (x in listOf(dome.left, dome.center.x, dome.right)) drawLine(steam, Offset(x, rim), knot, line)
-    drawArc(canopy, halfTurn, halfTurn, useCenter = true, topLeft = dome.topLeft, size = dome.size)
+/** Its ropes meet at the tip of the rocket. */
+private fun DrawScope.drawParachute(
+    art: JourneyArt,
+    rocket: Rect
+) {
+    val picture = art.of(JourneyPicture.PARACHUTE)
+    val wide = rocket.height * 0.85f
+    val tall = wide * picture.height / picture.width
+    val tip = rocket.spot(0.5f, 0.04f)
+    drawPicture(picture, Rect(Offset(tip.x - wide / 2f, tip.y - tall), Size(wide, tall)))
 }

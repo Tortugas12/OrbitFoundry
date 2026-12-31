@@ -82,7 +82,11 @@ data class SceneView(
     val connectedPads: Set<Int> = emptySet(),
     /** While a building is being moved, every pad it can go to is lit. */
     val isMoving: Boolean = false,
-    val site: ProjectSite? = null
+    val site: ProjectSite? = null,
+    /** Null on a world without a day of its own. */
+    val light: DayLight? = null,
+    /** The day and the time, for the sign in the sky. */
+    val dateText: String? = null
 )
 
 /** Values that change from frame to frame. */
@@ -96,6 +100,7 @@ data class SceneMotion(
 class SceneTools(
     /** Null until the pictures are ready. */
     val art: SceneArt?,
+    val journey: JourneyArt?,
     val plan: BeltPlan,
     val traffic: BeltTraffic,
     val text: SceneText,
@@ -159,23 +164,70 @@ fun DrawScope.drawSceneLife(
     tools: SceneTools
 ) {
     val tokens = tools.tokens
-    if (motion.launch != null) {
-        drawLaunch(motion.launch, layout, motion.clock.seconds, tokens)
-    } else if (view.site != null) {
-        drawSite(view.site, layout, tokens)
+    val journey = tools.journey
+    if (motion.launch != null && journey != null) drawLaunch(journey, motion.launch, layout, motion.clock.seconds)
+    drawFactory(layout, view, motion, tools)
+    drawBuildersAtWork(layout, motion.growth, tools.art)
+    // Last and in full light, so that they can always be read.
+    drawMarks(layout, view, motion, tools)
+    for (plot in layout.plots) drawSign(plot, view.districts.first { it.id == plot.id }, tools.text, tokens)
+    if (view.dateText != null) drawDateSign(view.dateText, layout, tools.text, tokens)
+}
+
+/** Everything on the ground. It lies in the light of the hour, and the buildings also in that of their own lamps. */
+private fun DrawScope.drawFactory(
+    layout: SceneLayout,
+    view: SceneView,
+    motion: SceneMotion,
+    tools: SceneTools
+) {
+    val behind = layout.plotsBehindSilo
+    drawLightOnGround(layout, view)
+    inLight(layout, view.light) {
+        drawGround(layout, view, motion, tools)
+        drawBelts(tools, isInFront = false)
     }
+    drawPads(behind, layout, view, motion, tools)
+    drawSilo(layout, view, motion, tools)
+    inLight(layout, view.light) { drawBelts(tools, isInFront = true) }
+    drawSiloGates(layout, view, motion, tools)
+    drawPads(layout.plots - behind.toSet(), layout, view, motion, tools)
+}
+
+private fun DrawScope.drawGround(
+    layout: SceneLayout,
+    view: SceneView,
+    motion: SceneMotion,
+    tools: SceneTools
+) {
+    val tokens = marksOnGround(view.light, tools.tokens)
+    val journey = tools.journey
+    if (motion.launch == null && view.site != null && journey != null) drawSite(journey, view.site, layout, tokens)
     for (plot in layout.plots) {
         drawDistrictFrame(plot, view.districts.first { it.id == plot.id }, view.selectedDistrict == plot.id, tokens)
     }
-    val behind = layout.plotsBehindSilo
-    drawBelts(tools, isInFront = false)
-    drawPads(behind, layout, view, motion, tools)
-    drawSilo(layout, view, motion, tools)
-    drawBelts(tools, isInFront = true) { drawSiloGates(layout, view, motion, tools) }
-    drawPads(layout.plots - behind.toSet(), layout, view, motion, tools)
-    drawBuildersAtWork(layout, motion.growth, tools.art)
-    // Last, so that nothing stands in front of a name.
-    for (plot in layout.plots) drawSign(plot, view.districts.first { it.id == plot.id }, tools.text, tokens)
+}
+
+/** The levels, and what can be done with a building. */
+private fun DrawScope.drawMarks(
+    layout: SceneLayout,
+    view: SceneView,
+    motion: SceneMotion,
+    tools: SceneTools
+) {
+    val seconds = motion.clock.seconds
+    val radius = layout.padRadius
+    view.buildings.forEachIndexed { pad, building ->
+        if (building != null) {
+            val center = layout.padCenters[pad]
+            drawLevelPlate(center + Offset(0f, radius * SceneGeometry.DROP), building, tools.text, tools.tokens)
+            drawVersionBadge(center, radius, building, seconds, tools.tokens)
+        }
+    }
+    val area = layout.silo
+    val foot = Offset(area.center.x, area.bottom - area.height * SILO_FOOT)
+    drawLevelPlate(area.bottomCenter, view.silo, tools.text, tools.tokens)
+    drawVersionBadge(foot, area.width * SILO_BADGE, view.silo, seconds, tools.tokens)
 }
 
 private fun DrawScope.drawPads(
@@ -202,11 +254,8 @@ private fun DrawScope.drawSilo(
     val area = layout.silo
     val frame = siloFrame(area, growth)
     val foot = Offset(area.center.x, area.bottom - area.height * SILO_FOOT)
-    if (view.isSiloSelected) drawSelection(foot, area.width * SILO_RING, tools.tokens)
-    drawSprite(tools.art?.silo, frame, growth.flash(), if (view.silo.isRefitting) REFIT_ALPHA else 1f)
-    val badgeReach = area.width * SILO_BADGE
-    drawLevelPlate(area.bottomCenter, view.silo, tools.text, tools.tokens)
-    drawVersionBadge(foot, badgeReach, view.silo, motion.clock.seconds, tools.tokens)
+    if (view.isSiloSelected) drawSelection(foot, area.width * SILO_RING, marksOnGround(view.light, tools.tokens))
+    drawSprite(tools.art?.silo, frame, growth.flash(), view.silo.strength, view.lightOnSilo())
 }
 
 /** It swells a little for a moment after it has grown. */
@@ -238,7 +287,7 @@ private fun DrawScope.drawSiloGates(
         }
         arches.close()
     }
-    clipPath(arches) { drawSprite(tools.art?.silo, frame, growth.flash(), strength = 1f) }
+    clipPath(arches) { drawSprite(tools.art?.silo, frame, growth.flash(), strength = 1f, view.lightOnSilo()) }
 }
 
 private fun DrawScope.drawBuildersAtWork(
@@ -258,6 +307,10 @@ private fun DrawScope.drawBuildersAtWork(
         }
     drawBuilders(art.drone, frame, maxOf(radius * DRONE_SIZE, SMALLEST_DRONE), growth.seconds)
 }
+
+/** One that is being changed is only half there. */
+private val BuildingView.strength: Float
+    get() = if (isRefitting) REFIT_ALPHA else 1f
 
 /** Lights a building up for a moment after it has grown. */
 private fun GrowthMoment?.flash(): Float = if (this == null) 0f else BRIGHTEST * (1f - burst)
@@ -338,18 +391,6 @@ private fun DrawScope.drawSignGauge(
     drawLine(tokens.onSurface, from, to, needle, StrokeCap.Round)
 }
 
-private fun DrawScope.drawPadlock(
-    center: Offset,
-    color: Color
-) {
-    val body = Size(9f, 7f)
-    drawRoundRect(color, center - Offset(body.width / 2f, 1f), body, CornerRadius(LINE))
-    val shackle = Size(5.6f, 7f)
-    val top = center - Offset(shackle.width / 2f, 5f)
-    val half = 180f
-    drawArc(color, half, half, useCenter = false, topLeft = top, size = shackle, style = Stroke(LINE))
-}
-
 private fun DrawScope.drawPad(
     index: Int,
     layout: SceneLayout,
@@ -357,7 +398,7 @@ private fun DrawScope.drawPad(
     motion: SceneMotion,
     tools: SceneTools
 ) {
-    val tokens = tools.tokens
+    val tokens = marksOnGround(view.light, tools.tokens)
     val center = layout.padCenters[index]
     val radius = layout.padRadius
     val building = view.buildings.getOrNull(index)
@@ -378,11 +419,9 @@ private fun DrawScope.drawPad(
     if (selected) drawSelection(center, radius, tokens)
     val side = radius * SPRITE_SIDE * growth
     val frame = Rect(Offset(center.x - side / 2f, center.y + radius * SceneGeometry.DROP - side), Size(side, side))
-    drawSprite(building.sprite, frame, growing.flash(), if (building.isRefitting) REFIT_ALPHA else 1f)
+    drawSprite(building.sprite, frame, growing.flash(), building.strength, view.lightOn(index))
     if (building.isAnimated && motion.clock.isMoving) drawWork(building, WorkMoment(index, motion.clock), frame)
     if (burst > 0f && burst < 1f) drawSparks(center, radius, burst, tokens)
-    drawLevelPlate(center + Offset(0f, radius * SceneGeometry.DROP), building, tools.text, tokens)
-    drawVersionBadge(center, radius, building, motion.clock.seconds, tokens)
 }
 
 private fun DrawScope.drawEmptyPad(
@@ -411,7 +450,8 @@ private fun DrawScope.drawSprite(
     sprite: ImageBitmap?,
     frame: Rect,
     flash: Float,
-    strength: Float
+    strength: Float,
+    light: Color
 ) {
     if (sprite == null) return
     val fit = frame.width / maxOf(sprite.width, sprite.height)
@@ -419,7 +459,8 @@ private fun DrawScope.drawSprite(
         translate(frame.left, frame.top)
         scale(fit, fit, Offset.Zero)
     }) {
-        drawImage(sprite, alpha = strength)
+        val filter = if (light == Color.White) null else ColorFilter.lighting(light, Color.Black)
+        drawImage(sprite, alpha = strength, colorFilter = filter)
         if (flash > 0f) drawImage(sprite, alpha = flash, colorFilter = ColorFilter.tint(Color.White))
     }
 }

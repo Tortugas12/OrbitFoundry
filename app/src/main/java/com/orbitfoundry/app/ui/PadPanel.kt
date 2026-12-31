@@ -40,6 +40,7 @@ import com.orbitfoundry.sim.GrowthChoice
 import com.orbitfoundry.sim.ModuleType
 import com.orbitfoundry.sim.NumberFormatter
 import com.orbitfoundry.sim.Pad
+import com.orbitfoundry.sim.RemovalReport
 import com.orbitfoundry.sim.ResourceType
 import com.orbitfoundry.sim.SimInputEvent
 import com.orbitfoundry.sim.ThrottleCalculator
@@ -65,6 +66,11 @@ internal fun PadPanel(
     val budget = remember(state) { ThrottleCalculator.computeBodyBudget(body, state) }
     val raise = SimInputEvent.UpgradeModule(body.id, pad.index)
     val effect = remember(state, pad.index) { if (type == null) null else ActionPreview.of(state, body.id, raise) }
+    var isLeaving by remember(pad.index, type) { mutableStateOf(false) }
+    // While a building is about to go, the bars show the planet without it.
+    val removal =
+        remember(state, pad.index, isLeaving) { if (isLeaving) RemovalReport.of(state, body.id, pad.index) else null }
+    val shownEffect = removal?.effect ?: effect
     // A new selection starts at the top of its panel.
     val scroll = remember(pad.index) { ScrollState(0) }
     Column(
@@ -80,10 +86,10 @@ internal fun PadPanel(
         val place = districtId?.let { stringResource(districtNameRes(it)) }
         PanelHeader(title, place, OrbitTestTags.PANEL_CLOSE_BTN, onClose)
         budget.districts[districtId]?.let {
-            val next = effect?.temperature?.get(districtId)?.after
+            val next = shownEffect?.temperature?.get(districtId)?.after
             DistrictThermometer(it, state.settings.temperatureUnit, next = next)
         }
-        PlanetPower(budget, state.settings.numberFormatMode, next = effect)
+        PlanetPower(budget, state.settings.numberFormatMode, next = shownEffect)
         Column(
             modifier = Modifier.weight(1f, fill = false).verticalScroll(scroll),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -108,7 +114,12 @@ internal fun PadPanel(
                     UpgradeSection(state, body, pad, effect, onAction)
                 }
                 EvolutionSection(state, body, pad, onAction)
-                Rearrange(state, body, pad, onAction, onMove)
+                Rearrange(state, body, pad, onAction, onMove) { isLeaving = !isLeaving }
+                removal?.let {
+                    DismantleSection(it, state.settings, onKeep = { isLeaving = false }) {
+                        onAction(SimInputEvent.DismantleModule(body.id, pad.index))
+                    }
+                }
             }
         }
     }
@@ -247,7 +258,8 @@ private fun Rearrange(
     body: BodyState,
     pad: Pad,
     onAction: (SimInputEvent) -> Unit,
-    onMove: () -> Unit
+    onMove: () -> Unit,
+    onDismantle: () -> Unit
 ) {
     var swapping by remember(pad.index) { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -267,7 +279,7 @@ private fun Rearrange(
             }
         }
         OutlinedButton(
-            onClick = { onAction(SimInputEvent.DismantleModule(body.id, pad.index)) },
+            onClick = onDismantle,
             modifier = Modifier.fillMaxWidth().testTag(OrbitTestTags.DISMANTLE_BTN)
         ) {
             Text(stringResource(R.string.action_dismantle), style = MaterialTheme.typography.labelMedium)

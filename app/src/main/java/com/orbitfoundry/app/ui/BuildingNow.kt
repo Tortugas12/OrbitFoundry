@@ -22,6 +22,7 @@ import com.orbitfoundry.sim.BuildingReport
 import com.orbitfoundry.sim.Change
 import com.orbitfoundry.sim.NumberFormatMode
 import com.orbitfoundry.sim.NumberFormatter
+import com.orbitfoundry.sim.RemovalReport
 import com.orbitfoundry.sim.ResourceType
 import com.orbitfoundry.sim.SettingsState
 import com.orbitfoundry.sim.ThrottleCalculator
@@ -50,6 +51,47 @@ internal fun BuildingStats(
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         shown.forEachIndexed { nth, line -> StatRow(line, isFirst = shown.getOrNull(nth - 1)?.label != line.label) }
     }
+}
+
+/** What the whole planet does with a building and without it. Leaves out what stays as it is. */
+@Composable
+internal fun RemovalStats(
+    report: RemovalReport,
+    settings: SettingsState
+) {
+    val mode = settings.numberFormatMode
+    val goods = stringResource(R.string.planet_goods)
+    val rates =
+        report.rates.map { (resource, change) ->
+            val before = NumberFormatter.formatRate(change.before, mode)
+            val after = NumberFormatter.formatRate(change.after, mode)
+            StatLine(goods, before, after, change.after > change.before, resource)
+        }
+    val made = report.powerMade
+    val needed = report.powerNeeded
+    val power =
+        power(R.string.planet_power_made, made.before, made.after, mode, moreIsBetter = true) +
+            power(R.string.planet_power_needed, needed.before, needed.after, mode, moreIsBetter = false)
+    val heat =
+        report.effect.temperature.map { (district, change) ->
+            StatLine(
+                label = stringResource(districtNameRes(district)),
+                before = temperatureText(change.before, settings.temperatureUnit),
+                after = temperatureText(change.after, settings.temperatureUnit),
+                isBetter = change.after < change.before,
+                symbol = Symbol.HEAT
+            )
+        }
+    val lines = (rates + power + heat).filter { it.isChange }
+    if (lines.isEmpty()) {
+        Text(
+            text = stringResource(R.string.dismantle_no_change),
+            style = MaterialTheme.typography.bodyMedium,
+            color = LocalOrbitColors.current.onSurface
+        )
+    }
+    lines.forEachIndexed { nth, line -> StatRow(line, isFirst = lines.getOrNull(nth - 1)?.label != line.label) }
+    SpeedChanges(report.effect)
 }
 
 /** Only worth a line when buildings would really run faster or slower. */

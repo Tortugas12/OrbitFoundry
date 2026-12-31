@@ -1,6 +1,7 @@
 package com.orbitfoundry.ui.canvas
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -9,6 +10,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.DeterministicRng
+import com.orbitfoundry.ui.scene.JourneyArt
+import com.orbitfoundry.ui.scene.JourneyPicture
+import com.orbitfoundry.ui.scene.drawPicture
 import com.orbitfoundry.ui.theme.OrbitColorTokens
 import kotlin.math.PI
 import kotlin.math.cos
@@ -50,6 +54,7 @@ private val farWorlds =
 
 /** [label] is asked to write below each world. */
 fun DrawScope.drawSolarSystem(
+    art: JourneyArt?,
     seconds: Float,
     hasLanded: Boolean,
     tokens: OrbitColorTokens,
@@ -73,10 +78,11 @@ fun DrawScope.drawSolarSystem(
         val below = Offset(0f, share * short + 4f * density)
         label(SkyPlace.UNKNOWN, spot + below)
     }
-    drawHome(earth, sun, seconds, hasLanded, tokens, label)
+    if (art != null) drawHome(art, earth, sun, seconds, hasLanded, tokens, label)
 }
 
 private fun DrawScope.drawHome(
+    art: JourneyArt,
     earth: Offset,
     sun: Offset,
     seconds: Float,
@@ -93,47 +99,40 @@ private fun DrawScope.drawHome(
     drawCircle(tokens.background, moonOrbit, earth)
     drawCircle(tokens.ringLine, moonOrbit, earth, style = line)
     drawCircle(tokens.primaryAccent.copy(alpha = 0.6f), nearOrbit, earth, style = line)
-    drawProceduralBody(BodyId.EARTH, earth, radius, unlocked = true, tokens = tokens, sunCenter = sun)
+    drawWorld(art, BodyId.EARTH, earth, radius, sun)
     val moonTurn = -0.7f + seconds * 0.02f
     val moon = earth + Offset(cos(moonTurn), sin(moonTurn)) * moonOrbit
     val moonRadius = short * 0.05f
-    drawProceduralBody(BodyId.MOON, moon, moonRadius, unlocked = true, tokens = tokens, sunCenter = sun)
-    if (hasLanded) drawFlag(moon - Offset(0f, moonRadius), moonRadius, tokens)
+    drawWorld(art, BodyId.MOON, moon, moonRadius, sun)
+    val flagHeight = moonRadius * 1.3f
+    if (hasLanded) drawFlag(art, moon - Offset(0f, moonRadius), flagHeight)
     val turn = 2.4f + seconds * 0.35f
-    val satelliteReach = short * 0.022f
-    drawTinySatellite(earth + Offset(cos(turn), sin(turn)) * nearOrbit, satelliteReach, turn, tokens)
+    val satelliteWidth = short * 0.085f
+    drawSatellite(art, earth + Offset(cos(turn), sin(turn)) * nearOrbit, satelliteWidth, turn)
     label(SkyPlace.EARTH, earth + Offset(0f, nearOrbit + gap))
     label(SkyPlace.MOON, moon + Offset(0f, moonRadius + gap))
 }
 
 private fun DrawScope.drawFlag(
+    art: JourneyArt,
     foot: Offset,
-    height: Float,
-    tokens: OrbitColorTokens
+    height: Float
 ) {
-    val top = foot - Offset(0f, height)
-    val pole = 1.5f * density
-    val cloth = Size(height * 0.7f, height * 0.45f)
-    drawLine(tokens.onBackground, foot, top, pole)
-    drawRect(tokens.secondaryAccent, top, cloth)
+    val picture = art.of(JourneyPicture.FLAG)
+    val width = height * picture.width / picture.height
+    drawPicture(picture, Rect(foot - Offset(0f, height), Size(width, height)))
 }
 
-private fun DrawScope.drawTinySatellite(
+private fun DrawScope.drawSatellite(
+    art: JourneyArt,
     center: Offset,
-    reach: Float,
-    turn: Float,
-    tokens: OrbitColorTokens
+    width: Float,
+    turn: Float
 ) {
+    val picture = art.of(JourneyPicture.SATELLITE)
     val fullTurnDegrees = 360f
-    rotate(turn / FULL_TURN * fullTurnDegrees, center) {
-        val wing = Size(reach * 0.8f, reach * 0.7f)
-        val left = Offset(-reach * 1.3f, -wing.height / 2f)
-        val right = Offset(reach * 0.5f, -wing.height / 2f)
-        drawRect(tokens.holdingCargo, center + left, wing)
-        drawRect(tokens.holdingCargo, center + right, wing)
-        val body = Size(reach, reach)
-        drawRect(tokens.secondaryAccent, center - Offset(reach / 2f, reach / 2f), body)
-    }
+    val size = Size(width, width * picture.height / picture.width)
+    rotate(turn / FULL_TURN * fullTurnDegrees, center) { drawPicture(picture, center, size) }
 }
 
 private fun DrawScope.drawFarStars(tokens: OrbitColorTokens) {

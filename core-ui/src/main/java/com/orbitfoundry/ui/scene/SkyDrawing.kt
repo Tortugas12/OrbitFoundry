@@ -1,0 +1,116 @@
+package com.orbitfoundry.ui.scene
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.withSaveLayer
+import com.orbitfoundry.sim.BodyId
+import com.orbitfoundry.sim.DeterministicRng
+import com.orbitfoundry.ui.canvas.drawWorld
+import com.orbitfoundry.ui.theme.DeepSpaceIndigoTokens
+import com.orbitfoundry.ui.theme.OrbitColorTokens
+
+private const val STAR_SEED = 40127L
+private const val STARS = 40
+private const val MOON_BY_DAY = 0.35f
+private const val GLOW_IN_SKY = 0.8f
+private val neighborSpot = Offset(0.86f, 0.30f)
+private val dayTop = Color(0xFF4C9FD8)
+private val dayLow = Color(0xFFB4E3F0)
+private val nightTop = Color(0xFF070B1F)
+private val nightLow = Color(0xFF24335F)
+private val glowTop = Color(0xFF5B5794)
+private val glowLow = Color(0xFFF59A62)
+private val airlessLow = Color(0xFF2A3350)
+private val highSun = Color(0xFFFFF3C4)
+private val lowSun = Color(0xFFFFB169)
+
+/** The sky with what stands in it. [light] is null on a world without a day of its own. */
+fun DrawScope.drawSceneSky(
+    layout: SceneLayout,
+    light: DayLight?,
+    art: JourneyArt?,
+    tokens: OrbitColorTokens
+) {
+    val sky = Size(layout.size.width, layout.horizonY + 1f)
+    val radius = layout.horizonY * 0.15f
+    if (light == null) {
+        fillSky(sky, tokens.background, Tone(tokens, null).of(airlessLow))
+        drawStars(sky, strength = 1f)
+        if (art != null) drawWorld(art, BodyId.EARTH, sky.at(neighborSpot), radius)
+        return
+    }
+    val glow = light.glow * GLOW_IN_SKY
+    fillSky(
+        sky,
+        lerp(lerp(nightTop, dayTop, light.brightness), glowTop, glow),
+        lerp(lerp(nightLow, dayLow, light.brightness), glowLow, glow)
+    )
+    drawStars(sky, light.night)
+    light.sun?.let { drawSun(sky.at(it), radius, light) }
+    // Pale by day, bright at night.
+    val strength = MOON_BY_DAY + (1f - MOON_BY_DAY) * light.night
+    val moon = light.moon
+    if (moon != null && art != null) drawMoon(art, sky.at(moon), radius, strength)
+}
+
+private fun Size.at(share: Offset) = Offset(share.x * width, share.y * height)
+
+private fun DrawScope.fillSky(
+    sky: Size,
+    top: Color,
+    low: Color
+) = drawRect(Brush.verticalGradient(listOf(top, low), startY = 0f, endY = sky.height), size = sky)
+
+private fun DrawScope.drawSun(
+    center: Offset,
+    radius: Float,
+    light: DayLight
+) {
+    val color = lerp(highSun, lowSun, light.glow)
+    val halo = radius * 3.4f
+    val near = 0.55f
+    val disc = radius * 0.72f
+    val shine = Brush.radialGradient(listOf(color.copy(alpha = near), color.copy(alpha = 0f)), center, halo)
+    drawCircle(shine, halo, center)
+    drawCircle(color, disc, center)
+}
+
+private fun DrawScope.drawMoon(
+    art: JourneyArt,
+    center: Offset,
+    radius: Float,
+    strength: Float
+) {
+    val paint = Paint().apply { alpha = strength }
+    drawIntoCanvas { canvas ->
+        canvas.withSaveLayer(Rect(center, radius * 2f), paint) { drawWorld(art, BodyId.MOON, center, radius) }
+    }
+}
+
+private fun DrawScope.drawStars(
+    sky: Size,
+    strength: Float
+) {
+    if (strength <= 0f) return
+    val dimmest = 0.3f
+    val range = 0.6f
+    var rng = STAR_SEED
+    repeat(STARS) {
+        val (x, afterX) = DeterministicRng.nextDouble(rng)
+        val (y, afterY) = DeterministicRng.nextDouble(afterX)
+        val (glow, next) = DeterministicRng.nextDouble(afterY)
+        rng = next
+        // Fewer and fainter towards the bright horizon.
+        val height = (y * y).toFloat()
+        val alpha = (dimmest + glow.toFloat() * range) * (1f - height) * strength
+        val spot = Offset(x.toFloat() * sky.width, height * sky.height)
+        drawCircle(DeepSpaceIndigoTokens.starTint.copy(alpha = alpha), radius = 0.6f + glow.toFloat(), center = spot)
+    }
+}

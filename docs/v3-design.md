@@ -136,6 +136,13 @@ Factories leave enough stock in place to afford the next level of whatever makes
   on phones.
 - The game draws the ground and the pads itself (`core-ui/.../scene`), so they fit every window. The camera cannot show
   past the edge of the scene.
+- On Earth one hour of play is one day (`GameClock`). The sky, the light and the lamps follow it in every theme, and a
+  sign on the horizon shows the day and the time. It is for looks only: nothing in the factory depends on it. Like the
+  factory, the clock runs on for up to 12 hours while the player is away.
+- Lamps bring back the daylight colors of a building instead of laying a glow over it, so the pictures stay sharp at
+  night. A building that stands still is darker than one at work.
+- Every object is a picture (`JourneyArt`, `BuildingSprites`, `SceneArt`). Only the landscape and what moves, such as
+  flames, smoke and sparks, is drawn in code. A project's picture fills up from the ground with each delivery.
 - The top bar shows power made and needed, in words and as a bar: filled up to what is made, with a pointer at what is
   needed. What is missing is hatched. The scale grows in steps (100, 250, 500 MW and so on). Cards show where both
   would move.
@@ -146,6 +153,8 @@ Factories leave enough stock in place to afford the next level of whatever makes
 - Buildings move only while they work, and so do the conveyors.
 - The panel of a building says what it makes and uses right now, and how much it heats or cools its district.
   An upgrade, a version or a swap shows the old number in grey and the new one in green if it is better, red if not.
+- Dismantling first shows what the whole planet does without the building, in the same way, and what comes back for it
+  (`RemovalReport`). The bars at the top of the panel show it too.
 - Drones fly in to weld when something is built or upgraded.
 - Every resource has one color everywhere, and its own shape.
 - A supply shuttle flies by every 4 to 7 minutes while the game is open. Catching it gives a small extra. Missing it

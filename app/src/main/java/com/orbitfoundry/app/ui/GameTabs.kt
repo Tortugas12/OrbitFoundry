@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.orbitfoundry.app.R
 import com.orbitfoundry.app.viewmodel.GameTab
 import com.orbitfoundry.sim.ActionProcessor
+import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.GameState
 import com.orbitfoundry.sim.ProjectId
 import com.orbitfoundry.sim.Projects
@@ -43,6 +44,7 @@ internal fun isProjectWaiting(state: GameState): Boolean =
 @Composable
 internal fun GameTabs(
     state: GameState,
+    bodyId: BodyId,
     selected: GameTab,
     onSelect: (GameTab) -> Unit,
     modifier: Modifier = Modifier
@@ -58,7 +60,7 @@ internal fun GameTabs(
     ) {
         for (tab in tabs) {
             val isSelected = tab == selected
-            val name = stringResource(tabNameRes(tab))
+            val name = stringResource(tabNameRes(tab, bodyId))
             val hasNews = tab == GameTab.RESEARCH && isProjectWaiting(state)
             val description = if (hasNews) stringResource(R.string.tab_with_news, name) else name
             Box(

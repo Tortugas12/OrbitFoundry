@@ -43,7 +43,7 @@ internal class WorkMoment(
 }
 
 /** A place on a building's picture, in shares of its sides. */
-private fun Rect.spot(
+internal fun Rect.spot(
     x: Float,
     y: Float
 ) = Offset(left + x * width, top + y * height)

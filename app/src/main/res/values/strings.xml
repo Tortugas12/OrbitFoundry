@@ -141,6 +141,9 @@
   <string name="speed_low_power">Running at %1$s: not enough power</string>
   <string name="speed_no_materials">Slowed down: not enough materials</string>
   <string name="speed_no_space">Slowed down: no space left for its product</string>
+  <string name="day_and_time">Day %1$d, %2$s</string>
+  <string name="time_morning">%1$d:%2$02d AM</string>
+  <string name="time_afternoon">%1$d:%2$02d PM</string>
   <string name="now_title">Right now</string>
   <string name="now_and_next">Right now → level %1$d</string>
   <string name="now_makes">Makes</string>
@@ -155,6 +158,15 @@
   <string name="action_move">Move</string>
   <string name="action_swap">Swap for another building</string>
   <string name="action_dismantle">Dismantle</string>
+  <string name="action_keep">Keep it</string>
+  <string name="dismantle_title">Without this building</string>
+  <string name="dismantle_refund">You get back</string>
+  <string name="dismantle_no_change">Nothing else on the planet changes.</string>
+  <string name="dismantle_choice">What you paid for its version or specialty is not refunded.</string>
+  <string name="dismantle_overfills">That is more than your silo has space for. Nothing gets lost.</string>
+  <string name="planet_goods">The whole planet</string>
+  <string name="planet_power_made">Power made</string>
+  <string name="planet_power_needed">Power needed</string>
   <string name="action_open_district">Open district</string>
   <string name="note_milestone">Big jump in output at level %1$d.</string>
   <string name="note_storage">The silo has no room for a price like this. Give it more space or upgrade the silo.</string>
@@ -165,7 +177,6 @@
   <string name="list_separator">,\u0020</string>
 
   <!-- Tabs -->
-  <string name="tab_factory">Factory</string>
   <string name="tab_solar_system">Solar System</string>
   <string name="tab_research">Research</string>
   <string name="tab_with_news">%1$s, something is ready</string>

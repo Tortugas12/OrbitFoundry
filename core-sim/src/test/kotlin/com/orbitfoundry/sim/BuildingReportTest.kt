@@ -42,6 +42,35 @@ class BuildingReportTest {
     }
 
     @Test
+    fun `what is promised before a building goes is what happens`() {
+        val state = TestStates.populated()
+        val before = state.body(earth)
+        for (pad in before.builtPads()) {
+            val report = checkNotNull(RemovalReport.of(state, earth, pad.index))
+            val gone =
+                ActionProcessor.processEvent(
+                    state,
+                    SimInputEvent.DismantleModule(earth, pad.index),
+                    mutableListOf()
+                )
+            val after = gone.body(earth)
+            for (resource in ResourceType.entries) {
+                val back = after.stock(resource) - before.stock(resource)
+                assertEquals("$resource", back, report.refund[resource] ?: 0.0, delta)
+            }
+            val budget = ThrottleCalculator.computeBodyBudget(after, gone)
+            assertEquals(budget.powerProduced, report.powerMade.after, delta)
+            assertEquals(budget.powerDemand, report.powerNeeded.after, delta)
+            val rates = BodyProductionStep.observedRatesPerSec(after.copy(stockpiles = before.stockpiles), gone)
+            for ((resource, change) in report.rates) {
+                assertEquals("$resource", rates[resource] ?: 0.0, change.after, delta)
+            }
+        }
+        val free = before.pads.first { it.activeType == null }
+        assertNull(RemovalReport.of(state, earth, free.index))
+    }
+
+    @Test
     fun `the numbers after an upgrade are those the building then has`() {
         val state = TestStates.populated()
         for ((pad, before) in reports(state)) {

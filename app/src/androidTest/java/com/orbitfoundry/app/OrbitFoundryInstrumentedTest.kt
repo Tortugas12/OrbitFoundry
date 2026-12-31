@@ -63,6 +63,7 @@ class OrbitFoundryInstrumentedTest {
         tap(OrbitTestTags.pad(index))
         if (composeRule.onAllNodesWithTag(OrbitTestTags.DISMANTLE_BTN).fetchSemanticsNodes().isNotEmpty()) {
             tapInPanel(OrbitTestTags.DISMANTLE_BTN)
+            tapInPanel(OrbitTestTags.DISMANTLE_CONFIRM_BTN)
         }
     }
 
@@ -70,6 +71,7 @@ class OrbitFoundryInstrumentedTest {
     fun launchesWithTheSceneTheBarAndAGoal() {
         composeRule.onNodeWithTag(OrbitTestTags.TOP_HUD).assertIsDisplayed()
         composeRule.onNodeWithTag(OrbitTestTags.SCENE).assertIsDisplayed()
+        composeRule.onNodeWithTag(OrbitTestTags.DATE_SIGN).assertIsDisplayed()
         composeRule.onNodeWithTag(OrbitTestTags.GOAL_PILL).assertIsDisplayed()
         composeRule.onNodeWithTag(OrbitTestTags.PAD_PANEL).assertDoesNotExist()
     }
@@ -100,6 +102,12 @@ class OrbitFoundryInstrumentedTest {
         composeRule.onNodeWithTag(OrbitTestTags.pad(LAST_PAD)).assertContentDescriptionContains(extractor, true)
 
         tapInPanel(OrbitTestTags.DISMANTLE_BTN)
+        composeRule.onNodeWithTag(OrbitTestTags.DISMANTLE_REFUND).assertExists()
+        tapInPanel(OrbitTestTags.KEEP_BTN)
+        composeRule.onNodeWithTag(OrbitTestTags.DISMANTLE_REPORT).assertDoesNotExist()
+        composeRule.onNodeWithTag(OrbitTestTags.pad(LAST_PAD)).assertContentDescriptionContains(extractor, true)
+        tapInPanel(OrbitTestTags.DISMANTLE_BTN)
+        tapInPanel(OrbitTestTags.DISMANTLE_CONFIRM_BTN)
         val empty = composeRule.activity.getString(R.string.pad_empty)
         composeRule.onNodeWithTag(OrbitTestTags.pad(LAST_PAD)).assertContentDescriptionContains(empty, true)
     }
