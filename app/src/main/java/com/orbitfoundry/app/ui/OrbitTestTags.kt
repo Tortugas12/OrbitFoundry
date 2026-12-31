@@ -5,11 +5,13 @@ import com.orbitfoundry.sim.DistrictId
 object OrbitTestTags {
     const val TOP_HUD = "top_hud"
     const val OVERDRIVE_BTN = "overdrive_btn"
-    const val BOOST_BTN = "boost_btn"
+    const val SUPPLY_SHUTTLE = "supply_shuttle"
+    const val SUPPLY_GAIN = "supply_gain"
     const val SETTINGS_BTN = "settings_btn"
     const val SCENE = "scene"
     const val GOAL_PILL = "goal_pill"
     const val OVERVIEW_BTN = "overview_btn"
+    const val THERMOMETER = "thermometer"
     const val PAD_PANEL = "pad_panel"
     const val DISTRICT_PANEL = "district_panel"
     const val PANEL_CLOSE_BTN = "panel_close_btn"
@@ -33,6 +35,10 @@ object OrbitTestTags {
     fun buildButton(moduleName: String): String = "build_$moduleName"
 
     fun themeButton(themeName: String): String = "theme_$themeName"
+
+    fun unitButton(unitName: String): String = "unit_$unitName"
+
+    fun sizeButton(sizeName: String): String = "size_$sizeName"
 
     fun formatButton(formatName: String): String = "format_$formatName"
 }

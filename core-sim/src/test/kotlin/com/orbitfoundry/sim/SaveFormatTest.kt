@@ -1,6 +1,10 @@
 package com.orbitfoundry.sim
 
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -14,6 +18,17 @@ class SaveFormatTest {
         val parked = mapOf(UniverseId.HOME to ParkedUniverse(12.0, state.bodies, state.routes))
         val full = state.copy(parkedUniverses = parked, achievements = AchievementFlags(setOf("first_module")))
         assertEquals(full, SaveCodec.decode(SaveCodec.encode(full)))
+    }
+
+    @Test
+    fun `a save from step 1 loads with everything in place`() {
+        val now = Json.parseToJsonElement(SaveCodec.encode(state)).jsonObject
+        val settings = now.getValue("settings").jsonObject - setOf("temperatureUnit", "displaySize")
+        val overdrive =
+            now.getValue("overdrive").jsonObject +
+                mapOf("boostShuttleReady" to JsonPrimitive(true), "nextBoostSpawnSec" to JsonPrimitive(0.0))
+        val old = now - "supply" + mapOf("settings" to JsonObject(settings), "overdrive" to JsonObject(overdrive))
+        assertEquals(state, SaveCodec.decode(JsonObject(old).toString()))
     }
 
     @Test

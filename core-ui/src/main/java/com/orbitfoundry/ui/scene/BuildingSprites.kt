@@ -13,15 +13,15 @@ import com.orbitfoundry.ui.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** The picture for each building. The refinery and shipyard borrow one until their own arrives (docs/art-list.md). */
+/** The picture for each building. On the Moon the refinery and shipyard borrow one until their own arrives. */
 object BuildingSprites {
     private val earth: Map<ModuleType, Int> =
         mapOf(
             ModuleType.ORE_EXTRACTOR to R.drawable.bld_earth_ore_extractor,
             ModuleType.ALLOY_SMELTER to R.drawable.bld_earth_alloy_smelter,
             ModuleType.COMPONENT_FAB to R.drawable.bld_earth_component_fabricator,
-            ModuleType.HULL_SHIPYARD to R.drawable.bld_earth_fusion_reactor,
-            ModuleType.FUEL_REFINERY to R.drawable.bld_earth_cryo_sink,
+            ModuleType.HULL_SHIPYARD to R.drawable.bld_earth_hull_shipyard,
+            ModuleType.FUEL_REFINERY to R.drawable.bld_earth_fuel_refinery,
             ModuleType.SOLAR_ARRAY to R.drawable.bld_earth_solar_array,
             ModuleType.RADIATOR_FIN to R.drawable.bld_earth_radiator_fin,
             ModuleType.CARGO_SILO to R.drawable.bld_earth_cargo_silo,

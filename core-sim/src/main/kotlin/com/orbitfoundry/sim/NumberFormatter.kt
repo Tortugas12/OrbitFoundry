@@ -8,6 +8,7 @@ import kotlin.math.roundToLong
 
 object NumberFormatter {
     private val suffixes = listOf("", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc")
+    private val powerUnits = listOf("MW", "GW", "TW", "PW", "EW")
     private const val THOUSAND = 1000.0
     private const val TEN = 10.0
     private const val HUNDRED = 100.0
@@ -56,6 +57,37 @@ object NumberFormatter {
         val clamped = (fraction.coerceIn(0.0, 1.0) * HUNDRED).roundToLong()
         return "$clamped%"
     }
+
+    /** Megawatts with one decimal, so that a change on a card and the total in the top bar always add up. */
+    fun formatPower(
+        megawatts: Double,
+        mode: NumberFormatMode
+    ): String {
+        val shown = shownPower(megawatts)
+        val sign =
+            if (shown > 0.0) {
+                "+"
+            } else if (shown < 0.0) {
+                "-"
+            } else {
+                ""
+            }
+        var scaled = abs(shown)
+        var unit = 0
+        while (mode == NumberFormatMode.SHORT_SUFFIX && scaled >= THOUSAND && unit < powerUnits.lastIndex) {
+            scaled /= THOUSAND
+            unit += 1
+        }
+        val decimals = if (unit == 0) 1 else 2
+        val number = if (scaled < THOUSAND) roundDecimals(scaled, decimals) else format(scaled, mode)
+        return "$sign$number ${powerUnits[unit]}"
+    }
+
+    /** The power a change adds or takes, as the difference of the two totals that are shown. */
+    fun shownPowerChange(change: Change): Double = shownPower(shownPower(change.after) - shownPower(change.before))
+
+    private fun shownPower(megawatts: Double): Double =
+        if (megawatts.isFinite()) (megawatts * TEN).roundToLong() / TEN else 0.0
 
     private fun formatShortSuffix(magnitude: Double): String {
         if (magnitude < THOUSAND) {

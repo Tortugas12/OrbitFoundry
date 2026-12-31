@@ -67,26 +67,18 @@ data class SettingsState(
     val themeId: ThemeId = ThemeId.DEEP_SPACE_INDIGO,
     val numberFormatMode: NumberFormatMode = NumberFormatMode.SHORT_SUFFIX,
     val sfxMuted: Boolean = false,
-    val hapticsMuted: Boolean = false
+    val hapticsMuted: Boolean = false,
+    val temperatureUnit: TemperatureUnit = TemperatureUnit.FAHRENHEIT,
+    val displaySize: DisplaySize = DisplaySize.MEDIUM
 )
 
 @Serializable
 data class OverdriveState(
     val activeRemainingSec: Double = 0.0,
-    val cooldownRemainingSec: Double = 0.0,
-    val boostShuttleReady: Boolean = false,
-    val nextBoostSpawnSec: Double = DEFAULT_BOOST_SPAWN_SEC
+    val cooldownRemainingSec: Double = 0.0
 ) {
     val isActive: Boolean
         get() = activeRemainingSec > 0.0
-
-    companion object {
-        /** The wait for the first supply drop. */
-        const val DEFAULT_BOOST_SPAWN_SEC = 300.0
-
-        /** The wait after each claim. */
-        const val BOOST_RESPAWN_SEC = 1200.0
-    }
 }
 
 @Serializable
@@ -122,6 +114,7 @@ data class GameState(
     val nextShuttleSeq: Long = 1L,
     val settings: SettingsState = SettingsState(),
     val overdrive: OverdriveState = OverdriveState(),
+    val supply: SupplyState = SupplyState(),
     val achievements: AchievementFlags = AchievementFlags()
 ) {
     fun body(id: BodyId): BodyState = bodies.getValue(id)

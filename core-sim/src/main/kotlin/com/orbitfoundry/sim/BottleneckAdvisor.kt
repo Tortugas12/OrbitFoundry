@@ -149,8 +149,8 @@ object BottleneckAdvisor {
      * trades one shortage for one that is just as bad, and following it can't go round in circles.
      */
     private fun lift(
-        target: RatioChange?,
-        others: Collection<RatioChange>
+        target: Change?,
+        others: Collection<Change>
     ): Double {
         if (target == null) return 0.0
         val dragged = others.filter { it.after < it.before }.minOfOrNull { it.after } ?: 1.0

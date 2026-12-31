@@ -30,6 +30,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -54,7 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.DistrictId
-import com.orbitfoundry.ui.canvas.rememberAmbientPhase
+import com.orbitfoundry.ui.canvas.rememberSceneClock
 import com.orbitfoundry.ui.components.HoverTooltipCard
 import com.orbitfoundry.ui.scene.SceneCamera
 import com.orbitfoundry.ui.scene.SceneGeometry
@@ -84,7 +85,9 @@ internal class SceneActions(
 /** What the view should show. A new value moves the camera there; after that the player may look elsewhere. */
 internal data class SceneFocus(
     val district: DistrictId?,
-    val overviewRequests: Int
+    val overviewRequests: Int,
+    /** The strip at the top of the window that the goal and the way back need, in dp. */
+    val topInset: Float
 )
 
 /** The camera in dp, kept valid for the size of the window and the part of it that no panel covers. */
@@ -125,6 +128,7 @@ internal fun PlanetScene(
     labels: SceneLabels,
     focus: SceneFocus,
     covered: Offset,
+    displayScale: Float,
     actions: SceneActions,
     modifier: Modifier = Modifier
 ) {
@@ -145,10 +149,12 @@ internal fun PlanetScene(
         var pointer by remember { mutableStateOf<Offset?>(null) }
         val openDistricts = remember(view.districts) { view.districts.filter { it.isOpen }.map { it.id }.toSet() }
 
-        // The ground keeps its drawing while the camera moves; only its layer is scaled.
+        // The ground is a lot of drawing that rarely changes. The outer layer keeps the finished picture, so what moves
+        // in front of it costs nothing here. The inner one keeps the drawing itself while the camera moves.
+        val keepPicture = Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
         Canvas(
             modifier =
-                Modifier.fillMaxSize().graphicsLayer {
+                Modifier.fillMaxSize().then(keepPicture).graphicsLayer {
                     val shown = camera.shown
                     transformOrigin = TransformOrigin(0f, 0f)
                     scaleX = shown.scale
@@ -163,6 +169,7 @@ internal fun PlanetScene(
             view = view,
             layout = layout,
             camera = camera,
+            textScale = displayScale,
             modifier =
                 Modifier.fillMaxSize().pointerInput(camera) {
                     val toDp = 1f / this.density
@@ -187,7 +194,9 @@ internal fun PlanetScene(
         pointer?.let { at ->
             val spot = camera.shown.toScene(at / density.density)
             SceneGeometry.padAt(layout, spot, camera.shown.scale)?.let { labels.pads[it] }?.let { label ->
-                HoverTooltipCard(label.title, label.place, label.hint, Modifier.tooltipNear(at))
+                ScaledDisplay(displayScale) {
+                    HoverTooltipCard(label.title, label.place, label.hint, Modifier.tooltipNear(at))
+                }
             }
         }
     }
@@ -223,7 +232,9 @@ private fun CameraMoves(
             overviewSeen = focus.overviewRequests
             camera.glideTo(SceneCamera.focusOn(whole, layout.size, visible).copy(scale = SceneCamera.MIN_SCALE))
         } else if (focus.district != null) {
-            camera.glideTo(SceneCamera.focusOn(layout.plot(focus.district).bounds, layout.size, visible))
+            camera.glideTo(
+                SceneCamera.focusOn(layout.plot(focus.district).bounds, layout.size, visible, focus.topInset)
+            )
         }
     }
     LaunchedEffect(camera) {
@@ -236,14 +247,15 @@ private fun SceneLifeCanvas(
     view: SceneView,
     layout: SceneLayout,
     camera: SceneCameraState,
+    textScale: Float,
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalOrbitColors.current
-    val phase = rememberAmbientPhase()
+    val clock = rememberSceneClock(view.buildings.map { it?.activity ?: 0f })
     val measurer = rememberTextMeasurer(cacheSize = 48)
     val style = MaterialTheme.typography.labelSmall
     val fontScale = LocalDensity.current.fontScale
-    val text = remember(measurer, style, fontScale) { SceneText(measurer, style, fontScale) }
+    val text = remember(measurer, style, fontScale, textScale) { SceneText(measurer, style, fontScale, textScale) }
     val burst = rememberGrowthBurst(view)
     Canvas(modifier = modifier) {
         val shown = camera.shown
@@ -253,7 +265,7 @@ private fun SceneLifeCanvas(
             scale(shown.scale * pxPerDp, shown.scale * pxPerDp, Offset.Zero)
         }) {
             val (pad, progress) = burst.value
-            drawSceneLife(layout, view, SceneMotion(phase.value, pad, progress), text, tokens)
+            drawSceneLife(layout, view, SceneMotion(clock, pad, progress), text, tokens)
         }
     }
 }

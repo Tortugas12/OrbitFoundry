@@ -1,12 +1,12 @@
 package com.orbitfoundry.app.ui
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -20,8 +20,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.orbitfoundry.app.R
+import com.orbitfoundry.sim.ActionEffect
 import com.orbitfoundry.sim.ActionPreview
 import com.orbitfoundry.sim.ActionProcessor
+import com.orbitfoundry.sim.BodyBudget
 import com.orbitfoundry.sim.BodyState
 import com.orbitfoundry.sim.Catalog
 import com.orbitfoundry.sim.DistrictLinks
@@ -35,7 +37,10 @@ import com.orbitfoundry.sim.SimInputEvent
 import com.orbitfoundry.sim.ThrottleCalculator
 import com.orbitfoundry.ui.theme.LocalOrbitColors
 
-/** For an empty pad, what can be built there. For a building, how it does and what can be done with it. */
+/**
+ * For an empty pad, what can be built there. For a building, how it does and what can be done with it. The district's
+ * temperature stays in view while the rest scrolls.
+ */
 @Composable
 internal fun PadPanel(
     state: GameState,
@@ -47,10 +52,15 @@ internal fun PadPanel(
     onClose: () -> Unit
 ) {
     val type = pad.activeType
-    val district = Districts.districtOf(body.id, pad.index)?.let { stringResource(districtNameRes(it)) }
+    val districtId = Districts.districtOf(body.id, pad.index)
+    val budget = remember(state) { ThrottleCalculator.computeBodyBudget(body, state) }
+    val raise = SimInputEvent.UpgradeModule(body.id, pad.index)
+    val effect = remember(state, pad.index) { if (type == null) null else ActionPreview.of(state, body.id, raise) }
+    // A new selection starts at the top of its panel.
+    val scroll = remember(pad.index) { ScrollState(0) }
     Column(
         modifier = Modifier.fillMaxWidth().testTag(OrbitTestTags.PAD_PANEL),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         val title =
             if (type == null) {
@@ -58,15 +68,25 @@ internal fun PadPanel(
             } else {
                 stringResource(R.string.building_level, stringResource(moduleNameRes(type)), pad.level)
             }
-        PanelHeader(title, district, OrbitTestTags.PANEL_CLOSE_BTN, onClose)
-        if (type == null) {
-            BuildMenu(state, body.id, pad.index, suggested) {
-                onAction(SimInputEvent.BuildModule(body.id, pad.index, it))
+        val place = districtId?.let { stringResource(districtNameRes(it)) }
+        PanelHeader(title, place, OrbitTestTags.PANEL_CLOSE_BTN, onClose)
+        budget.districts[districtId]?.let {
+            val next = effect?.temperature?.get(districtId)?.after
+            DistrictThermometer(it, state.settings.temperatureUnit, next = next)
+        }
+        Column(
+            modifier = Modifier.weight(1f, fill = false).verticalScroll(scroll),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            if (type == null) {
+                BuildMenu(state, body.id, pad.index, suggested) {
+                    onAction(SimInputEvent.BuildModule(body.id, pad.index, it))
+                }
+            } else {
+                WorkSummary(body, pad, type, budget)
+                UpgradeSection(state, body, pad, type, effect, onAction)
+                Rearrange(state, body, pad, onAction, onMove)
             }
-        } else {
-            WorkSummary(state, body, pad, type)
-            UpgradeSection(state, body, pad, type, onAction)
-            Rearrange(state, body, pad, onAction, onMove)
         }
     }
 }
@@ -74,13 +94,12 @@ internal fun PadPanel(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun WorkSummary(
-    state: GameState,
     body: BodyState,
     pad: Pad,
-    type: ModuleType
+    type: ModuleType,
+    budget: BodyBudget
 ) {
     val tokens = LocalOrbitColors.current
-    val budget = remember(state) { ThrottleCalculator.computeBodyBudget(body, state) }
     val district = Districts.districtOf(body.id, pad.index)
     val speed = district?.let { budget.throttleFor(it) } ?: 1.0
     val isHot = district != null && (budget.districts[district]?.thermalThrottle ?: 1.0) <= speed
@@ -122,6 +141,7 @@ private fun UpgradeSection(
     body: BodyState,
     pad: Pad,
     type: ModuleType,
+    effect: ActionEffect?,
     onAction: (SimInputEvent) -> Unit
 ) {
     val tokens = LocalOrbitColors.current
@@ -129,32 +149,22 @@ private fun UpgradeSection(
         Text(stringResource(R.string.max_level), style = MaterialTheme.typography.bodyMedium)
         return
     }
-    val mode = state.settings.numberFormatMode
     val action = SimInputEvent.UpgradeModule(body.id, pad.index)
-    val cost = ActionProcessor.costOf(state, action)
-    val effect = remember(state, pad.index) { ActionPreview.of(state, body.id, action) }
+    val price = Price(ActionProcessor.costOf(state, action), body.stockpiles, state.settings.numberFormatMode)
     val choice = remember(state, pad.index) { ActionPreview.growthChoice(state, body.id, pad.index) }
     val cap = remember(state) { ThrottleCalculator.effectiveStorageCap(body) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        effect?.let { EffectSummary(effectLines(it, mode)) }
-        CostChips(cost, body.stockpiles, mode)
-        Button(
-            onClick = { onAction(action) },
-            enabled = ActionProcessor.canAfford(body.stockpiles, cost),
-            colors =
-                ButtonDefaults.buttonColors(
-                    containerColor = tokens.primaryAccent,
-                    contentColor = tokens.background,
-                    disabledContainerColor = tokens.surfaceElevated,
-                    disabledContentColor = tokens.onSurfaceMuted
-                ),
-            modifier = Modifier.fillMaxWidth().testTag(OrbitTestTags.UPGRADE_BTN)
-        ) {
-            Text(stringResource(R.string.action_upgrade, pad.level + 1), style = MaterialTheme.typography.labelMedium)
-        }
+        effect?.let { EffectSummary(effectLines(it, state.settings)) }
+        PriceButton(
+            label = stringResource(R.string.action_upgrade, pad.level + 1),
+            price = price,
+            enabled = price.isAffordable,
+            tag = OrbitTestTags.UPGRADE_BTN,
+            onClick = { onAction(action) }
+        )
         val notes =
             listOfNotNull(
-                stringResource(R.string.note_storage).takeIf { cost.values.any { it > cap } },
+                stringResource(R.string.note_storage).takeIf { price.cost.values.any { it > cap } },
                 Catalog.nextMilestone(pad.level)?.let { stringResource(R.string.note_milestone, it) },
                 when (choice) {
                     GrowthChoice.UPGRADE -> stringResource(R.string.note_upgrade_better)

@@ -23,7 +23,7 @@ You start on Earth with no way into space, build a factory district by district,
 - **Nothing to regret:** Moving is free, swapping and dismantling give everything back, and a poor setup only runs slower.
 - **Honest numbers:** Every button shows what it would really change, and one goal pill points to the next step.
 - **Deterministic offline progress:** Up to 12 hours in 1-minute ticks. Nothing is built, spent or decided for you.
-- **Phones, tablets and desktop:** One scene that fills any window, with touch, mouse (hover, wheel, right-click to upgrade) and keyboard (`Space`, `Esc`, `Tab`/Arrows + `Enter`) support.
+- **Phones, tablets and desktop:** One scene that fills any window, with touch, mouse (hover, wheel, right-click to upgrade) and keyboard (`Space`, `C`, `Esc`, `Tab`/Arrows + `Enter`) support.
 - **3 Tokenized Themes:** Deep Space Indigo (default), OLED Neon, and NASA Ceramic, paired with centralized `strings.xml` and short-suffix / Scientific number formatting.
 - **Subtle Audio & Haptics:** Lightweight procedural SFX and gentle haptics with independent mute toggles in Settings.
 

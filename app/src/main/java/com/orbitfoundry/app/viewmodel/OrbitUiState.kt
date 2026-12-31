@@ -6,6 +6,7 @@ import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.DistrictId
 import com.orbitfoundry.sim.GameState
 import com.orbitfoundry.sim.OfflineSummary
+import com.orbitfoundry.sim.ResourceType
 import com.orbitfoundry.sim.SimulationEngine
 
 enum class ActiveOverlay {
@@ -42,8 +43,14 @@ enum class StatusMessage {
     SAVE_UNREADABLE,
     NOT_ENOUGH,
     ACTION_REJECTED,
-    BOOST_CAPPED
+    SUPPLY_CAPPED
 }
+
+/** What the player just got out of a supply shuttle. */
+data class SupplyCatch(
+    val number: Long,
+    val rewards: Map<ResourceType, Double>
+)
 
 data class OrbitUiState(
     val gameState: GameState = SimulationEngine.createInitialState(),
@@ -62,6 +69,7 @@ data class OrbitUiState(
     val conflictState: CloudConflictState? = null,
     val signInState: GamesSignInState = GamesSignInState.LocalOnly,
     val statusMessage: StatusMessage? = null,
+    val lastCatch: SupplyCatch? = null,
     val initialized: Boolean = false
 ) {
     val hasSelection: Boolean

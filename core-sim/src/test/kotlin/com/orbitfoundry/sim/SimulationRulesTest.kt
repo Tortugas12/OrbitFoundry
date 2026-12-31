@@ -16,7 +16,7 @@ class SimulationRulesTest {
         seconds: Int
     ) {
         var online = start
-        repeat(seconds) { online = SimulationEngine.step(online, 1.0, allowBoostSpawn = false).state }
+        repeat(seconds) { online = SimulationEngine.step(online, 1.0, shuttlesFly = false).state }
         val offline = OfflineCatchUpEngine.simulateOffline(start, seconds.toLong()).state
         // A shipment can be loaded just before or just after the last tick, so one load may be in either place.
         val slack =
@@ -62,7 +62,7 @@ class SimulationRulesTest {
         val back = OfflineCatchUpEngine.simulateOffline(start, 43_200L).state
         assertEquals(start.body(BodyId.EARTH).pads, back.body(BodyId.EARTH).pads)
         assertEquals(start.body(BodyId.EARTH).openDistricts, back.body(BodyId.EARTH).openDistricts)
-        assertEquals(start.overdrive.boostShuttleReady, back.overdrive.boostShuttleReady)
+        assertEquals(start.supply, back.supply)
     }
 
     @Test
@@ -189,15 +189,5 @@ class SimulationRulesTest {
         for (step in listOf(Double.NaN, Double.POSITIVE_INFINITY, -5.0)) {
             assertEquals(state.bodies, SimulationEngine.step(state, step).state.bodies)
         }
-    }
-
-    @Test
-    fun `a supply drop never overfills and then takes its time`() {
-        val ready = TestStates.populated().let { it.copy(overdrive = it.overdrive.copy(boostShuttleReady = true)) }
-        val claimed = TestStates.send(ready, SimInputEvent.ClaimBoostShuttle).state
-        val earth = claimed.body(BodyId.EARTH)
-        assertTrue(earth.stockpiles.values.all { it <= ThrottleCalculator.effectiveStorageCap(earth) })
-        val again = TestStates.send(claimed, SimInputEvent.ClaimBoostShuttle)
-        assertEquals(RejectionReason.BOOST_NOT_READY, TestStates.rejection(again))
     }
 }

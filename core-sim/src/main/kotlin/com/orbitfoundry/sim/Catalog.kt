@@ -11,7 +11,9 @@ data class BodyDefinition(
     /** Earth's industry: supply links are worth this much more. */
     val supplyLinkMultiplier: Double = 1.0,
     /** The Moon's weak gravity: shuttles lift this much more cargo. */
-    val payloadMultiplier: Double = 1.0
+    val payloadMultiplier: Double = 1.0,
+    /** In °F, with nothing running. */
+    val baseTemperature: Double = 70.0
 )
 
 data class ModuleDefinition(

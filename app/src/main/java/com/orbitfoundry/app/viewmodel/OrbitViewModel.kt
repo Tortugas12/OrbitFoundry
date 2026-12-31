@@ -11,6 +11,7 @@ import com.orbitfoundry.platform.persistence.SaveStore
 import com.orbitfoundry.platform.persistence.SaveWriteResult
 import com.orbitfoundry.sim.GameState
 import com.orbitfoundry.sim.OfflineCatchUpEngine
+import com.orbitfoundry.sim.SimEmittedEvent
 import com.orbitfoundry.sim.SimInputEvent
 import com.orbitfoundry.sim.SimulationEngine
 import kotlinx.coroutines.CoroutineDispatcher
@@ -106,10 +107,12 @@ class OrbitViewModel(
         val current = _uiState.value.gameState
         val result = SimulationEngine.step(current, 0.0, listOf(event))
         val message = feedback.handle(result.emittedEvents, result.state)
+        val caught = result.emittedEvents.filterIsInstance<SimEmittedEvent.SupplyCaught>().lastOrNull()
         _uiState.update {
             it.copy(
                 gameState = result.state,
-                statusMessage = message ?: it.statusMessage
+                statusMessage = message ?: it.statusMessage,
+                lastCatch = caught?.let { SupplyCatch(result.state.supply.flightsSeen, it.rewards) } ?: it.lastCatch
             )
         }
         if (_uiState.value.activeOverlay != ActiveOverlay.CLOUD_CONFLICT) {

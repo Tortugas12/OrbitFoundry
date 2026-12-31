@@ -24,6 +24,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -48,14 +50,14 @@ private val alwaysShown = setOf(ResourceType.ORE, ResourceType.ALLOYS)
 private const val MIN_SHOWN_RATE = 0.05
 private val warmPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
 
-/** Stock and what it is doing, power, and the few things to press. A narrow window gives the stock its own line. */
+/** Stock and what it is doing, spare power, and the few things to press. A narrow window gives the stock its own line. */
 @Composable
 internal fun TopHudBar(
     state: GameState,
     bodyId: BodyId,
     isNarrow: Boolean,
     onTriggerOverdrive: () -> Unit,
-    onClaimBoost: () -> Unit,
+    stage: SupplyStage,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -68,10 +70,7 @@ internal fun TopHudBar(
         ) {
             ChipRow(modifier = Modifier.weight(1f)) {
                 PowerChip(state, bodyId)
-                if (!isNarrow) StockChips(state, bodyId)
-            }
-            if (state.overdrive.boostShuttleReady) {
-                WarmButton(stringResource(R.string.action_claim_boost), OrbitTestTags.BOOST_BTN, true, onClaimBoost)
+                if (!isNarrow) StockChips(state, bodyId, stage)
             }
             OverdriveButton(state.overdrive, onTriggerOverdrive)
             IconButton(onClick = onOpenSettings, modifier = Modifier.testTag(OrbitTestTags.SETTINGS_BTN)) {
@@ -84,7 +83,7 @@ internal fun TopHudBar(
         }
         if (isNarrow) {
             ChipRow(modifier = Modifier.fillMaxWidth().padding(start = 8.dp, bottom = 6.dp)) {
-                StockChips(state, bodyId, stacked = true)
+                StockChips(state, bodyId, stage, stacked = true)
             }
         }
     }
@@ -115,12 +114,7 @@ private fun PowerChip(
     val lowPower = budget.powerRatio < 1.0
     HudChip(
         name = stringResource(R.string.hud_power_label),
-        value =
-            stringResource(
-                R.string.hud_power_value,
-                NumberFormatter.format(budget.powerDemand, mode),
-                NumberFormatter.format(budget.powerProduced, mode)
-            ),
+        value = NumberFormatter.formatPower(budget.sparePower, mode),
         trend = if (lowPower) stringResource(R.string.hud_low) else "",
         trendColor = tokens.warningAmber
     ) {
@@ -136,6 +130,7 @@ private fun PowerChip(
 private fun StockChips(
     state: GameState,
     bodyId: BodyId,
+    stage: SupplyStage,
     stacked: Boolean = false
 ) {
     val tokens = LocalOrbitColors.current
@@ -158,6 +153,7 @@ private fun StockChips(
                     else -> NumberFormatter.formatRate(rate, mode)
                 },
             trendColor = if (rate > 0.0 && !isFull) tokens.balanced else tokens.onSurfaceMuted,
+            modifier = Modifier.onGloballyPositioned { stage.counters[resource] = it.boundsInRoot().center },
             stacked = stacked
         ) { ResourceIcon(resource, tokens.primaryAccent) }
     }
@@ -170,6 +166,7 @@ private fun HudChip(
     value: String,
     trend: String,
     trendColor: Color,
+    modifier: Modifier = Modifier,
     stacked: Boolean = false,
     icon: @Composable () -> Unit
 ) {
@@ -177,7 +174,7 @@ private fun HudChip(
     val description = stringResource(R.string.hud_chip_description, name, value, trend)
     Row(
         modifier =
-            Modifier
+            modifier
                 .clearAndSetSemantics { contentDescription = description }
                 .background(tokens.surfaceElevated, RoundedCornerShape(8.dp))
                 .padding(horizontal = 8.dp, vertical = 5.dp),
@@ -188,11 +185,11 @@ private fun HudChip(
         if (stacked) {
             // The second line keeps its place while empty, so the bar never changes height.
             Column {
-                Text(text = value, style = MaterialTheme.typography.labelMedium, color = tokens.onSurface)
+                Text(text = value, style = MaterialTheme.typography.labelLarge, color = tokens.onSurface)
                 Text(text = trend, style = MaterialTheme.typography.labelSmall, color = trendColor)
             }
         } else {
-            Text(text = value, style = MaterialTheme.typography.labelMedium, color = tokens.onSurface)
+            Text(text = value, style = MaterialTheme.typography.labelLarge, color = tokens.onSurface)
             if (trend.isNotEmpty()) {
                 Text(text = trend, style = MaterialTheme.typography.labelSmall, color = trendColor)
             }

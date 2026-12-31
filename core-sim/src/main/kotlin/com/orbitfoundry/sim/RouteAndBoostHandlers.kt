@@ -19,7 +19,7 @@ object RouteAndBoostHandlers {
             }
             is SimInputEvent.RemoveRoute -> state.copy(routes = state.routes.filterNot { it.id == event.routeId })
             SimInputEvent.TriggerOverdrive -> triggerOverdrive(state, events)
-            SimInputEvent.ClaimBoostShuttle -> claimBoost(state, events)
+            SimInputEvent.CatchSupplyShuttle -> SupplyShuttles.catch(state, events)
             else -> state
         }
 
@@ -86,28 +86,5 @@ object RouteAndBoostHandlers {
                     cooldownRemainingSec = OVERDRIVE_COOLDOWN_SEC
                 )
         )
-    }
-
-    private fun claimBoost(
-        state: GameState,
-        events: MutableList<SimEmittedEvent>
-    ): GameState {
-        if (!state.overdrive.boostShuttleReady) {
-            events.add(SimEmittedEvent.ActionRejected(RejectionReason.BOOST_NOT_READY))
-            return state
-        }
-        val reward = BoostShuttleCalculator.calculate(state)
-        val target = state.body(reward.targetBody)
-        events.add(SimEmittedEvent.BoostShuttleClaimed(reward.delivered, reward.wasCapped))
-        return state
-            .withBody(target.copy(stockpiles = ActionProcessor.addMaps(target.stockpiles, reward.delivered)))
-            .copy(
-                rngState = reward.nextRngState,
-                overdrive =
-                    state.overdrive.copy(
-                        boostShuttleReady = false,
-                        nextBoostSpawnSec = OverdriveState.BOOST_RESPAWN_SEC
-                    )
-            )
     }
 }

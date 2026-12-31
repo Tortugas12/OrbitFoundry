@@ -3,10 +3,13 @@ package com.orbitfoundry.app.ui
 import androidx.annotation.StringRes
 import com.orbitfoundry.app.R
 import com.orbitfoundry.app.viewmodel.StatusMessage
+import com.orbitfoundry.sim.DisplaySize
 import com.orbitfoundry.sim.DistrictId
 import com.orbitfoundry.sim.ModuleType
 import com.orbitfoundry.sim.NumberFormatMode
 import com.orbitfoundry.sim.ResourceType
+import com.orbitfoundry.sim.SupplyKind
+import com.orbitfoundry.sim.TemperatureUnit
 import com.orbitfoundry.sim.ThemeId
 
 @StringRes
@@ -88,6 +91,29 @@ fun formatNameRes(mode: NumberFormatMode): Int =
     }
 
 @StringRes
+fun unitNameRes(unit: TemperatureUnit): Int =
+    when (unit) {
+        TemperatureUnit.FAHRENHEIT -> R.string.unit_fahrenheit
+        TemperatureUnit.CELSIUS -> R.string.unit_celsius
+    }
+
+@StringRes
+fun displaySizeRes(size: DisplaySize): Int =
+    when (size) {
+        DisplaySize.SMALL -> R.string.size_small
+        DisplaySize.MEDIUM -> R.string.size_medium
+        DisplaySize.LARGE -> R.string.size_large
+    }
+
+@StringRes
+fun supplyKindRes(kind: SupplyKind): Int =
+    when (kind) {
+        SupplyKind.COMMON -> R.string.supply_common
+        SupplyKind.LOADED -> R.string.supply_loaded
+        SupplyKind.GOLDEN -> R.string.supply_golden
+    }
+
+@StringRes
 fun statusMessageRes(message: StatusMessage): Int =
     when (message) {
         StatusMessage.SAVE_EXPORTED -> R.string.msg_saved_exported
@@ -102,5 +128,5 @@ fun statusMessageRes(message: StatusMessage): Int =
         StatusMessage.SAVE_UNREADABLE -> R.string.msg_save_unreadable
         StatusMessage.NOT_ENOUGH -> R.string.msg_rejected_insufficient
         StatusMessage.ACTION_REJECTED -> R.string.msg_rejected_generic
-        StatusMessage.BOOST_CAPPED -> R.string.msg_boost_capped
+        StatusMessage.SUPPLY_CAPPED -> R.string.msg_supply_capped
     }

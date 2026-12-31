@@ -17,9 +17,11 @@ import com.orbitfoundry.sim.ResourceType
 import com.orbitfoundry.sim.SimInputEvent
 import com.orbitfoundry.sim.SimulationEngine
 import com.orbitfoundry.sim.StatusHealth
+import com.orbitfoundry.ui.scene.SceneView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -97,17 +99,26 @@ class PillAndMenuTest {
                 build(5, ModuleType.COMPONENT_FAB),
                 build(6, ModuleType.HULL_SHIPYARD)
             )
-        val view = buildSceneView(OrbitUiState(gameState = hot), names, emptyMap())
+        val view = scene(hot)
         val marked = view.districts.filter { it.status != StatusHealth.BALANCED }.map { it.id }
         assertEquals(listOf(DistrictId.EARTH_FOUNDRY_ROW), marked)
     }
 
     @Test
-    fun linksShowOnlyForTheSelectedBuilding() {
+    fun theSceneShowsWhatWorksAndWhatIsCarried() {
         val state = stocked(5_000.0).act(build(1, ModuleType.ORE_EXTRACTOR), build(2, ModuleType.ALLOY_SMELTER))
-        assertTrue(buildSceneView(OrbitUiState(gameState = state), names, emptyMap()).links.isEmpty())
-        val selected = buildSceneView(OrbitUiState(gameState = state, selectedPad = 1), names, emptyMap())
-        assertEquals(listOf(2), selected.links.map { it.padIndex })
-        assertEquals(Districts.padCount(BodyId.EARTH), selected.buildings.size)
+        val view = scene(state)
+        assertEquals(Districts.padCount(BodyId.EARTH), view.buildings.size)
+        assertTrue(checkNotNull(view.buildings[1]).activity > 0f)
+        assertTrue(view.flows.any { it.fromPad == 1 && it.toPad == 2 })
+        val quarry = view.districts.first { it.id == DistrictId.EARTH_QUARRY }
+        assertEquals("EARTH_QUARRY degrees", quarry.temperature?.text)
+        val closed = view.districts.first { it.id == DistrictId.EARTH_FOUNDRY_ROW }
+        assertNull("a closed district has no temperature", closed.temperature)
+    }
+
+    private fun scene(state: GameState): SceneView {
+        val temperatures = names.mapValues { "${it.value} degrees" }
+        return buildSceneView(OrbitUiState(gameState = state), names, temperatures, emptyMap())
     }
 }

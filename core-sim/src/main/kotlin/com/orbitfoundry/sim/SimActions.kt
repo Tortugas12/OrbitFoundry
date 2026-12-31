@@ -28,7 +28,7 @@ sealed interface SimInputEvent {
 
     data object TriggerOverdrive : SimInputEvent
 
-    data object ClaimBoostShuttle : SimInputEvent
+    data object CatchSupplyShuttle : SimInputEvent
 
     data class UpdateSettings(val settings: SettingsState) : SimInputEvent
 }
@@ -65,9 +65,10 @@ sealed interface SimEmittedEvent {
 
     data object OverdriveActivated : SimEmittedEvent
 
-    data class BoostShuttleClaimed(
-        val rewards: Map<ResourceType, Double> = emptyMap(),
-        val wasCapped: Boolean = false
+    data class SupplyCaught(
+        val kind: SupplyKind,
+        val rewards: Map<ResourceType, Double>,
+        val wasCapped: Boolean
     ) : SimEmittedEvent
 
     data class AchievementUnlocked(val achievementId: String) : SimEmittedEvent

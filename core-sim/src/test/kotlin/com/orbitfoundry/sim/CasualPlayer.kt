@@ -73,7 +73,7 @@ class CasualPlayer(
     }
 
     private fun act() {
-        if (state.overdrive.boostShuttleReady) send(SimInputEvent.ClaimBoostShuttle)
+        if (state.supply.flight != null) send(SimInputEvent.CatchSupplyShuttle)
         Districts.nextToOpen(state.body(BodyId.EARTH))?.let { send(SimInputEvent.OpenDistrict(it.id)) }
         repeat(ACTIONS_PER_MINUTE) { if (!actOnce()) return }
     }
