@@ -85,12 +85,8 @@ where they are.
 
 ## 4. The Moon
 
-The silo, Hull Shipyard, Fuel Refinery, Helium-3 Harvester, Battery Bank and both sorters are in the game. The originals
-are in `art/moon/`. They also stand on Earth once a building there was raised with Helium-3.
-
-| File | Prompt |
-|---|---|
-| `bld_moon_launch_pad.png` | The ship from the picture of the Hull Shipyard, ready to launch on a round blast ring with cyan lights; no tall crane, no shuttle |
+The silo, Hull Shipyard, Fuel Refinery, Helium-3 Harvester, Battery Bank, Launch Pad and both sorters are in the game. The
+originals are in `art/moon/`. They also stand on Earth once a building there was raised with Helium-3.
 
 ## Shelved
 

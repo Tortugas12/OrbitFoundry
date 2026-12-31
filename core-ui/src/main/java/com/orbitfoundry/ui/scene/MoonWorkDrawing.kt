@@ -57,7 +57,14 @@ private val moonLights: Map<ModuleType, List<Light>> =
         ModuleType.FUSION_REACTOR to listOf(Light(0.50f, 0.42f, 0.26f), Light(0.50f, 0.68f, 0.14f)),
         ModuleType.SOLAR_ARRAY to listOf(Light(0.50f, 0.15f, 0.12f)),
         ModuleType.RADIATOR_FIN to listOf(Light(0.47f, 0.58f, 0.18f)),
-        ModuleType.LAUNCH_PAD to listOf(Light(0.68f, 0.70f, 0.16f))
+        ModuleType.LAUNCH_PAD to
+            listOf(
+                Light(0.438f, 0.294f, 0.07f),
+                Light(0.562f, 0.294f, 0.07f),
+                Light(0.438f, 0.437f, 0.07f),
+                Light(0.562f, 0.437f, 0.07f),
+                Light(0.50f, 0.745f, 0.17f)
+            )
     )
 
 /** Without air there is no smoke, so the machines on the Moon show with their lights that they work. */
