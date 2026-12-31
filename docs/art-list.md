@@ -86,20 +86,18 @@ originals are in `art/moon/`. They also stand on Earth once a building there was
 
 ## 5. Mars
 
-Seven buildings came from the shelf: smelter, fab, fusion reactor, launch pad, extractor, radiator and solar array.
+Six buildings came from the shelf: smelter, fab, fusion reactor, extractor, radiator and solar array.
+The silo, Hull Shipyard, Fuel Refinery, Battery Bank, Silica Sifter, Wind Turbine and both sorters are in the game too, with
+their originals in `art/mars/`. 
+Every world's Launch Pad is based on the Hull Shipyard of that world. The older launch pads, here and on the shelf, all
+look alike and are not used for new worlds. `bld_mars_launch_pad.png` is one of them and waits for its replacement.
+
 Everything below is a **stand-in** (recolored Moon art) until the real picture replaces the file of the same name.
 
 | File | Picture |
 |---|---|
-| `bld_mars_common_silo.png` | Silo |
-| `bld_mars_hull_shipyard.png` | Hull Shipyard |
-| `bld_mars_fuel_refinery.png` | Fuel Refinery |
-| `bld_mars_battery_bank.png` | Battery Bank |
-| `bld_mars_silica_sifter.png` | Silica Sifter |
-| `bld_mars_wind_turbine.png` | Wind Turbine |
 | `bld_mars_robot_hub.png` | Robot Hub |
 | `bld_mars_helium3_harvester.png` | Helium-3 Harvester, stands on the Moon from level 11 on |
-| `belt_mars_sorter.png`, `belt_mars_sorter_closed.png` | Both sorters |
 | `prj_mars_ship.webp`, `prj_mars_lander.webp`, `ship_cargo_mars.webp` | Rocket, lander, cargo ship |
 | `planet_mars.webp`, `res_silica.png`, `prj_weather_mast.webp` | Mars, Silica, weather mast |
 

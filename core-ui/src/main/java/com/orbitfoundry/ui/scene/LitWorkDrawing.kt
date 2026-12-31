@@ -82,8 +82,28 @@ private val marsLights: Map<ModuleType, List<Light>> =
         ModuleType.SOLAR_ARRAY to listOf(Light(0.49f, 0.28f, 0.10f)),
         ModuleType.RADIATOR_FIN to listOf(Light(0.43f, 0.45f, 0.14f), Light(0.57f, 0.45f, 0.14f)),
         ModuleType.LAUNCH_PAD to listOf(Light(0.61f, 0.71f, 0.14f)),
-        ModuleType.SILICA_SIFTER to listOf(Light(0.67f, 0.275f, 0.20f, silicaLight)),
-        ModuleType.WIND_TURBINE to listOf(Light(0.49f, 0.68f, 0.16f)),
+        ModuleType.SILICA_SIFTER to
+            listOf(Light(0.692f, 0.76f, 0.17f, silicaLight), Light(0.586f, 0.539f, 0.09f, silicaLight)),
+        ModuleType.WIND_TURBINE to
+            listOf(Light(0.502f, 0.166f, 0.14f), Light(0.502f, 0.297f, 0.09f), Light(0.502f, 0.458f, 0.09f)),
+        ModuleType.FUEL_REFINERY to
+            listOf(Light(0.699f, 0.103f, 0.12f), Light(0.348f, 0.641f, 0.09f), Light(0.522f, 0.542f, 0.09f)),
+        ModuleType.BATTERY_BANK to
+            listOf(
+                Light(0.270f, 0.284f, 0.09f),
+                Light(0.398f, 0.213f, 0.09f),
+                Light(0.525f, 0.145f, 0.09f),
+                Light(0.538f, 0.636f, 0.09f),
+                Light(0.664f, 0.571f, 0.09f),
+                Light(0.787f, 0.505f, 0.09f)
+            ),
+        ModuleType.HULL_SHIPYARD to
+            listOf(
+                Light(0.411f, 0.476f, 0.09f),
+                Light(0.596f, 0.491f, 0.09f),
+                Light(0.230f, 0.324f, 0.08f),
+                Light(0.777f, 0.324f, 0.08f)
+            ),
         ModuleType.ROBOT_HUB to listOf(Light(0.50f, 0.58f, 0.20f))
     ).mapValues { (_, lights) -> lights.map { it.inAmber() } }
 
@@ -112,7 +132,7 @@ internal fun DrawScope.drawLitWork(
     val foot =
         when (building.type) {
             ModuleType.ORE_EXTRACTOR -> oreFoot
-            ModuleType.HELIUM3_HARVESTER, ModuleType.SILICA_SIFTER -> heliumFoot
+            ModuleType.HELIUM3_HARVESTER -> heliumFoot
             else -> return
         }
     val grain = if (building.look == BodyId.MARS) marsDust else moonDust
