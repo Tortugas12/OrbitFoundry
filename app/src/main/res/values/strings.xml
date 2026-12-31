@@ -66,16 +66,19 @@
 
   <!-- Common silo -->
   <string name="silo_name">Common Silo</string>
-  <string name="silo_desc">Everything that is made comes here first. You decide how much room each resource gets.</string>
+  <string name="silo_desc">Keeps whatever isn\'t used right away. You decide how much room each resource gets.</string>
   <string name="silo_capacity">Room for %1$s</string>
-  <string name="silo_unused">Not used: %1$s</string>
-  <string name="silo_stock">%1$s of %2$s</string>
+  <string name="silo_held">%1$s, %2$s</string>
+  <string name="silo_space">%1$s of %2$s, %3$d%%</string>
   <string name="silo_slider">Space for %1$s</string>
   <string name="silo_even">Split evenly</string>
+  <string name="silo_lock">Lock the space for %1$s</string>
+  <string name="silo_confirm">Confirm</string>
+  <string name="silo_cancel">Cancel</string>
   <string name="silo_loss_title">Not everything fits</string>
   <string name="silo_loss">You will lose %1$s.</string>
   <string name="silo_loss_confirm">Change anyway</string>
-  <string name="silo_loss_cancel">Keep as it was</string>
+  <string name="silo_loss_cancel">Go back</string>
 
   <!-- Goal pill -->
   <string name="goal_build">Build your first %1$s</string>
@@ -339,6 +342,13 @@
   <string name="size_small">Small</string>
   <string name="size_medium">Medium</string>
   <string name="size_large">Large</string>
+  <string name="settings_loss_warning">Warn Before Losing Goods</string>
+  <string name="settings_loss_warning_note">When you change the space in the silo. Percent of the whole silo.</string>
+  <string name="loss_always">Always</string>
+  <string name="loss_tiny">Over 0.1%</string>
+  <string name="loss_small">Over 1%</string>
+  <string name="loss_large">Over 5%</string>
+  <string name="loss_never">Never</string>
   <string name="settings_audio_haptics">Audio &amp; Haptics</string>
   <string name="settings_sfx_mute">Mute Synthesized SFX</string>
   <string name="settings_haptics_mute">Mute Haptics</string>

@@ -64,16 +64,63 @@ class ReadableFactoryTest {
     }
 
     @Test
-    fun `everything that is made or used travels by way of the silo`() {
-        val body = TestStates.populated().body(BodyId.EARTH)
-        val flows = GoodsFlows.of(body)
-        for (pad in body.builtPads()) {
-            val def = Catalog.moduleDef(checkNotNull(pad.activeType))
-            val mine = flows.filter { it.padIndex == pad.index }
-            assertEquals(def.outputsPerSec.keys, mine.filter { it.toSilo }.map { it.resource }.toSet())
-            assertEquals(def.inputsPerSec.keys, mine.filterNot { it.toSilo }.map { it.resource }.toSet())
+    fun `within a district the makers feed the users, and only the rest travels by way of the silo`() {
+        // The refinery stands elsewhere, so its ore comes from the silo.
+        val pads =
+            arrayOf(
+                0 to ModuleType.SOLAR_ARRAY,
+                1 to ModuleType.ORE_EXTRACTOR,
+                2 to ModuleType.ALLOY_SMELTER,
+                4 to ModuleType.ALLOY_SMELTER,
+                13 to ModuleType.COMPONENT_FAB
+            )
+        val body = earth(*pads, stock = ResourceType.entries.associateWith { 1_000.0 })
+        val state = TestStates.stateWith(body)
+        val loads = BodyProductionStep.workloads(body, state).associateBy { it.padIndex }
+        val routes = GoodsFlows.of(body, state)
+
+        fun flow(
+            from: Int?,
+            to: Int?,
+            resource: ResourceType
+        ) = routes.singleOrNull { it.from == from && it.to == to && it.resource == resource }?.perSec ?: 0.0
+        val dug = loads.getValue(1).made.getValue(ResourceType.ORE)
+        val melted = loads.getValue(2).used.getValue(ResourceType.ORE)
+        assertEquals(minOf(dug, melted), flow(1, 2, ResourceType.ORE), delta)
+        assertEquals(maxOf(dug - melted, 0.0), flow(1, null, ResourceType.ORE), delta)
+        assertEquals(maxOf(melted - dug, 0.0), flow(null, 2, ResourceType.ORE), delta)
+        assertEquals("other districts go by way of the silo", 0.0, flow(1, 4, ResourceType.ORE), delta)
+        assertTrue(flow(null, 4, ResourceType.ORE) > 0.0)
+        assertTrue(flow(2, null, ResourceType.ALLOYS) > 0.0)
+        assertTrue(flow(null, 13, ResourceType.ALLOYS) > 0.0)
+        assertEquals(setOf(1, 2, 4, 13), GoodsFlows.connectedPads(body))
+    }
+
+    @Test
+    fun `the belts carry exactly what is made and used`() {
+        for (level in listOf(1, 4, 12)) {
+            val state = TestStates.populated(level)
+            val body = state.body(BodyId.EARTH)
+            val routes = GoodsFlows.of(body, state)
+            for (load in BodyProductionStep.workloads(body, state)) {
+                for ((resource, amount) in load.made) {
+                    val sent = routes.filter { it.from == load.padIndex && it.resource == resource }
+                    assertEquals(amount, sent.sumOf { it.perSec }, delta)
+                }
+                for ((resource, amount) in load.used) {
+                    val brought = routes.filter { it.to == load.padIndex && it.resource == resource }
+                    assertEquals(amount, brought.sumOf { it.perSec }, delta)
+                }
+            }
         }
+    }
+
+    @Test
+    fun `a building that is being refitted is off the belts`() {
+        val body = TestStates.populated().body(BodyId.EARTH)
         val closed = body.copy(pads = body.pads.map { if (it.index == 5) it.copy(refitSec = 60.0) else it })
-        assertTrue(GoodsFlows.of(closed).none { it.padIndex == 5 })
+        val routes = GoodsFlows.of(closed, TestStates.stateWith(closed))
+        assertTrue(routes.none { it.from == 5 || it.to == 5 })
+        assertTrue(5 !in GoodsFlows.connectedPads(closed))
     }
 }

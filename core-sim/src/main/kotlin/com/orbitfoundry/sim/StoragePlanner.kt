@@ -37,12 +37,11 @@ object StoragePlanner {
             (space - resource).mapValues { (other, room) ->
                 (room - maxOf(body.stock(other), needs[other] ?: 0.0)).coerceAtLeast(0.0)
             }
-        val unused = (total - space.values.sum()).coerceAtLeast(0.0)
         val spare = loose.values.sum()
         val missing = wanted - (space[resource] ?: 0.0)
-        val moved = minOf(missing, unused + spare)
+        val moved = minOf(missing, spare)
         if (moved <= total * WORTH_MOVING) return null
-        val taken = if (spare <= 0.0) 0.0 else (moved - unused).coerceAtLeast(0.0) / spare
+        val taken = moved / spare
         val shares =
             space.mapValues { (other, room) ->
                 val after = if (other == resource) room + moved else room - (loose[other] ?: 0.0) * taken

@@ -73,8 +73,14 @@ moved or taken down, and there are no others.
   none. Giving a resource less space than it has in stock loses the rest, and the game asks before that happens.
 - A building whose product has no room waits and uses nothing. Nothing is ever wasted.
 - At level 5 it becomes a Deep Vault (more space) or a Quick Depot (some space, bigger supplies).
-- Everything made travels to the silo first and from there to whoever needs it. The game lays the conveyors itself: one
-  main belt per district, a short branch per building, one lane in and one lane out.
+- Within a district makers feed users directly (`GoodsFlows.kt`). Only what is left over rides on to the silo, and only
+  what is missing comes from it. Between districts goods pass through the silo, even without any space of their own.
+- A factory without room for its product makes just what the next one takes.
+- All of the silo always belongs to someone: raising one slider takes empty space from the others first. Changes are a
+  draft until they are confirmed. A loss above the limit in the settings asks once more.
+- The game lays the conveyors itself: one main belt per district and a short branch per building, with one lane each way.
+  Turns are curves. A sorter stands only where three or four belts meet, with an open front if a belt comes out there.
+- `BeltTraffic.kt` sends goods as often as they are really made and used. In a big factory one picture stands for many.
 
 ### Ideas and projects
 

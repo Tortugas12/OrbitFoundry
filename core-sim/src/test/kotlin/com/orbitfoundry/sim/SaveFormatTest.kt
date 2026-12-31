@@ -25,7 +25,7 @@ class SaveFormatTest {
     @Test
     fun `a save from step 1 loads with everything in place`() {
         val now = Json.parseToJsonElement(SaveCodec.encode(state)).jsonObject
-        val settings = now.getValue("settings").jsonObject - setOf("temperatureUnit", "displaySize")
+        val settings = now.getValue("settings").jsonObject - setOf("temperatureUnit", "displaySize", "lossWarning")
         val overdrive =
             now.getValue("overdrive").jsonObject +
                 mapOf("boostShuttleReady" to JsonPrimitive(true), "nextBoostSpawnSec" to JsonPrimitive(0.0))
@@ -77,6 +77,23 @@ class SaveFormatTest {
             assertEquals(listOf(ResourceType.ORE, ResourceType.ALLOYS, ResourceType.COMPONENTS), read.silo.known)
             for (resource in read.silo.known) assertTrue(CommonSilo.spaceFor(read.silo, resource) >= 50_000.0)
         }
+    }
+
+    @Test
+    fun `space that a save left to nobody goes to the resources`() {
+        val earth = state.body(BodyId.EARTH)
+
+        fun reload(vararg shares: Pair<ResourceType, Double>): SiloState {
+            val saved = state.withBody(earth.copy(silo = earth.silo.copy(shares = shares.toMap())))
+            return SaveCodec.decode(SaveCodec.encode(saved)).body(BodyId.EARTH).silo
+        }
+        val partly = reload(ResourceType.ORE to 0.0, ResourceType.ALLOYS to 0.1, ResourceType.COMPONENTS to 0.4)
+        assertEquals(0.0, partly.shares.getValue(ResourceType.ORE), 1e-9)
+        assertEquals(0.2, partly.shares.getValue(ResourceType.ALLOYS), 1e-9)
+        assertEquals(0.8, partly.shares.getValue(ResourceType.COMPONENTS), 1e-9)
+        val nothing = reload(ResourceType.ORE to 0.0, ResourceType.ALLOYS to 0.0)
+        assertEquals(mapOf(ResourceType.ORE to 0.5, ResourceType.ALLOYS to 0.5), nothing.shares)
+        assertEquals(CommonSilo.start.shares, reload().shares)
     }
 
     @Test

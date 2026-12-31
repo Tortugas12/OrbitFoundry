@@ -1,20 +1,75 @@
 package com.orbitfoundry.sim
 
-/** Goods on the belt between a building and the common silo. */
-data class GoodsFlow(
+import kotlin.math.abs
+import kotlin.math.min
+
+/** What one building makes and uses per second. */
+data class Workload(
     val padIndex: Int,
-    val resource: ResourceType,
-    /** False for goods the building fetches. */
-    val toSilo: Boolean
+    val made: Map<ResourceType, Double>,
+    val used: Map<ResourceType, Double>
 )
 
-/** Everything that is made goes to the silo first, and from there to whoever needs it. */
+/** Goods on their way from one place to another. Null stands for the common silo. */
+data class GoodsRoute(
+    val from: Int?,
+    val to: Int?,
+    val resource: ResourceType,
+    val perSec: Double
+)
+
+/**
+ * Works out where everything goes. Within a district the makers feed the users directly. What is left over rides on to
+ * the silo, and what is missing comes from there, also between districts.
+ */
 object GoodsFlows {
-    fun of(body: BodyState): List<GoodsFlow> =
-        body.builtPads().flatMap { pad ->
-            val def = Evolutions.workingDef(pad)
-            val brought = def?.outputsPerSec?.keys.orEmpty().map { GoodsFlow(pad.index, it, toSilo = true) }
-            val fetched = def?.inputsPerSec?.keys.orEmpty().map { GoodsFlow(pad.index, it, toSilo = false) }
-            brought + fetched
-        }
+    private const val WORTH_SHOWING = 1e-6
+
+    /** Every building that sends or fetches goods, also while it stands still. */
+    fun connectedPads(body: BodyState): Set<Int> =
+        body.builtPads()
+            .filter { pad ->
+                val def = Evolutions.workingDef(pad)
+                !def?.outputsPerSec.isNullOrEmpty() || !def?.inputsPerSec.isNullOrEmpty()
+            }.map { it.index }
+            .toSet()
+
+    fun of(
+        body: BodyState,
+        state: GameState
+    ): List<GoodsRoute> =
+        BodyProductionStep.workloads(body, state)
+            .groupBy { Districts.districtOf(body.id, it.padIndex) }
+            .values.flatMap { neighbors ->
+                val traded = neighbors.flatMap { it.made.keys + it.used.keys }.distinct().sorted()
+                traded.flatMap { within(neighbors, it) }
+            }.filter { it.perSec > WORTH_SHOWING }
+
+    private fun within(
+        neighbors: List<Workload>,
+        resource: ResourceType
+    ): List<GoodsRoute> {
+        val offered = amounts(neighbors) { it.made[resource] }
+        val wanted = amounts(neighbors) { it.used[resource] }
+        val pairs = offered.keys.flatMap { from -> wanted.keys.map { to -> from to to } }
+        val direct =
+            pairs.sortedBy { (from, to) -> abs(from - to) }.map { (from, to) ->
+                val amount = min(offered.getValue(from), wanted.getValue(to))
+                offered[from] = offered.getValue(from) - amount
+                wanted[to] = wanted.getValue(to) - amount
+                GoodsRoute(from, to, resource, amount)
+            }
+        val stored = offered.map { (from, amount) -> GoodsRoute(from, null, resource, amount) }
+        val fetched = wanted.map { (to, amount) -> GoodsRoute(null, to, resource, amount) }
+        return direct + stored + fetched
+    }
+
+    private fun amounts(
+        neighbors: List<Workload>,
+        of: (Workload) -> Double?
+    ): MutableMap<Int, Double> {
+        val found = mutableMapOf<Int, Double>()
+        for (load in neighbors) of(load)?.let { found[load.padIndex] = it }
+        return found
+    }
 }

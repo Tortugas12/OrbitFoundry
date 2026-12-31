@@ -7,10 +7,12 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
@@ -18,7 +20,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.Density
 import com.orbitfoundry.sim.DistrictId
 import com.orbitfoundry.sim.EvolutionOption
-import com.orbitfoundry.sim.GoodsFlow
+import com.orbitfoundry.sim.GoodsRoute
 import com.orbitfoundry.sim.ModuleType
 import com.orbitfoundry.sim.StatusHealth
 import com.orbitfoundry.ui.canvas.SceneClock
@@ -74,7 +76,10 @@ data class SceneView(
     val districts: List<DistrictView>,
     val selectedPad: Int? = null,
     val selectedDistrict: DistrictId? = null,
-    val flows: List<GoodsFlow> = emptyList(),
+    /** What goes where, and how much of it. */
+    val routes: List<GoodsRoute> = emptyList(),
+    /** The buildings that belts lead to. */
+    val connectedPads: Set<Int> = emptySet(),
     /** While a building is being moved, every pad it can go to is lit. */
     val isMoving: Boolean = false,
     val site: ProjectSite? = null
@@ -92,6 +97,7 @@ class SceneTools(
     /** Null until the pictures are ready. */
     val art: SceneArt?,
     val plan: BeltPlan,
+    val traffic: BeltTraffic,
     val text: SceneText,
     val tokens: OrbitColorTokens
 )
@@ -123,6 +129,26 @@ private const val BRIGHTEST = 0.65f
 private const val SILO_FOOT = 0.50f
 private const val SILO_RING = 0.47f
 private const val SILO_BADGE = 0.46f
+
+/** The outline of the arch around the left front opening, in shares of the silo's picture. */
+private val siloArch =
+    listOf(
+        Offset(0.1492f, 0.8248f),
+        Offset(0.1492f, 0.7379f),
+        Offset(0.1590f, 0.7281f),
+        Offset(0.2066f, 0.7001f),
+        Offset(0.2850f, 0.7407f),
+        Offset(0.2990f, 0.7673f),
+        Offset(0.2990f, 0.8542f),
+        Offset(0.2500f, 0.8808f),
+        Offset(0.2332f, 0.8724f),
+        Offset(0.2388f, 0.8682f),
+        Offset(0.2388f, 0.7855f),
+        Offset(0.2248f, 0.7659f),
+        Offset(0.1758f, 0.7444f),
+        Offset(0.1618f, 0.7483f),
+        Offset(0.1618f, 0.8295f)
+    )
 private const val DRONE_SIZE = 0.72f
 private const val SMALLEST_DRONE = 26f
 
@@ -141,10 +167,11 @@ fun DrawScope.drawSceneLife(
     for (plot in layout.plots) {
         drawDistrictFrame(plot, view.districts.first { it.id == plot.id }, view.selectedDistrict == plot.id, tokens)
     }
-    tools.art?.let { drawBelts(tools.plan, layout, it, motion.clock, view.selectedPad, tokens) }
     val behind = layout.plotsBehindSilo
+    drawBelts(tools, isInFront = false, view.selectedPad)
     drawPads(behind, layout, view, motion, tools)
     drawSilo(layout, view, motion, tools)
+    drawBelts(tools, isInFront = true, view.selectedPad) { drawSiloGates(layout, view, motion, tools) }
     drawPads(layout.plots - behind.toSet(), layout, view, motion, tools)
     drawBuildersAtWork(layout, motion.growth, tools.art)
     // Last, so that nothing stands in front of a name.
@@ -173,15 +200,45 @@ private fun DrawScope.drawSilo(
 ) {
     val growth = motion.growth?.takeIf { it.pad == null }
     val area = layout.silo
-    val swelling = 1f + 0.08f * sin((growth?.burst ?: 0f) * PI).toFloat()
-    val side = area.width * swelling
-    val frame = Rect(Offset(area.center.x - side / 2f, area.bottom - side), Size(side, side))
+    val frame = siloFrame(area, growth)
     val foot = Offset(area.center.x, area.bottom - area.height * SILO_FOOT)
     if (view.isSiloSelected) drawSelection(foot, area.width * SILO_RING, tools.tokens)
     drawSprite(tools.art?.silo, frame, growth.flash(), if (view.silo.isRefitting) REFIT_ALPHA else 1f)
     val badgeReach = area.width * SILO_BADGE
     drawLevelPlate(area.bottomCenter, view.silo, tools.text, tools.tokens)
     drawVersionBadge(foot, badgeReach, view.silo, motion.clock.seconds, tools.tokens)
+}
+
+/** It swells a little for a moment after it has grown. */
+private fun siloFrame(
+    area: Rect,
+    growth: GrowthMoment?
+): Rect {
+    val swelling = 1f + 0.08f * sin((growth?.burst ?: 0f) * PI).toFloat()
+    val side = area.width * swelling
+    return Rect(Offset(area.center.x - side / 2f, area.bottom - side), Size(side, side))
+}
+
+/** The arches of the front openings once more, over the belts and the goods that come out from under them. */
+private fun DrawScope.drawSiloGates(
+    layout: SceneLayout,
+    view: SceneView,
+    motion: SceneMotion,
+    tools: SceneTools
+) {
+    if (view.silo.isRefitting) return
+    val growth = motion.growth?.takeIf { it.pad == null }
+    val frame = siloFrame(layout.silo, growth)
+    val arches = Path()
+    for (isRight in listOf(false, true)) {
+        siloArch.forEachIndexed { nth, point ->
+            val x = frame.left + frame.width * if (isRight) 1f - point.x else point.x
+            val y = frame.top + frame.height * point.y
+            if (nth == 0) arches.moveTo(x, y) else arches.lineTo(x, y)
+        }
+        arches.close()
+    }
+    clipPath(arches) { drawSprite(tools.art?.silo, frame, growth.flash(), strength = 1f) }
 }
 
 private fun DrawScope.drawBuildersAtWork(

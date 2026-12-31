@@ -5,13 +5,9 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.Districts
-import com.orbitfoundry.sim.GoodsFlow
-import com.orbitfoundry.sim.ResourceType
-import com.orbitfoundry.ui.scene.BeltPlan
 import com.orbitfoundry.ui.scene.SceneCamera
 import com.orbitfoundry.ui.scene.SceneGeometry
 import com.orbitfoundry.ui.scene.SceneLayout
-import com.orbitfoundry.ui.scene.onScreen
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -113,75 +109,6 @@ class SceneGeometryTest {
             assertTrue("$name: hit", SceneGeometry.isSiloAt(layout, middle))
             assertEquals("$name: no pad there", null, SceneGeometry.padAt(layout, middle, scale = 1f))
         }
-
-    /** What every pad could need at most: one lane in and one lane out. */
-    private fun flowsEverywhere(layout: SceneLayout) =
-        layout.padCenters.indices.flatMap { pad ->
-            listOf(
-                GoodsFlow(pad, ResourceType.ALLOYS, toSilo = true),
-                GoodsFlow(pad, ResourceType.ORE, toSilo = false)
-            )
-        }
-
-    @Test
-    fun beltsLeadFromTheSiloToEveryBuildingWithoutAGap() =
-        forEachLayout { name, layout ->
-            val plan = BeltPlan.of(layout, flowsEverywhere(layout))
-            assertEquals(name, layout.padCenters.size * 2, plan.trips.size)
-            for (trip in plan.trips) {
-                for ((near, far) in trip.pieces.zipWithNext()) {
-                    assertTrue("$name: gap on the way to ${trip.padIndex}", (near.to - far.from).getDistance() < 0.01f)
-                }
-                val end = trip.pieces.last().to
-                assertTrue(
-                    "$name: ends at ${trip.padIndex}",
-                    (end - layout.padCenters[trip.padIndex]).getDistance() < 0.01f
-                )
-                assertTrue("$name: starts at the silo", layout.silo.inflate(1f).contains(trip.pieces.first().from))
-            }
-        }
-
-    @Test
-    fun beltsStayOnScreenAndPassUnderNoOtherBuilding() =
-        forEachLayout { name, layout ->
-            val plan = BeltPlan.of(layout, flowsEverywhere(layout))
-            val window = Rect(Offset.Zero, layout.size)
-            for (trip in plan.trips) {
-                val others = layout.padCenters.indices.filter { it != trip.padIndex }
-                val hidden = others.map { footprint(layout, it).deflate(layout.padRadius * 0.1f) }
-                for (step in 0..100) {
-                    val spot = trip.at(trip.length * step / 100f, laneOffset = 0f, smoothing = 0f).onScreen()
-                    assertTrue("$name: the belt to ${trip.padIndex} leaves the screen at $spot", window.contains(spot))
-                    val blocked = hidden.indexOfFirst { it.contains(spot) }
-                    assertTrue(
-                        "$name: the belt to ${trip.padIndex} runs under ${others.getOrNull(blocked)}",
-                        blocked < 0
-                    )
-                }
-            }
-        }
-
-    @Test
-    fun goodsThatShareALaneNeverRideOnTopOfEachOther() {
-        val layout = SceneGeometry.layout(BodyId.EARTH, windows.getValue("tablet"))
-        val plan = BeltPlan.of(layout, flowsEverywhere(layout))
-        val spacing = 20f
-        for (lane in plan.trips.groupBy { it.line to it.toSilo }.values) {
-            for (travelled in listOf(0f, 7f, 133f, 10_001f)) {
-                val places = lane.flatMap { it.places(travelled, spacing) }.sorted()
-                assertTrue(places.zipWithNext().all { (near, far) -> far - near > spacing * 0.99f })
-            }
-        }
-    }
-
-    @Test
-    fun buildingsWithoutGoodsGetNoBelt() {
-        val layout = SceneGeometry.layout(BodyId.EARTH, windows.getValue("tablet"))
-        assertTrue(BeltPlan.of(layout, emptyList()).pieces.isEmpty())
-        val one = BeltPlan.of(layout, listOf(GoodsFlow(1, ResourceType.ORE, toSilo = true)))
-        assertEquals(listOf(1), one.trips.map { it.padIndex })
-        assertTrue(one.pieces.none { it.hasTwoLanes })
-    }
 
     /** The void beside the planet on tablets came from a picture that ended before the window did. */
     private fun assertCovers(

@@ -26,7 +26,8 @@ import kotlinx.coroutines.withContext
 class SceneArt internal constructor(
     val silo: ImageBitmap,
     val drone: ImageBitmap,
-    internal val turntable: ImageBitmap,
+    internal val sorter: ImageBitmap,
+    internal val closedSorter: ImageBitmap,
     internal val cargo: Map<ResourceType, ImageBitmap>,
     rails: ImageBitmap,
     tread: ImageBitmap
@@ -48,7 +49,8 @@ class SceneArt internal constructor(
             return SceneArt(
                 silo = picture(R.drawable.bld_earth_common_silo),
                 drone = picture(R.drawable.drone_builder),
-                turntable = picture(R.drawable.belt_junction),
+                sorter = picture(R.drawable.belt_sorter),
+                closedSorter = picture(R.drawable.belt_sorter_closed),
                 cargo = ResourceType.entries.associateWith { picture(resourcePicture(it)) },
                 rails = picture(R.drawable.belt_rails),
                 tread = picture(R.drawable.belt_tread)

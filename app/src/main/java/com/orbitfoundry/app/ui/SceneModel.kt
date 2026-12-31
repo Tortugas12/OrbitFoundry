@@ -91,7 +91,8 @@ internal fun buildSceneView(
         selectedDistrict = uiState.selectedDistrict,
         silo = siloView(body),
         isSiloSelected = uiState.isSiloSelected,
-        flows = GoodsFlows.of(body),
+        routes = GoodsFlows.of(body, uiState.gameState),
+        connectedPads = GoodsFlows.connectedPads(body),
         isMoving = uiState.movingFromPad != null,
         site = projectSite(uiState.gameState).takeIf { body.id == BodyId.EARTH }
     )

@@ -27,6 +27,12 @@ internal object SceneArranger {
     /** The strip for a main belt in radii. */
     private const val BAND = 0.75f
 
+    /** The top of a building's picture is mostly air, so this much of it in radii may lie beside the district's sign. */
+    private const val AIR_ABOVE = 0.22f
+
+    /** The part of a district's spare height that goes from above the buildings to below them. */
+    private const val LIFTED_SPARE = 0.35f
+
     /** The column that the silo and the belts beside it need in radii. */
     private const val SILO_COLUMN = 3.8f
 
@@ -50,9 +56,9 @@ internal object SceneArranger {
     private const val MAX_PAD_RADIUS = 74f
     private const val ROW_HEIGHT = SceneGeometry.RISE + SceneGeometry.DROP
 
-    /** Where the silo's openings are, in shares of its picture. Those on the right mirror these. */
-    private val backOpening = Offset(0.119f, 0.458f)
-    private val frontOpening = Offset(0.137f, 0.828f)
+    /** Just inside the silo's openings, in shares of its picture. Those on the right mirror these. */
+    private val backOpening = Offset(0.200f, 0.539f)
+    private val frontOpening = Offset(0.235f, 0.823f)
 
     /** From left to right. */
     private class Neighbors(
@@ -270,16 +276,18 @@ internal object SceneArranger {
         val band = radius * BAND
         val spare = area.height - SIGN_HEIGHT - rowHeight * site.padRows - band
         val top = area.top + SIGN_HEIGHT + spare / 2f
+        // A row with its belt below it moves up, which leaves more room for the belt and its sorters.
+        val lift = if (site.isBehind && site.padRows == 1) AIR_ABOVE * radius + spare * LIFTED_SPARE else 0f
         // One row stands on the far side of its belt, so the belt is next to the silo. Two rows share the one between.
         val rowsBefore = if (site.padRows > 1 || site.isBehind) 1 else 0
+        // Rows share their columns, so that their belts meet the main belt at the same spots.
+        val step = area.width / perRow
         val spots =
             List(pads) { nth ->
                 val row = nth / perRow
-                val inThisRow = min(perRow, pads - row * perRow)
-                val step = area.width / inThisRow
                 val x = area.left + step * (nth % perRow + 0.5f)
                 val belt = if (row >= rowsBefore) band else 0f
-                Offset(x, top + rowHeight * row + belt + radius * SceneGeometry.RISE)
+                Offset(x, top + rowHeight * row + belt + radius * SceneGeometry.RISE - lift)
             }
         return spots to top + rowHeight * rowsBefore + band / 2f
     }

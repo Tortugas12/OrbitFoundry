@@ -94,3 +94,13 @@ enum class RejectionReason {
     INVALID_ROUTE,
     INVALID_SPLIT
 }
+
+/** From which loss on the player is asked before the space in the silo is split anew. [share] is of the whole silo. */
+@Serializable
+enum class LossWarning(val share: Double) {
+    ALWAYS(0.0),
+    TINY(0.001),
+    SMALL(0.01),
+    LARGE(0.05),
+    NEVER(Double.POSITIVE_INFINITY)
+}

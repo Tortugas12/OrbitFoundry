@@ -16,6 +16,8 @@ object OrbitTestTags {
     const val SILO = "silo"
     const val SILO_PANEL = "silo_panel"
     const val SILO_EVEN_BTN = "silo_even_btn"
+    const val SILO_CONFIRM_BTN = "silo_confirm_btn"
+    const val SILO_CANCEL_BTN = "silo_cancel_btn"
     const val SILO_LOSS_CONFIRM_BTN = "silo_loss_confirm_btn"
     const val PAD_PANEL = "pad_panel"
     const val DISTRICT_PANEL = "district_panel"
@@ -62,11 +64,8 @@ object OrbitTestTags {
 
     fun buildButton(moduleName: String): String = "build_$moduleName"
 
-    fun themeButton(themeName: String): String = "theme_$themeName"
+    /** One of the choices in the settings. */
+    fun settingButton(option: Enum<*>): String = "setting_${option.declaringJavaClass.simpleName}_${option.name}"
 
-    fun unitButton(unitName: String): String = "unit_$unitName"
-
-    fun sizeButton(sizeName: String): String = "size_$sizeName"
-
-    fun formatButton(formatName: String): String = "format_$formatName"
+    fun spaceLock(resourceName: String): String = "lock_$resourceName"
 }

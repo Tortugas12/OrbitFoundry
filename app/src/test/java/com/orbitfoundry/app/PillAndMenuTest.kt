@@ -142,14 +142,10 @@ class PillAndMenuTest {
         val view = scene(state)
         assertEquals(Districts.padCount(BodyId.EARTH), view.buildings.size)
         assertTrue(checkNotNull(view.buildings[1]).activity > 0f)
-        val carried = view.flows.map { Triple(it.padIndex, it.resource, it.toSilo) }.toSet()
-        val expected =
-            setOf(
-                Triple(1, ResourceType.ORE, true),
-                Triple(2, ResourceType.ORE, false),
-                Triple(2, ResourceType.ALLOYS, true)
-            )
-        assertEquals("everything goes through the silo", expected, carried)
+        val carried = view.routes.map { Triple(it.from, it.to, it.resource) }
+        assertTrue("$carried", Triple(1, 2, ResourceType.ORE) in carried)
+        assertTrue("$carried", Triple(2, null, ResourceType.ALLOYS) in carried)
+        assertEquals(setOf(1, 2), view.connectedPads)
         val quarry = view.districts.first { it.id == DistrictId.EARTH_QUARRY }
         assertEquals("EARTH_QUARRY degrees", quarry.temperature?.text)
         val closed = view.districts.first { it.id == DistrictId.EARTH_FOUNDRY_ROW }
