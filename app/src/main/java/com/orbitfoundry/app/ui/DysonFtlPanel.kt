@@ -151,7 +151,10 @@ private fun DysonEscrowSection(gameState: GameState) {
 private fun PrestigeSection(gameState: GameState) {
     val tokens = LocalOrbitColors.current
     val prestige = gameState.prestige
-    val multText = NumberFormatter.format(prestige.productionMultiplier, gameState.settings.numberFormatMode)
+    val mode = gameState.settings.numberFormatMode
+    val multText = NumberFormatter.format(prestige.productionMultiplier, mode)
+    val payout = com.orbitfoundry.sim.FtlPrestige.previewRelicPayout(gameState)
+    val perkMultText = NumberFormatter.format(payout.perkMultiplier, mode)
     Column(
         modifier =
             Modifier
@@ -178,5 +181,36 @@ private fun PrestigeSection(gameState: GameState) {
             style = MaterialTheme.typography.labelSmall,
             color = tokens.balanced
         )
+        Text(
+            text = stringResource(R.string.ftl_payout_preview, payout.totalRelics),
+            style = MaterialTheme.typography.labelMedium,
+            color = tokens.warningAmber
+        )
+        Text(
+            text =
+                stringResource(
+                    R.string.ftl_payout_breakdown,
+                    payout.baseRelics,
+                    payout.retroUpgradeBonus,
+                    payout.allBodiesPeakBonus + payout.overflowPerkBonus,
+                    perkMultText
+                ),
+            style = MaterialTheme.typography.labelSmall,
+            color = tokens.onSurfaceMuted
+        )
+        if (gameState.ftlBlueprintPerksUnlocked.isNotEmpty()) {
+            for ((perk, rank) in gameState.ftlBlueprintPerksUnlocked) {
+                Text(
+                    text =
+                        stringResource(
+                            R.string.joined_facts,
+                            stringResource(ftlPerkNameRes(perk)),
+                            stringResource(R.string.ftl_perk_rank, rank, perk.maxRank)
+                        ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = tokens.primaryAccent
+                )
+            }
+        }
     }
 }

@@ -139,66 +139,130 @@ private fun AdaptiveGameScaffold(
     ) {
         val windowLayout = WindowLayout.forWidth(maxWidth)
         val isExpanded = windowLayout == WindowLayout.EXPANDED
-        val hasModalOverlay = uiState.activeOverlay != ActiveOverlay.NONE
+        val hasPendingPerk = uiState.gameState.pendingFtlPerkChoice && uiState.activeOverlay == ActiveOverlay.NONE
+        val hasModalOverlay = uiState.activeOverlay != ActiveOverlay.NONE || hasPendingPerk
         val showCompactInspector = !isExpanded && uiState.selectedSlotIndex != null && !hasModalOverlay
         val showNavigation = !hasModalOverlay && !showCompactInspector
         val useNavRail = windowLayout == WindowLayout.MEDIUM
-        val canStepBack = hasModalOverlay || uiState.selectedSlotIndex != null || uiState.movingFromSlot != null
+        val canStepBack =
+            uiState.activeOverlay != ActiveOverlay.NONE ||
+                uiState.selectedSlotIndex != null ||
+                uiState.movingFromSlot != null
         BackHandler(enabled = canStepBack) { stepBack(viewModel) }
 
-        Column(modifier = Modifier.fillMaxSize()) {
-            TopHudBar(
-                uiState = uiState,
-                onToggleZoom = {
-                    val next =
-                        if (uiState.zoomLevel == ZoomLevel.PLANET_RING) {
-                            ZoomLevel.SOLAR_SYSTEM
-                        } else {
-                            ZoomLevel.PLANET_RING
-                        }
-                    viewModel.setZoomLevel(next)
-                },
-                onTriggerOverdrive = { viewModel.dispatch(SimInputEvent.TriggerOverdrive) },
-                onClaimBoost = { viewModel.dispatch(SimInputEvent.ClaimBoostShuttle) }
-            )
-            Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                if (useNavRail && showNavigation) {
-                    SideNavRail(onOpenOverlay = { viewModel.openOverlay(it) })
-                }
-                MainWorkspacePane(
-                    uiState = uiState,
-                    isExpanded = isExpanded,
-                    viewModel = viewModel,
-                    modifier = Modifier.weight(1f).fillMaxHeight()
-                )
-            }
-            if (!useNavRail && showNavigation) {
-                BottomHudDock(onOpenOverlay = { viewModel.openOverlay(it) })
-            }
-        }
+        ScaffoldBody(
+            uiState = uiState,
+            isExpanded = isExpanded,
+            useNavRail = useNavRail,
+            showNavigation = showNavigation,
+            viewModel = viewModel
+        )
 
-        if (showCompactInspector) {
-            OverlayBackdrop(
-                onDismiss = { viewModel.selectSlot(null) },
-                contentAlignment = Alignment.BottomCenter
-            ) {
-                InspectorForSelection(
-                    uiState = uiState,
-                    viewModel = viewModel,
-                    onClose = { viewModel.selectSlot(null) }
-                )
-            }
-        }
-        if (hasModalOverlay) {
-            ActiveOverlayHost(
-                uiState = uiState,
-                viewModel = viewModel,
-                onExportJson = onExportJson,
-                onImportJson = onImportJson
-            )
-        }
+        ModalOverlaysLayer(
+            uiState = uiState,
+            showCompactInspector = showCompactInspector,
+            hasPendingPerk = hasPendingPerk,
+            viewModel = viewModel,
+            onExportJson = onExportJson,
+            onImportJson = onImportJson
+        )
         uiState.statusMessage?.let { msg ->
             StatusToastPill(message = msg, modifier = Modifier.align(Alignment.TopCenter).padding(top = 84.dp))
+        }
+    }
+}
+
+@Composable
+private fun ScaffoldBody(
+    uiState: OrbitUiState,
+    isExpanded: Boolean,
+    useNavRail: Boolean,
+    showNavigation: Boolean,
+    viewModel: OrbitViewModel
+) {
+    val toggleZoom = {
+        val next =
+            if (uiState.zoomLevel == ZoomLevel.PLANET_RING) {
+                ZoomLevel.SOLAR_SYSTEM
+            } else {
+                ZoomLevel.PLANET_RING
+            }
+        viewModel.setZoomLevel(next)
+    }
+    val openBuild = {
+        val body = uiState.gameState.bodies.getValue(uiState.selectedBody)
+        val targetSlot = body.slots.firstOrNull { it.moduleType == null }?.index ?: 0
+        // Without this, Build would drop a module that is being moved into the empty slot.
+        viewModel.setMovingSlot(null)
+        viewModel.selectSlot(targetSlot)
+    }
+    Column(modifier = Modifier.fillMaxSize()) {
+        TopHudBar(
+            uiState = uiState,
+            onToggleZoom = toggleZoom,
+            onOpenDyson = { viewModel.openOverlay(ActiveOverlay.DYSON_FTL) },
+            onTriggerOverdrive = { viewModel.dispatch(SimInputEvent.TriggerOverdrive) },
+            onClaimBoost = { viewModel.dispatch(SimInputEvent.ClaimBoostShuttle) }
+        )
+        Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            if (useNavRail && showNavigation) {
+                SideNavRail(
+                    onOpenBuild = openBuild,
+                    onOpenOverlay = { viewModel.openOverlay(it) },
+                    onToggleSolarMap = toggleZoom
+                )
+            }
+            MainWorkspacePane(
+                uiState = uiState,
+                isExpanded = isExpanded,
+                viewModel = viewModel,
+                modifier = Modifier.weight(1f).fillMaxHeight()
+            )
+        }
+        if (!useNavRail && showNavigation) {
+            BottomHudDock(
+                onOpenBuild = openBuild,
+                onOpenOverlay = { viewModel.openOverlay(it) },
+                onToggleSolarMap = toggleZoom
+            )
+        }
+    }
+}
+
+@Composable
+private fun ModalOverlaysLayer(
+    uiState: OrbitUiState,
+    showCompactInspector: Boolean,
+    hasPendingPerk: Boolean,
+    viewModel: OrbitViewModel,
+    onExportJson: () -> Unit,
+    onImportJson: () -> Unit
+) {
+    if (showCompactInspector) {
+        OverlayBackdrop(
+            onDismiss = { viewModel.selectSlot(null) },
+            contentAlignment = Alignment.BottomCenter
+        ) {
+            InspectorForSelection(
+                uiState = uiState,
+                viewModel = viewModel,
+                onClose = { viewModel.selectSlot(null) }
+            )
+        }
+    }
+    if (uiState.activeOverlay != ActiveOverlay.NONE) {
+        ActiveOverlayHost(
+            uiState = uiState,
+            viewModel = viewModel,
+            onExportJson = onExportJson,
+            onImportJson = onImportJson
+        )
+    } else if (hasPendingPerk) {
+        OverlayBackdrop(onDismiss = {}) {
+            FtlPerkPickerDialog(
+                gameState = uiState.gameState,
+                onSelectPerk = { perk -> viewModel.dispatch(SimInputEvent.SelectFtlPerk(perk)) }
+            )
         }
     }
 }
@@ -331,7 +395,7 @@ private fun ActiveOverlayHost(
             ActiveOverlay.CLOUD_CONFLICT ->
                 uiState.conflictCloudState?.let { cloud ->
                     CloudConflictDialog(
-                        localState = uiState.gameState,
+                        localState = uiState.conflictState?.localState ?: uiState.gameState,
                         cloudState = cloud,
                         onPickLocal = { viewModel.resolveCloudConflict(useCloud = false) },
                         onPickCloud = { viewModel.resolveCloudConflict(useCloud = true) }
@@ -389,6 +453,10 @@ private fun StatusToastPill(
             is StatusMessage.FtlArrived -> stringResource(R.string.msg_ftl_complete, message.systemName)
             is StatusMessage.MilestoneReached ->
                 stringResource(R.string.msg_milestone, stringResource(milestoneNameRes(message.milestone)))
+            is StatusMessage.RetroUnlocked ->
+                stringResource(R.string.msg_retro_unlocked, stringResource(retroUpgradeNameRes(message.upgradeId)))
+            is StatusMessage.FtlPerkChosen ->
+                stringResource(R.string.msg_ftl_perk_chosen, stringResource(ftlPerkNameRes(message.perkId)))
             is StatusMessage.Simple -> stringResource(statusMessageRes(message))
         }
     Row(

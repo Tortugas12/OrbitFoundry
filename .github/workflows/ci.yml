@@ -1,23 +1,16 @@
 name: CI
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - main
-      - "feat/**"
-      - "fix/**"
-      - "audit/**"
-      - "chore/**"
   pull_request:
     branches:
       - main
-      - "feat/**"
-      - "fix/**"
-      - "audit/**"
-      - "chore/**"
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: "${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}"
   cancel-in-progress: true
 
 jobs:
@@ -56,6 +49,9 @@ jobs:
 
       - name: Assemble debug APK
         run: ./gradlew :app:assembleDebug --stacktrace
+
+      - name: Verify unsigned release bundle (R8 + lintVital)
+        run: ./gradlew :app:bundleRelease --stacktrace
 
       - name: Upload reports on failure
         if: failure()

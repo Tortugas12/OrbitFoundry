@@ -124,7 +124,11 @@ data class OverdriveState(
         get() = activeRemainingSec > 0.0
 
     companion object {
+        /** The wait for the first Boost Shuttle in a star system. */
         const val DEFAULT_BOOST_SPAWN_SEC = 90.0
+
+        /** The wait after each claim. At 90 seconds, claiming them all halved the time to the first jump. */
+        const val BOOST_RESPAWN_SEC = 1200.0
     }
 }
 
@@ -152,10 +156,15 @@ data class GameState(
     val settings: SettingsState = SettingsState(),
     val overdrive: OverdriveState = OverdriveState(),
     val ftueStep: FtueStep = FtueStep.BUILD_ORE_EXTRACTOR,
-    val achievements: AchievementFlags = AchievementFlags()
+    val achievements: AchievementFlags = AchievementFlags(),
+    val retroUpgradesUnlocked: Set<RetroUpgradeId> = emptySet(),
+    val retroEscrow: Map<RetroUpgradeId, Double> = emptyMap(),
+    val ftlBlueprintPerksUnlocked: Map<FtlBlueprintPerkId, Int> = emptyMap(),
+    val pendingFtlPerkChoice: Boolean = false,
+    val scaledBaseStorageTier: Int = 1
 ) {
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 1
+        const val CURRENT_SCHEMA_VERSION = 2
         const val DEFAULT_SEED = 20261230L
     }
 }

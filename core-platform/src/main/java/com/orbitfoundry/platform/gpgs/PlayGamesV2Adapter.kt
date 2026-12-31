@@ -10,12 +10,12 @@ import com.google.android.gms.games.GamesSignInClient
 import com.google.android.gms.games.PlayGames
 import com.google.android.gms.games.PlayGamesSdk
 import com.google.android.gms.games.SnapshotsClient
+import com.google.android.gms.games.snapshot.Snapshot
 import com.google.android.gms.games.snapshot.SnapshotMetadataChange
 import com.google.android.gms.tasks.Task
 import com.orbitfoundry.sim.GameState
 import com.orbitfoundry.sim.SaveCodec
 import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.serialization.SerializationException
 import java.io.IOException
 import java.nio.charset.StandardCharsets
 import kotlin.coroutines.resume
@@ -25,6 +25,8 @@ class PlayGamesV2Adapter(
     private val activityProvider: () -> Activity?,
     private val achievementIds: Map<String, String>
 ) : GamesServicesAdapter {
+    private var pendingConflict: SnapshotsClient.SnapshotConflict? = null
+
     override suspend fun signInSilently(): GamesSignInState = authenticate { it.isAuthenticated }
 
     override suspend fun signInInteractively(): GamesSignInState {
@@ -63,20 +65,16 @@ class PlayGamesV2Adapter(
             val client = PlayGames.getSnapshotsClient(activity)
             val dataOrConflict =
                 awaitTask(
-                    client.open(SNAPSHOT_NAME, true, SnapshotsClient.RESOLUTION_POLICY_MOST_RECENTLY_MODIFIED)
+                    client.open(SNAPSHOT_NAME, true, SnapshotsClient.RESOLUTION_POLICY_MANUAL)
                 )
+            if (dataOrConflict.isConflict) {
+                val conflict = dataOrConflict.conflict
+                return handleOpenConflictForSync(conflict)
+            }
             val snapshot =
                 dataOrConflict.data
                     ?: return CloudSyncResult.Error("Snapshot open returned empty data")
-            val bytes = SaveCodec.encode(state).toByteArray(StandardCharsets.UTF_8)
-            snapshot.snapshotContents.writeBytes(bytes)
-            val change =
-                SnapshotMetadataChange.Builder()
-                    .setDescription("Orbit Foundry v1 (${state.currentSystem.name})")
-                    .setPlayedTimeMillis((state.simTimeSec * MILLIS_PER_SECOND).toLong())
-                    .build()
-            awaitTask(client.commitAndClose(snapshot, change))
-            CloudSyncResult.Synced
+            commitSnapshot(client, snapshot, state)
         } catch (apiEx: ApiException) {
             CloudSyncResult.Error(apiEx.message ?: "Play Games API failure")
         } catch (ioEx: IOException) {
@@ -94,18 +92,20 @@ class PlayGamesV2Adapter(
             val client = PlayGames.getSnapshotsClient(activity)
             val dataOrConflict =
                 awaitTask(
-                    client.open(SNAPSHOT_NAME, false, SnapshotsClient.RESOLUTION_POLICY_MOST_RECENTLY_MODIFIED)
+                    client.open(SNAPSHOT_NAME, false, SnapshotsClient.RESOLUTION_POLICY_MANUAL)
                 )
+            if (dataOrConflict.isConflict) {
+                val conflict = dataOrConflict.conflict
+                return mapAndStoreConflict(conflict)
+            }
             val snapshot = dataOrConflict.data ?: return CloudFetchResult.Empty
-            val bytes = snapshot.snapshotContents.readFully()
+            val payload = readPayload(snapshot)
             awaitTask(client.discardAndClose(snapshot))
-            decodeSnapshot(bytes)
+            SnapshotConflictMapper.mapOpenOutcome(SnapshotOpenOutcome.Clean(payload))
         } catch (apiEx: ApiException) {
             describeFetchFailure(apiEx)
         } catch (ioEx: IOException) {
             CloudFetchResult.Error(ioEx.message ?: "Snapshot read I/O error")
-        } catch (serEx: SerializationException) {
-            CloudFetchResult.Error(serEx.message ?: "Snapshot JSON invalid")
         } catch (stateEx: IllegalStateException) {
             CloudFetchResult.Error(stateEx.message ?: "Play Games state error")
         } catch (secEx: SecurityException) {
@@ -113,12 +113,103 @@ class PlayGamesV2Adapter(
         }
     }
 
-    private fun decodeSnapshot(bytes: ByteArray): CloudFetchResult =
-        if (bytes.isEmpty()) {
-            CloudFetchResult.Empty
-        } else {
-            CloudFetchResult.Found(SaveCodec.decode(bytes.toString(StandardCharsets.UTF_8)))
+    override suspend fun resolveManualConflict(
+        conflictId: String?,
+        useCloud: Boolean,
+        chosenState: GameState
+    ): CloudSyncResult {
+        val activeConflict = matchingPendingConflict(conflictId)
+        val activity = activityProvider()
+        if (activeConflict == null || activity == null || conflictId == null) {
+            pendingConflict = null
+            return uploadSnapshot(chosenState)
         }
+        return executeConflictResolution(activity, activeConflict, conflictId, useCloud, chosenState)
+    }
+
+    private fun matchingPendingConflict(conflictId: String?): SnapshotsClient.SnapshotConflict? {
+        val active = pendingConflict ?: return null
+        return if (conflictId != null && active.conflictId == conflictId) active else null
+    }
+
+    private suspend fun executeConflictResolution(
+        activity: Activity,
+        activeConflict: SnapshotsClient.SnapshotConflict,
+        conflictId: String,
+        useCloud: Boolean,
+        chosenState: GameState
+    ): CloudSyncResult =
+        try {
+            val client = PlayGames.getSnapshotsClient(activity)
+            val baseSnapshot = if (useCloud) activeConflict.snapshot else activeConflict.conflictingSnapshot
+            val bytes = SaveCodec.encode(chosenState).toByteArray(StandardCharsets.UTF_8)
+            baseSnapshot.snapshotContents.writeBytes(bytes)
+            val resolved = awaitTask(client.resolveConflict(conflictId, baseSnapshot))
+            pendingConflict = null
+            val resolvedSnapshot = resolved.data
+            when {
+                // More than two devices can diverge, so settling one conflict can uncover the next.
+                resolved.isConflict -> handleOpenConflictForSync(resolved.conflict)
+                resolvedSnapshot != null -> commitSnapshot(client, resolvedSnapshot, chosenState)
+                else -> CloudSyncResult.Synced
+            }
+        } catch (apiEx: ApiException) {
+            pendingConflict = null
+            CloudSyncResult.Error(apiEx.message ?: "Conflict resolution API failure")
+        } catch (ioEx: IOException) {
+            pendingConflict = null
+            CloudSyncResult.Error(ioEx.message ?: "Conflict resolution I/O error")
+        } catch (stateEx: IllegalStateException) {
+            pendingConflict = null
+            CloudSyncResult.Error(stateEx.message ?: "Conflict resolution state error")
+        } catch (secEx: SecurityException) {
+            pendingConflict = null
+            CloudSyncResult.Error(secEx.message ?: "Conflict resolution permission error")
+        }
+
+    private fun handleOpenConflictForSync(conflict: SnapshotsClient.SnapshotConflict?): CloudSyncResult =
+        when (val mapped = mapAndStoreConflict(conflict)) {
+            is CloudFetchResult.ManualConflict -> CloudSyncResult.Conflict(mapped.conflict)
+            is CloudFetchResult.Error -> CloudSyncResult.Error(mapped.reason)
+            else -> CloudSyncResult.Error("Unexpected conflict state during upload")
+        }
+
+    private fun mapAndStoreConflict(conflict: SnapshotsClient.SnapshotConflict?): CloudFetchResult {
+        if (conflict == null) {
+            return CloudFetchResult.Error("Conflict reported without snapshot payload")
+        }
+        pendingConflict = conflict
+        val outcome =
+            SnapshotOpenOutcome.Conflict(
+                conflictId = conflict.conflictId,
+                serverPayload = readPayload(conflict.snapshot),
+                conflictingPayload = readPayload(conflict.conflictingSnapshot)
+            )
+        return SnapshotConflictMapper.mapOpenOutcome(outcome)
+    }
+
+    private fun readPayload(snapshot: Snapshot): SnapshotPayload =
+        SnapshotPayload(
+            bytes = snapshot.snapshotContents.readFully(),
+            description = snapshot.metadata.description.orEmpty(),
+            lastModifiedEpochMs = snapshot.metadata.lastModifiedTimestamp
+        )
+
+    private suspend fun commitSnapshot(
+        client: SnapshotsClient,
+        snapshot: Snapshot,
+        state: GameState
+    ): CloudSyncResult {
+        val bytes = SaveCodec.encode(state).toByteArray(StandardCharsets.UTF_8)
+        snapshot.snapshotContents.writeBytes(bytes)
+        val change =
+            SnapshotMetadataChange.Builder()
+                .setDescription("Orbit Foundry v2 (${state.currentSystem.name})")
+                .setPlayedTimeMillis((state.simTimeSec * MILLIS_PER_SECOND).toLong())
+                .build()
+        awaitTask(client.commitAndClose(snapshot, change))
+        return CloudSyncResult.Synced
+    }
 
     /** Opening without createIfNotFound reports "no cloud save yet" as an API error. */
     private fun describeFetchFailure(apiEx: ApiException): CloudFetchResult =

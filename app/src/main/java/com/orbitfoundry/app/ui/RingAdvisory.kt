@@ -56,15 +56,55 @@ fun RingAdvisory(
                 val bottleneck = BottleneckAdvisor.findBottleneck(body, gameState)
                 AdvisoryRow(
                     status = bottleneckStatus(bottleneck),
-                    text = bottleneckText(bottleneck),
+                    text = bottleneckText(bottleneck, gameState),
                     testTag = OrbitTestTags.RING_HINT
                 )
             }
+        }
+        if (body.unlocked) {
+            RetroProgressChip(body = body, gameState = gameState)
         }
         if (body.id == BodyId.MARS && body.unlocked) {
             StormRow(gameState)
         }
     }
+}
+
+@Composable
+private fun RetroProgressChip(
+    body: BodyState,
+    gameState: GameState
+) {
+    val nextRetro =
+        com.orbitfoundry.sim.RetroUpgrades.nextForOrigin(body.id, gameState)
+            ?: com.orbitfoundry.sim.RetroUpgrades.nextAffecting(body.id, gameState)
+            ?: return
+    val pct =
+        NumberFormatter.formatPercent(
+            com.orbitfoundry.sim.RetroUpgrades.progressFraction(gameState, nextRetro.id)
+        )
+    val text =
+        if (nextRetro.originBody == body.id) {
+            val targetName = stringResource(bodyNameRes(nextRetro.targetBodies.first()))
+            stringResource(
+                R.string.retro_ship_cue,
+                stringResource(resourceNameRes(nextRetro.resource)),
+                stringResource(retroUpgradeNameRes(nextRetro.id)),
+                targetName
+            )
+        } else {
+            stringResource(
+                R.string.retro_progress_chip,
+                stringResource(resourceNameRes(nextRetro.resource)),
+                pct,
+                stringResource(retroUpgradeNameRes(nextRetro.id))
+            )
+        }
+    AdvisoryRow(
+        status = StatusHealth.HOLDING_CARGO,
+        text = text,
+        testTag = OrbitTestTags.RETRO_CUE_CHIP
+    )
 }
 
 @Composable
@@ -140,17 +180,33 @@ private fun bottleneckStatus(bottleneck: Bottleneck?): StatusHealth =
         null -> StatusHealth.BALANCED
         is Bottleneck.LowPower, Bottleneck.StormPower -> StatusHealth.POWER_SOFT_THROTTLED
         is Bottleneck.Overheating -> StatusHealth.HEAT_SOFT_THROTTLED
-        is Bottleneck.MissingInput, Bottleneck.RoutesNeedFuel, is Bottleneck.StorageFull -> StatusHealth.HOLDING_CARGO
+        is Bottleneck.StorageCapBlocked,
+        is Bottleneck.MissingInput,
+        Bottleneck.RoutesNeedFuel,
+        is Bottleneck.StorageFull -> StatusHealth.HOLDING_CARGO
     }
 
 @Composable
-private fun bottleneckText(bottleneck: Bottleneck?): String =
+private fun bottleneckText(
+    bottleneck: Bottleneck?,
+    gameState: GameState
+): String =
     when (bottleneck) {
         null -> stringResource(R.string.hint_all_good)
         is Bottleneck.LowPower -> stringResource(R.string.hint_low_power, stringResource(moduleNameRes(bottleneck.fix)))
         Bottleneck.StormPower -> stringResource(R.string.hint_storm_power)
         is Bottleneck.Overheating ->
             stringResource(R.string.hint_overheating, stringResource(moduleNameRes(bottleneck.fix)))
+        is Bottleneck.StorageCapBlocked -> {
+            val mode = gameState.settings.numberFormatMode
+            stringResource(
+                R.string.hint_storage_cap_blocked,
+                stringResource(moduleNameRes(bottleneck.moduleType)),
+                NumberFormatter.format(bottleneck.requiredAmount, mode),
+                stringResource(resourceNameRes(bottleneck.resource)),
+                NumberFormatter.format(bottleneck.currentCap, mode)
+            )
+        }
         is Bottleneck.MissingInput ->
             stringResource(
                 R.string.hint_missing_input,

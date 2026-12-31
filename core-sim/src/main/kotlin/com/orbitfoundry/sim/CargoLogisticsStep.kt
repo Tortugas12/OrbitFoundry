@@ -14,18 +14,24 @@ object CargoLogisticsStep {
         val events = mutableListOf<SimEmittedEvent>()
         val bodies = state.bodies.toMutableMap()
         val holdingRouteIds = mutableSetOf<String>()
-        var dyson = state.dyson
-
+        val arrivalCtx =
+            ArrivalContext(
+                bodies = bodies,
+                dyson = state.dyson,
+                retroUnlocked = state.retroUpgradesUnlocked,
+                retroEscrow = state.retroEscrow,
+                state = state,
+                events = events
+            )
         val remainingShuttles = mutableListOf<ShuttleInFlight>()
         for (shuttle in state.shuttles) {
             val updatedRemaining = (shuttle.remainingSec - deltaSec).coerceAtLeast(0.0)
             if (updatedRemaining > 0.0) {
                 remainingShuttles.add(shuttle.copy(remainingSec = updatedRemaining))
             } else {
-                val arrival = resolveShuttleArrival(shuttle, bodies, dyson, events)
-                dyson = arrival.dyson
-                if (arrival.keptHolding != null) {
-                    remainingShuttles.add(arrival.keptHolding)
+                val keptHolding = resolveShuttleArrival(shuttle, arrivalCtx)
+                if (keptHolding != null) {
+                    remainingShuttles.add(keptHolding)
                     holdingRouteIds.add(shuttle.routeId)
                 }
             }
@@ -33,7 +39,14 @@ object CargoLogisticsStep {
 
         val launchState =
             launchScheduledRoutes(
-                state = state.copy(bodies = bodies, dyson = dyson, shuttles = remainingShuttles),
+                state =
+                    state.copy(
+                        bodies = bodies,
+                        dyson = arrivalCtx.dyson,
+                        shuttles = remainingShuttles,
+                        retroUpgradesUnlocked = arrivalCtx.retroUnlocked,
+                        retroEscrow = arrivalCtx.retroEscrow
+                    ),
                 deltaSec = deltaSec,
                 holdingRouteIds = holdingRouteIds,
                 events = events
@@ -41,42 +54,62 @@ object CargoLogisticsStep {
         return launchState to events
     }
 
-    private data class ArrivalOutcome(
-        val dyson: DysonState,
-        val keptHolding: ShuttleInFlight?
+    private class ArrivalContext(
+        val bodies: MutableMap<BodyId, BodyState>,
+        var dyson: DysonState,
+        var retroUnlocked: Set<RetroUpgradeId>,
+        var retroEscrow: Map<RetroUpgradeId, Double>,
+        val state: GameState,
+        val events: MutableList<SimEmittedEvent>
     )
 
     private fun resolveShuttleArrival(
         shuttle: ShuttleInFlight,
-        bodies: MutableMap<BodyId, BodyState>,
-        dyson: DysonState,
-        events: MutableList<SimEmittedEvent>
-    ): ArrivalOutcome =
+        ctx: ArrivalContext
+    ): ShuttleInFlight? =
         when (val dest = shuttle.destination) {
             RouteDestination.DysonEscrow -> {
-                val nextDyson = deliverToDyson(dyson, shuttle.resource, shuttle.amount, events)
-                events.add(SimEmittedEvent.ShuttleDelivered(shuttle.id, shuttle.resource, shuttle.amount))
-                ArrivalOutcome(dyson = nextDyson, keptHolding = null)
+                val effectiveAmount = shuttle.amount * FtlPrestige.dysonContributionMultiplier(ctx.state)
+                ctx.dyson = deliverToDyson(ctx.dyson, shuttle.resource, effectiveAmount, ctx.events)
+                ctx.events.add(SimEmittedEvent.ShuttleDelivered(shuttle.id, shuttle.resource, shuttle.amount))
+                null
             }
-            is RouteDestination.BodyTarget -> {
-                val targetBody = bodies[dest.bodyId]
-                if (targetBody == null || !targetBody.unlocked) {
-                    ArrivalOutcome(dyson = dyson, keptHolding = shuttle.copy(remainingSec = 0.0))
-                } else {
-                    val cap = computeStorageCap(targetBody)
-                    val current = targetBody.stockpiles[shuttle.resource] ?: 0.0
-                    if (current + shuttle.amount > cap) {
-                        ArrivalOutcome(dyson = dyson, keptHolding = shuttle.copy(remainingSec = 0.0))
-                    } else {
-                        val updatedStock = targetBody.stockpiles.toMutableMap()
-                        updatedStock[shuttle.resource] = current + shuttle.amount
-                        bodies[dest.bodyId] = targetBody.copy(stockpiles = updatedStock)
-                        events.add(SimEmittedEvent.ShuttleDelivered(shuttle.id, shuttle.resource, shuttle.amount))
-                        ArrivalOutcome(dyson = dyson, keptHolding = null)
-                    }
-                }
-            }
+            is RouteDestination.BodyTarget -> resolveBodyArrival(shuttle, dest.bodyId, ctx)
         }
+
+    private fun resolveBodyArrival(
+        shuttle: ShuttleInFlight,
+        targetBodyId: BodyId,
+        ctx: ArrivalContext
+    ): ShuttleInFlight? {
+        val targetBody = ctx.bodies[targetBodyId]
+        val cap = targetBody?.let { ThrottleCalculator.effectiveStorageCap(it, ctx.state) } ?: 0.0
+        val current = targetBody?.stockpiles?.get(shuttle.resource) ?: 0.0
+        if (targetBody == null || !targetBody.unlocked || current + shuttle.amount > cap) {
+            return shuttle.copy(remainingSec = 0.0)
+        }
+        val updatedStock = targetBody.stockpiles.toMutableMap()
+        updatedStock[shuttle.resource] = current + shuttle.amount
+        ctx.bodies[targetBodyId] = targetBody.copy(stockpiles = updatedStock)
+        ctx.events.add(SimEmittedEvent.ShuttleDelivered(shuttle.id, shuttle.resource, shuttle.amount))
+        val retroUpdate =
+            RetroRingSupport.recordDelivery(
+                input =
+                    RetroDeliveryInput(
+                        sourceBody = shuttle.sourceBody,
+                        targetBody = targetBodyId,
+                        resource = shuttle.resource,
+                        amount = shuttle.amount,
+                        unlocked = ctx.retroUnlocked,
+                        escrow = ctx.retroEscrow
+                    ),
+                bodies = ctx.bodies,
+                events = ctx.events
+            )
+        ctx.retroUnlocked = retroUpdate.retroUpgradesUnlocked
+        ctx.retroEscrow = retroUpdate.retroEscrow
+        return null
+    }
 
     private fun deliverToDyson(
         dyson: DysonState,
@@ -164,11 +197,11 @@ object CargoLogisticsStep {
         var currentSource = source
         var seq = nextShuttleSeq
         var launches = 0
-        val fuelCost = launchFuelCost(route.sourceBody, state)
-        val transitSec = Catalog.transitDurationSec(route.sourceBody, route.destination)
+        val fuelCost = launchFuelCost(route.sourceBody, state, route.destination)
+        val transitSec = effectiveTransitDurationSec(route.sourceBody, route.destination, state)
 
         while (cooldown <= 0.0 && launches < MAX_LAUNCHES_PER_TICK) {
-            val launched = tryLaunchOne(currentSource, route, fuelCost, state.dyson)
+            val launched = tryLaunchOne(currentSource, route, fuelCost, state)
             if (launched == null) {
                 cooldown = 0.0
                 break
@@ -204,7 +237,7 @@ object CargoLogisticsStep {
         source: BodyState,
         route: CargoRoute,
         fuelCost: Double,
-        dyson: DysonState
+        state: GameState
     ): Pair<BodyState, Double>? {
         val haveFuel = source.stockpiles[ResourceType.FUEL] ?: 0.0
         val havePayload = source.stockpiles[route.resource] ?: 0.0
@@ -215,7 +248,7 @@ object CargoLogisticsStep {
         if (haveFuel < fuelCost || spareCargo < route.batchSize) {
             return null
         }
-        val payloadNeeded = min(spareCargo, payloadCapacity(source, route.batchSize, dyson))
+        val payloadNeeded = min(spareCargo, payloadCapacity(source, route.batchSize, state.dyson, state))
         val totalFuelNeeded = if (sameFuel) fuelCost + payloadNeeded else fuelCost
         val updatedStock = source.stockpiles.toMutableMap()
         if (sameFuel) {
@@ -229,22 +262,39 @@ object CargoLogisticsStep {
 
     fun launchFuelCost(
         sourceBody: BodyId,
-        state: GameState
+        state: GameState,
+        destination: RouteDestination? = null
     ): Double {
         val bodyMult = Catalog.bodyDef(sourceBody).launchFuelMultiplier
         val techMult = if (TechChoiceId.MASS_DRIVER_NETWORK in state.selectedTechs) MASS_DRIVER_FUEL_MULT else 1.0
-        return Catalog.BASE_LAUNCH_FUEL * bodyMult * techMult
+        val retroMult = RetroUpgrades.launchFuelMultiplier(sourceBody, destination, state)
+        return Catalog.BASE_LAUNCH_FUEL * bodyMult * techMult * retroMult
+    }
+
+    fun effectiveTransitDurationSec(
+        source: BodyId,
+        destination: RouteDestination,
+        state: GameState
+    ): Double {
+        val base = Catalog.transitDurationSec(source, destination)
+        val retroMult = RetroUpgrades.transitDurationMultiplier(source, destination, state)
+        val speedMult = FtlPrestige.transitSpeedMultiplier(state)
+        return (base * retroMult / speedMult).coerceAtLeast(1.0)
     }
 
     /** Cargo one shuttle can lift: the scheduled batch, scaled by the best Launch Pad level and local gravity. */
     fun payloadCapacity(
         source: BodyState,
         batchSize: Double,
-        dyson: DysonState = DysonState()
+        dyson: DysonState = DysonState(),
+        state: GameState? = null
     ): Double {
         val padLevel = source.slots.filter { it.moduleType == ModuleType.LAUNCH_PAD }.maxOfOrNull { it.level } ?: 1
+        val retroMult = if (state != null) RetroUpgrades.payloadMultiplier(state) else 1.0
         return batchSize * Catalog.productionLevelScale(padLevel) *
-            Catalog.bodyDef(source.id).payloadMultiplier * DysonMilestones.payloadMultiplier(dyson)
+            Catalog.bodyDef(source.id).payloadMultiplier *
+            DysonMilestones.payloadMultiplier(dyson) *
+            retroMult
     }
 
     /** A finished Dyson Sphere needs nothing more, so its routes stand by instead of burning fuel and cargo. */
@@ -268,16 +318,5 @@ object CargoLogisticsStep {
         for ((res, needed) in cost) {
             pool[res] = ((pool[res] ?: 0.0) - needed).coerceAtLeast(0.0)
         }
-    }
-
-    private fun computeStorageCap(body: BodyState): Double {
-        var cap = Catalog.BASE_STORAGE_CAP
-        for (slot in body.slots) {
-            val moduleType = slot.moduleType
-            if (moduleType != null && slot.level > 0) {
-                cap += Catalog.moduleDef(moduleType).storageBonus * slot.level
-            }
-        }
-        return cap
     }
 }

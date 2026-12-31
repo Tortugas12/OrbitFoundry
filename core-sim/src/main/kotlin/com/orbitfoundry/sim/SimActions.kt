@@ -54,6 +54,8 @@ sealed interface SimInputEvent {
 
     data object TriggerFtlJump : SimInputEvent
 
+    data class SelectFtlPerk(val perkId: FtlBlueprintPerkId) : SimInputEvent
+
     data object MarkZoomedOutForFtue : SimInputEvent
 
     data class UpdateSettings(val settings: SettingsState) : SimInputEvent
@@ -90,6 +92,11 @@ sealed interface SimEmittedEvent {
 
     data class ShuttleDelivered(val shuttleId: String, val resource: ResourceType, val amount: Double) : SimEmittedEvent
 
+    data class RetroUpgradeUnlocked(
+        val upgradeId: RetroUpgradeId,
+        val affectedBodies: List<BodyId>
+    ) : SimEmittedEvent
+
     data class DysonSegmentCompleted(val completed: Int, val total: Int) : SimEmittedEvent
 
     data class DysonMilestoneReached(val milestone: DysonMilestone) : SimEmittedEvent
@@ -98,9 +105,14 @@ sealed interface SimEmittedEvent {
 
     data object OverdriveActivated : SimEmittedEvent
 
-    data object BoostShuttleClaimed : SimEmittedEvent
+    data class BoostShuttleClaimed(
+        val rewards: Map<ResourceType, Double> = emptyMap(),
+        val wasCapped: Boolean = false
+    ) : SimEmittedEvent
 
     data class FtlJumpCompleted(val newSystemName: String, val jumpsCompleted: Int) : SimEmittedEvent
+
+    data class FtlPerkSelected(val perkId: FtlBlueprintPerkId, val newRank: Int) : SimEmittedEvent
 
     data class AchievementUnlocked(val achievementId: String) : SimEmittedEvent
 }

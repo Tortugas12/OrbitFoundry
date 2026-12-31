@@ -92,13 +92,7 @@ fun OfflineSummaryCard(
                 color = tokens.primaryAccent
             )
         }
-        for (milestone in summary.milestonesReached) {
-            Text(
-                text = stringResource(R.string.msg_milestone, stringResource(milestoneNameRes(milestone))),
-                style = MaterialTheme.typography.labelMedium,
-                color = tokens.balanced
-            )
-        }
+        AchievedWhileAway(summary)
         if (summary.shuttlesDelivered > 0) {
             Text(
                 text = stringResource(R.string.offline_shuttles_gain, summary.shuttlesDelivered),
@@ -109,6 +103,19 @@ fun OfflineSummaryCard(
         Button(onClick = onContinue, modifier = Modifier.fillMaxWidth().testTag(OrbitTestTags.OVERLAY_CLOSE_BTN)) {
             Text(text = stringResource(R.string.offline_continue))
         }
+    }
+}
+
+@Composable
+private fun AchievedWhileAway(summary: OfflineSummary) {
+    val milestones =
+        summary.milestonesReached.map { stringResource(R.string.msg_milestone, stringResource(milestoneNameRes(it))) }
+    val breakthroughs =
+        summary.retroUpgradesUnlocked.map {
+            stringResource(R.string.offline_retro_gain, stringResource(retroUpgradeNameRes(it)))
+        }
+    for (line in milestones + breakthroughs) {
+        Text(text = line, style = MaterialTheme.typography.labelMedium, color = LocalOrbitColors.current.balanced)
     }
 }
 
@@ -158,6 +165,7 @@ private fun ConflictOptionSummary(
     state: GameState
 ) {
     val tokens = LocalOrbitColors.current
+    val unlockedBodies = state.bodies.values.count { it.unlocked }
     Column(
         modifier =
             Modifier
@@ -170,10 +178,13 @@ private fun ConflictOptionSummary(
         Text(
             text =
                 stringResource(
-                    R.string.conflict_summary,
+                    R.string.conflict_summary_v2,
                     state.currentSystem.name,
+                    state.prestige.jumpsCompleted,
+                    unlockedBodies,
                     state.dyson.segmentsCompleted,
                     state.dyson.totalSegments,
+                    state.retroUpgradesUnlocked.size,
                     NumberFormatter.formatDuration(state.simTimeSec.toLong())
                 ),
             style = MaterialTheme.typography.labelSmall,

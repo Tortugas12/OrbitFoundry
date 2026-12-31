@@ -51,21 +51,6 @@
   <string name="mod_launch_pad">Launch Pad</string>
 
   <!-- Module codes drawn inside ring slots (3 characters) -->
-  <string name="mod_short_solar_array">SOL</string>
-  <string name="mod_short_fusion_reactor">FUS</string>
-  <string name="mod_short_radiator_fin">RAD</string>
-  <string name="mod_short_cryo_sink">CRY</string>
-  <string name="mod_short_ore_extractor">ORE</string>
-  <string name="mod_short_alloy_smelter">ALY</string>
-  <string name="mod_short_component_fab">CMP</string>
-  <string name="mod_short_hull_shipyard">HUL</string>
-  <string name="mod_short_fuel_refinery">FUE</string>
-  <string name="mod_short_helium3_harvester">HE3</string>
-  <string name="mod_short_silica_refinery">SIL</string>
-  <string name="mod_short_titanium_miner">TIT</string>
-  <string name="mod_short_cryo_extractor">ICE</string>
-  <string name="mod_short_cargo_silo">SLO</string>
-  <string name="mod_short_launch_pad">PAD</string>
 
   <!-- Ring links, hints and body rules -->
   <string name="link_supply">Fed by %1$s: +%2$s output</string>
@@ -268,4 +253,67 @@
   <string name="msg_rejected_insufficient">Insufficient resources.</string>
   <string name="msg_rejected_generic">Action unavailable right now.</string>
   <string name="msg_ftl_complete">Arrived in %1$s!</string>
+  <string name="msg_retro_unlocked">Breakthrough unlocked: %1$s!</string>
+  <string name="msg_boost_capped">Boost Shuttle +capped! Build or upgrade a Cargo Silo for more headroom.</string>
+  <string name="msg_ftl_perk_chosen">FTL Blueprint perk installed: %1$s!</string>
+
+  <!-- Round 2 Storage Cap Advisory -->
+  <string name="hint_storage_cap_blocked">Build or upgrade a Cargo Silo to hold this upgrade\'s cost (%1$s needs %2$s %3$s; cap %4$s).</string>
+
+  <!-- Round 2 Cross-Planet Retro-Upgrades -->
+  <string name="retro_section_title">Cross-Planet Breakthroughs</string>
+  <string name="retro_ship_cue">Shipping %1$s here unlocks %2$s on %3$s!</string>
+  <string name="retro_progress_chip">%1$s delivered: %2$s → %3$s</string>
+  <string name="retro_section_subtitle">Ship these resources between bodies to unlock lasting upgrades in this star system.</string>
+  <string name="retro_delivery_goal">Ship %1$s from %2$s to %3$s: %4$s</string>
+  <string name="retro_any_body">any body</string>
+  <string name="list_separator">,\u0020</string>
+  <string name="offline_retro_gain">Breakthrough unlocked: %1$s</string>
+  <string name="retro_unlocked_badge">Unlocked</string>
+  <string name="retro_compact_fusion">Compact Fusion</string>
+  <string name="retro_compact_fusion_desc">2.2x Fusion Reactor power on Earth.</string>
+  <string name="retro_mass_assisted_launches">Mass-Assisted Launches</string>
+  <string name="retro_mass_assisted_launches_desc" formatted="false">50% lower launch fuel cost on Earth.</string>
+  <string name="retro_high_output_solar_glass">High-Output Solar Glass</string>
+  <string name="retro_high_output_solar_glass_desc">2.5x Solar Array output on Earth &amp; Moon; eases Mars dust penalties.</string>
+  <string name="retro_short_hop_mass_drivers">Short-Hop Mass Drivers</string>
+  <string name="retro_short_hop_mass_drivers_desc">Zero-fuel inner hops (Earth ↔ Moon ↔ Mars) at 0.6x transit time.</string>
+  <string name="retro_expanded_ring_frames">Expanded Ring Frames</string>
+  <string name="retro_expanded_ring_frames_desc">+2 orbital ring slots on Earth, Moon, and Mars + 2x base storage.</string>
+  <string name="retro_heavy_freighters">Heavy Freighters</string>
+  <string name="retro_heavy_freighters_desc">3x shuttle cargo payload on all active routes.</string>
+  <string name="retro_supercooled_radiators">Supercooled Radiators</string>
+  <string name="retro_supercooled_radiators_desc" formatted="false">-45% effective heat generation across all 5 bodies.</string>
+
+  <!-- Round 2 FTL Relic Breakdown & Blueprint Perk Tree -->
+  <string name="ftl_payout_preview">Next Jump Payout: +%1$d Star-Chart Relics</string>
+  <string name="ftl_payout_breakdown">Base %1$d + Breakthroughs %2$d + Peak %3$d × %4$sx</string>
+  <string name="ftl_perk_picker_title">Choose 1 Permanent FTL Blueprint Perk</string>
+  <string name="ftl_perk_picker_subtitle">Perks carry permanently into every future star system.</string>
+  <string name="ftl_perk_rank">Rank %1$d / %2$d</string>
+  <string name="ftl_perk_maxed">MAXED</string>
+  <string name="ftl_perk_select">Install Perk</string>
+  <string name="perk_orbital_head_start">Orbital Head Start</string>
+  <string name="perk_orbital_head_start_desc">Start every new star system with +2 extra ring slots on Earth per rank.</string>
+  <string name="perk_express_transit">Express Transit</string>
+  <string name="perk_express_transit_desc">Permanent +1x shuttle speed across all routes (2x → 3x → 4x).</string>
+  <string name="perk_zero_waste_refineries">Zero-Waste Refineries</string>
+  <string name="perk_zero_waste_refineries_desc" formatted="false">Permanent +35% module output with zero added heat per rank.</string>
+  <string name="perk_solar_synergy">Solar Synergy</string>
+  <string name="perk_solar_synergy_desc" formatted="false">+40% Dyson build contribution &amp; solar array efficiency per rank.</string>
+  <string name="perk_multiplicative_relic_scaling">Multiplicative Relic Scaling</string>
+  <string name="perk_multiplicative_relic_scaling_desc">Multiplies future FTL Star-Chart Relic payouts by 1.5x per rank.</string>
+
+  <!-- Enhanced Cloud Conflict Summary -->
+  <string name="conflict_summary_v2">System %1$s • Jumps %2$d • Bodies %3$d/5 • Dyson %4$d/%5$d • Breakthroughs %6$d/7 • %7$s</string>
+
+  <!-- Round 2B Diorama & Minimal Chrome -->
+  <string name="nav_build">Build</string>
+  <string name="nav_solar_map">Solar Map</string>
+  <string name="diorama_brand">ORBIT FOUNDRY</string>
+  <string name="diorama_tier_label">Tier %1$d</string>
+  <string name="joined_facts">%1$s • %2$s</string>
+  <string name="hud_chip_description">%1$s: %2$s</string>
+  <string name="hud_shuttles_label">Shuttles in flight</string>
+  <string name="hud_dyson_label">Dyson Sphere</string>
 </resources>

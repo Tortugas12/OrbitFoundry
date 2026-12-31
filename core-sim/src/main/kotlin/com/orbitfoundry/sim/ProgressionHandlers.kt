@@ -3,9 +3,6 @@ package com.orbitfoundry.sim
 object ProgressionHandlers {
     private const val OVERDRIVE_DURATION_SEC = 30.0
     private const val OVERDRIVE_COOLDOWN_SEC = 90.0
-    private const val BOOST_ORE_REWARD = 60.0
-    private const val BOOST_ALLOY_REWARD = 25.0
-    private const val RELICS_PER_JUMP = 2
     private const val BLUEPRINTS_PER_JUMP = 1
     private const val FTUE_MIN_MODULES_FOR_ZOOM = 3
 
@@ -22,6 +19,7 @@ object ProgressionHandlers {
             SimInputEvent.TriggerOverdrive -> handleOverdrive(state, events)
             SimInputEvent.ClaimBoostShuttle -> handleClaimBoost(state, events)
             SimInputEvent.TriggerFtlJump -> handleFtlJump(state, events)
+            is SimInputEvent.SelectFtlPerk -> handleSelectFtlPerk(state, event, events)
             SimInputEvent.MarkZoomedOutForFtue -> handleFtueZoomOut(state)
             else -> state
         }
@@ -143,20 +141,17 @@ object ProgressionHandlers {
             events.add(SimEmittedEvent.ActionRejected(RejectionReason.BOOST_NOT_READY))
             return state
         }
-        val earth = state.bodies.getValue(BodyId.EARTH)
-        val bonus =
-            mapOf(
-                ResourceType.ORE to BOOST_ORE_REWARD * state.prestige.productionMultiplier,
-                ResourceType.ALLOYS to BOOST_ALLOY_REWARD * state.prestige.productionMultiplier
-            )
-        val updatedEarth = earth.copy(stockpiles = ActionProcessor.addMaps(earth.stockpiles, bonus))
-        events.add(SimEmittedEvent.BoostShuttleClaimed)
+        val reward = BoostShuttleCalculator.calculate(state)
+        val target = state.bodies.getValue(reward.targetBody)
+        val updatedTarget = target.copy(stockpiles = ActionProcessor.addMaps(target.stockpiles, reward.delivered))
+        events.add(SimEmittedEvent.BoostShuttleClaimed(reward.delivered, reward.wasCapped))
         return state.copy(
-            bodies = state.bodies + (BodyId.EARTH to updatedEarth),
+            rngState = reward.nextRngState,
+            bodies = state.bodies + (reward.targetBody to updatedTarget),
             overdrive =
                 state.overdrive.copy(
                     boostShuttleReady = false,
-                    nextBoostSpawnSec = OverdriveState.DEFAULT_BOOST_SPAWN_SEC
+                    nextBoostSpawnSec = OverdriveState.BOOST_RESPAWN_SEC
                 )
         )
     }
@@ -169,16 +164,17 @@ object ProgressionHandlers {
             events.add(SimEmittedEvent.ActionRejected(RejectionReason.DYSON_INCOMPLETE))
             return state
         }
+        val payout = FtlPrestige.previewRelicPayout(state)
         val archived =
             ArchivedSystem(
                 info = state.currentSystem,
                 completedAtSimSec = state.simTimeSec,
-                relicsEarned = RELICS_PER_JUMP,
+                relicsEarned = payout.totalRelics,
                 blueprintsEarned = BLUEPRINTS_PER_JUMP
             )
         val nextPrestige =
             state.prestige.copy(
-                starChartRelics = state.prestige.starChartRelics + RELICS_PER_JUMP,
+                starChartRelics = state.prestige.starChartRelics + payout.totalRelics,
                 ftlBlueprints = state.prestige.ftlBlueprints + BLUEPRINTS_PER_JUMP,
                 jumpsCompleted = state.prestige.jumpsCompleted + 1,
                 archivedSystems = state.prestige.archivedSystems + archived
@@ -191,14 +187,62 @@ object ProgressionHandlers {
             )
         val nextSystem = DeterministicRng.generateStarSystem(nextSeed, nextPrestige.jumpsCompleted)
         val unlockedAchievements = state.achievements.unlockedIds + "ftl_pioneer"
+        val pendingChoice = !FtlPrestige.allPerksMaxed(state)
+        val bodiesWithHeadStart = addEarthBonusSlots(fresh.bodies, FtlPrestige.earthBonusSlots(state))
         events.add(SimEmittedEvent.FtlJumpCompleted(nextSystem.name, nextPrestige.jumpsCompleted))
         return fresh.copy(
             currentSystem = nextSystem,
+            bodies = bodiesWithHeadStart,
             prestige = nextPrestige,
             settings = state.settings,
             ftueStep = FtueStep.COMPLETE,
-            achievements = AchievementFlags(unlockedAchievements)
+            achievements = AchievementFlags(unlockedAchievements),
+            ftlBlueprintPerksUnlocked = state.ftlBlueprintPerksUnlocked,
+            pendingFtlPerkChoice = pendingChoice
         )
+    }
+
+    private fun handleSelectFtlPerk(
+        state: GameState,
+        event: SimInputEvent.SelectFtlPerk,
+        events: MutableList<SimEmittedEvent>
+    ): GameState {
+        if (!state.pendingFtlPerkChoice) {
+            events.add(SimEmittedEvent.ActionRejected(RejectionReason.NO_PENDING_FTL_PERK))
+            return state
+        }
+        val currentRank = FtlPrestige.rankOf(state, event.perkId)
+        if (currentRank >= event.perkId.maxRank) {
+            events.add(SimEmittedEvent.ActionRejected(RejectionReason.PERK_MAXED))
+            return state
+        }
+        val newRank = currentRank + 1
+        val updatedPerks = state.ftlBlueprintPerksUnlocked + (event.perkId to newRank)
+        var updatedState =
+            state.copy(
+                ftlBlueprintPerksUnlocked = updatedPerks,
+                pendingFtlPerkChoice = false
+            )
+        if (event.perkId == FtlBlueprintPerkId.ORBITAL_HEAD_START) {
+            updatedState =
+                updatedState.copy(
+                    bodies = addEarthBonusSlots(updatedState.bodies, FtlPrestige.HEAD_START_SLOTS_PER_RANK)
+                )
+        }
+        events.add(SimEmittedEvent.FtlPerkSelected(event.perkId, newRank))
+        return updatedState
+    }
+
+    private fun addEarthBonusSlots(
+        bodies: Map<BodyId, BodyState>,
+        bonusSlots: Int
+    ): Map<BodyId, BodyState> {
+        if (bonusSlots <= 0) return bodies
+        val earth = bodies.getValue(BodyId.EARTH)
+        val targetCount = (earth.slotCount + bonusSlots).coerceAtMost(Catalog.EARTH_ABSOLUTE_MAX_SLOTS)
+        if (targetCount <= earth.slotCount) return bodies
+        val extra = (earth.slotCount until targetCount).map { RingSlot(index = it) }
+        return bodies + (BodyId.EARTH to earth.copy(slotCount = targetCount, slots = earth.slots + extra))
     }
 
     private fun handleFtueZoomOut(state: GameState): GameState =

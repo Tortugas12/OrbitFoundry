@@ -39,12 +39,19 @@ object SaveCodec {
     /** Rejects well-formed JSON that would crash or corrupt the simulation later (hand-edited or damaged saves). */
     private fun findStructuralProblem(state: GameState): String? {
         val bodyProblem = BodyId.entries.firstNotNullOfOrNull { findBodyProblem(it, state.bodies[it]) }
-        val cargo = state.shuttles.map { it.amount } + state.routes.map { it.batchSize } + state.dyson.escrow.values
+        val cargo =
+            state.shuttles.map { it.amount } +
+                state.routes.map { it.batchSize } +
+                state.dyson.escrow.values +
+                state.retroEscrow.values
+        val badPerks = state.ftlBlueprintPerksUnlocked.any { (perk, rank) -> rank !in 1..perk.maxRank }
         return when {
             bodyProblem != null -> bodyProblem
             !cargo.all { isValidAmount(it) } -> "cargo amount out of range"
             !isValidAmount(state.simTimeSec) -> "simTimeSec out of range"
             state.dyson.totalSegments <= 0 || state.dyson.segmentsCompleted < 0 -> "Dyson segments out of range"
+            badPerks -> "FTL perk rank out of range"
+            state.scaledBaseStorageTier < 1 -> "storage tier out of range"
             else -> null
         }
     }
@@ -62,7 +69,8 @@ object SaveCodec {
             else -> null
         }
 
-    private fun slotRange(id: BodyId): IntRange = Catalog.bodyDef(id).let { it.initialSlots..it.maxSlots }
+    private fun slotRange(id: BodyId): IntRange =
+        Catalog.bodyDef(id).initialSlots..RetroRingSupport.absoluteMaxSlots(id)
 
     private fun isValidSlot(
         bodyId: BodyId,
@@ -87,8 +95,27 @@ object SaveCodec {
     ): JsonObject =
         when (schemaVersion) {
             GameState.CURRENT_SCHEMA_VERSION -> root
+            1 -> migrateV1ToV2(root)
             else -> throw SerializationException("Unsupported save schemaVersion: $schemaVersion")
         }
+
+    private fun migrateV1ToV2(root: JsonObject): JsonObject {
+        val bodiesObj = root["bodies"] as? JsonObject
+        val unlockedCount =
+            bodiesObj?.values
+                ?.count { entry ->
+                    ((entry as? JsonObject)?.get("unlocked") as? JsonPrimitive)?.content == "true"
+                }
+                ?.coerceAtLeast(1)
+                ?: 1
+        return JsonObject(
+            root +
+                mapOf(
+                    "schemaVersion" to JsonPrimitive(GameState.CURRENT_SCHEMA_VERSION),
+                    "scaledBaseStorageTier" to JsonPrimitive(unlockedCount)
+                )
+        )
+    }
 
     fun compareDominance(
         local: GameState,
@@ -109,19 +136,25 @@ object SaveCodec {
 
     /**
      * Stock is excluded because spending it is progress, not a divergence. An FTL jump resets the per-system values,
-     * so those count only between saves with the same number of jumps. Module levels can drop after a dismantle or
-     * swap; they stay in so that an unclear case asks the player instead of silently discarding a save.
+     * so those count only between saves with the same number of jumps. Relics and each perk and breakthrough count one
+     * by one, because two saves with equally many jumps can have chosen different perks. Module levels can drop after a
+     * dismantle or swap; they stay in so that an unclear case asks the player instead of silently discarding a save.
      */
     private fun progressVector(
         state: GameState,
         sameSystem: Boolean
     ): List<Double> {
         val totalPlayedSec = state.prestige.archivedSystems.sumOf { it.completedAtSimSec } + state.simTimeSec
-        val lifetime = listOf(state.prestige.jumpsCompleted.toDouble(), totalPlayedSec)
+        val prestige = state.prestige
+        val perkRanks = FtlBlueprintPerkId.entries.map { FtlPrestige.rankOf(state, it).toDouble() }
+        val lifetime =
+            listOf(prestige.jumpsCompleted.toDouble(), prestige.starChartRelics.toDouble(), totalPlayedSec) + perkRanks
         if (!sameSystem) return lifetime
         val unlockedBodies = state.bodies.values.count { it.unlocked }.toDouble()
         val moduleLevels = state.bodies.values.sumOf { body -> body.slots.sumOf { it.level } }.toDouble()
-        return lifetime + listOf(state.dyson.segmentsCompleted.toDouble(), unlockedBodies, moduleLevels)
+        val breakthroughs = RetroUpgradeId.entries.map { RetroUpgrades.progressFraction(state, it) }
+        return lifetime + breakthroughs +
+            listOf(state.dyson.segmentsCompleted.toDouble(), unlockedBodies, moduleLevels)
     }
 
     private fun isAheadAnywhere(

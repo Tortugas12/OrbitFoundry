@@ -6,8 +6,10 @@ object OrbitTestTags {
     const val BOTTOM_DOCK = "bottom_dock"
     const val ZOOM_TOGGLE_BTN = "zoom_toggle_btn"
     const val OVERDRIVE_BTN = "overdrive_btn"
+    const val NAV_BUILD_BTN = "nav_build_btn"
     const val NAV_ROUTES_BTN = "nav_routes_btn"
     const val NAV_TECH_BTN = "nav_tech_btn"
+    const val NAV_SOLAR_MAP_BTN = "nav_solar_map_btn"
     const val NAV_DYSON_BTN = "nav_dyson_btn"
     const val NAV_SETTINGS_BTN = "nav_settings_btn"
     const val PLANET_RING_VIEW = "planet_ring_view"
@@ -28,6 +30,9 @@ object OrbitTestTags {
     const val OVERLAY_CLOSE_BTN = "overlay_close_btn"
     const val OFFLINE_SUMMARY_CARD = "offline_summary_card"
     const val CLOUD_CONFLICT_DIALOG = "cloud_conflict_dialog"
+    const val BREAKTHROUGH_LIST = "breakthrough_list"
+    const val FTL_PERK_PICKER_DIALOG = "ftl_perk_picker_dialog"
+    const val RETRO_CUE_CHIP = "retro_cue_chip"
 
     fun slotChip(index: Int): String = "slot_chip_$index"
 

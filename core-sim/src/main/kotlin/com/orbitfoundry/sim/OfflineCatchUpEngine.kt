@@ -8,7 +8,8 @@ data class OfflineSummary(
     val resourceDeltas: Map<ResourceType, Double>,
     val dysonSegmentsGained: Int,
     val shuttlesDelivered: Int,
-    val milestonesReached: List<DysonMilestone> = emptyList()
+    val milestonesReached: List<DysonMilestone> = emptyList(),
+    val retroUpgradesUnlocked: List<RetroUpgradeId> = emptyList()
 )
 
 data class OfflineResult(
@@ -89,7 +90,8 @@ object OfflineCatchUpEngine {
                     resourceDeltas = deltas,
                     dysonSegmentsGained = current.dyson.segmentsCompleted - initialSegments,
                     shuttlesDelivered = shuttlesDelivered,
-                    milestonesReached = DysonMilestones.reachedBetween(state.dyson, current.dyson)
+                    milestonesReached = DysonMilestones.reachedBetween(state.dyson, current.dyson),
+                    retroUpgradesUnlocked = (current.retroUpgradesUnlocked - state.retroUpgradesUnlocked).sorted()
                 )
         )
     }

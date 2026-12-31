@@ -104,5 +104,7 @@ enum class RejectionReason {
     BOOST_NOT_READY,
     DYSON_INCOMPLETE,
     NO_LAUNCH_PAD,
-    INVALID_ROUTE
+    INVALID_ROUTE,
+    NO_PENDING_FTL_PERK,
+    PERK_MAXED
 }

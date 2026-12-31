@@ -21,6 +21,26 @@ class PacingTest {
     }
 
     @Test
+    fun claimingEveryBoostShuttleStillLeavesDaysOfPlay() {
+        for (sessions in listOf(1, 2, 4)) {
+            val player = CasualPlayer(seed = 42L, sessionsPerDay = sessions, claimsBoosts = true)
+            player.playUntilJumpReady(maxDays = 30)
+            val jumpDay = player.firstReachedDay.getValue("DYSON_100")
+            assertTrue("$sessions sessions a day took $jumpDay days", jumpDay in 5.0..14.5)
+        }
+    }
+
+    @Test
+    fun aClaimedBoostShuttleReturnsAfterTwentyMinutes() {
+        val waiting = SimulationEngine.createInitialState()
+        val ready = waiting.copy(overdrive = OverdriveState(boostShuttleReady = true))
+        var state = SimulationEngine.step(ready, 0.0, listOf(SimInputEvent.ClaimBoostShuttle)).state
+        repeat(19) { state = SimulationEngine.step(state, 60.0).state }
+        assertEquals(false, state.overdrive.boostShuttleReady)
+        assertEquals(true, SimulationEngine.step(state, 60.0).state.overdrive.boostShuttleReady)
+    }
+
+    @Test
     fun theMoonOpensInTheFirstHourAndNoStepTakesLongerThanThreeDays() {
         for (sessions in listOf(1, 2)) {
             val days = play(sessions)

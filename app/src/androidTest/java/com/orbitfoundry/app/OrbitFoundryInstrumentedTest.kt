@@ -106,6 +106,12 @@ class OrbitFoundryInstrumentedTest {
         composeRule.onNodeWithTag(OrbitTestTags.DYSON_MILESTONES).performScrollTo().assertIsDisplayed()
     }
 
+    @Test
+    fun techPanelListsTheBreakthroughs() {
+        composeRule.onNodeWithTag(OrbitTestTags.NAV_TECH_BTN).performClick()
+        composeRule.onNodeWithTag(OrbitTestTags.BREAKTHROUGH_LIST).performScrollTo().assertIsDisplayed()
+    }
+
     private fun closeInspectorIfModal() {
         val closeNodes = composeRule.onAllNodes(hasTestTag(OrbitTestTags.OVERLAY_CLOSE_BTN))
         if (closeNodes.fetchSemanticsNodes().isNotEmpty()) {
