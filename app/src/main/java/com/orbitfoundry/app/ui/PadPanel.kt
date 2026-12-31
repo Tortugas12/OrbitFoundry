@@ -64,7 +64,7 @@ internal fun PadPanel(
     onAction: (SimInputEvent) -> Unit,
     onMove: () -> Unit,
     onOpenShipping: () -> Unit,
-    onClose: () -> Unit
+    exits: MenuExits
 ) {
     val type = pad.activeType
     val districtId = Districts.districtOf(body.id, pad.index)
@@ -88,7 +88,7 @@ internal fun PadPanel(
                 stringResource(R.string.building_level, buildingName(pad), pad.level)
             }
         val place = districtId?.let { stringResource(districtNameRes(it)) }
-        PanelHeader(title, place, OrbitTestTags.PANEL_CLOSE_BTN, onClose)
+        PanelHeader(title, place, OrbitTestTags.PANEL_CLOSE_BTN, exits)
         budget.districts[districtId]?.let {
             val next = shownEffect?.temperature?.get(districtId)?.after
             DistrictThermometer(it, state.settings.temperatureUnit, next = next)

@@ -55,14 +55,21 @@ internal fun pushSelectedDistrict(viewModel: OrbitViewModel) {
     viewModel.dispatch(SimInputEvent.TriggerOverdrive(district))
 }
 
-/** Closes the front-most panel, then the selection, then leaves the tab, then zooms out. Returns false when nothing is left. */
+/**
+ * One step back: to the menu that the front-most one was opened from, or else it closes. After the menus come the tab
+ * and the close-up view. Returns false when nothing is left.
+ */
 internal fun stepBack(viewModel: OrbitViewModel): Boolean {
     val state = viewModel.uiState.value
     when {
+        state.overlayBehind != ActiveOverlay.NONE -> viewModel.openOverlay(state.overlayBehind)
         state.activeOverlay != ActiveOverlay.NONE -> viewModel.dismissOverlay()
         state.movingFromPad != null -> viewModel.navigation.cancelMove()
         state.hasSelection -> viewModel.navigation.clearSelection()
-        state.tab != GameTab.FACTORY -> viewModel.navigation.selectTab(GameTab.FACTORY)
+        state.tab != GameTab.FACTORY -> {
+            viewModel.navigation.selectTab(GameTab.FACTORY)
+            state.padBehind?.let { viewModel.navigation.selectPad(it) }
+        }
         state.isZoomedIn -> viewModel.navigation.showOverview()
         else -> return false
     }

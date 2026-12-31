@@ -5,8 +5,10 @@ import com.orbitfoundry.app.audio.HapticCue
 import com.orbitfoundry.app.audio.HapticsPlayer
 import com.orbitfoundry.app.audio.SoundCue
 import com.orbitfoundry.app.audio.SoundPlayer
+import com.orbitfoundry.app.ui.stepBack
 import com.orbitfoundry.app.viewmodel.ActiveOverlay
 import com.orbitfoundry.app.viewmodel.ClockProvider
+import com.orbitfoundry.app.viewmodel.GameTab
 import com.orbitfoundry.app.viewmodel.OrbitViewModel
 import com.orbitfoundry.app.viewmodel.SaveNotice
 import com.orbitfoundry.app.viewmodel.StatusMessage
@@ -20,8 +22,11 @@ import com.orbitfoundry.platform.persistence.SaveWriteResult
 import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.DistrictId
 import com.orbitfoundry.sim.GameState
+import com.orbitfoundry.sim.JourneyState
 import com.orbitfoundry.sim.ModuleType
 import com.orbitfoundry.sim.NumberFormatMode
+import com.orbitfoundry.sim.ProjectId
+import com.orbitfoundry.sim.ProjectState
 import com.orbitfoundry.sim.SaveCodec
 import com.orbitfoundry.sim.SettingsState
 import com.orbitfoundry.sim.SimInputEvent
@@ -421,6 +426,35 @@ class OrbitViewModelTest {
             assertNull(typeAt(1))
             assertNull(vm.uiState.value.movingFromPad)
             assertEquals("the building stays selected", 3, vm.uiState.value.selectedPad)
+        }
+
+    @Test
+    fun goingBackLeadsToTheMenuBefore() =
+        runTest {
+            val journey = JourneyState(mapOf(ProjectId.BETTER_DRILLING to ProjectState(0)))
+            val vm = viewModel(FakeSaveStore(saved = builtState().copy(journey = journey)))
+            advanceUntilIdle()
+            vm.dismissOverlay()
+
+            fun shown() = vm.uiState.value.activeOverlay
+            vm.openOverlay(ActiveOverlay.SETTINGS)
+            vm.openOverlay(ActiveOverlay.CREW_LOG)
+            assertTrue(stepBack(vm))
+            assertEquals(ActiveOverlay.SETTINGS, shown())
+            assertTrue(stepBack(vm))
+            assertEquals(ActiveOverlay.NONE, shown())
+
+            vm.openOverlay(ActiveOverlay.CREW_LOG)
+            stepBack(vm)
+            assertEquals("nothing was behind it", ActiveOverlay.NONE, shown())
+
+            vm.navigation.selectPad(1)
+            vm.navigation.selectTab(GameTab.RESEARCH, fromPad = 1)
+            stepBack(vm)
+            assertEquals(GameTab.FACTORY, vm.uiState.value.tab)
+            assertEquals(1, vm.uiState.value.selectedPad)
+            stepBack(vm)
+            assertNull(vm.uiState.value.selectedPad)
         }
 
     @Test

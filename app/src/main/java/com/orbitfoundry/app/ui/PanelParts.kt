@@ -9,9 +9,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -19,8 +21,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.orbitfoundry.app.R
 import com.orbitfoundry.sim.ActionEffect
@@ -38,26 +44,59 @@ import com.orbitfoundry.ui.components.PowerReading
 import com.orbitfoundry.ui.theme.LocalOrbitColors
 import kotlin.math.ceil
 
+/** The ways out of a menu. */
+internal class MenuExits(
+    /** One step: to the menu this one was opened from, if there is one. */
+    val onBack: () -> Unit,
+    val onClose: () -> Unit
+)
+
+/** Lets the empty edge of a button reach into the margin beside it, so that its picture lines up with the rest. */
+private fun Modifier.pulledLeft(by: Dp) =
+    layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        val shift = by.roundToPx()
+        layout(placeable.width - shift, placeable.height) { placeable.placeRelative(-shift, 0) }
+    }
+
+@Composable
+internal fun BackButton(
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val label = stringResource(R.string.action_back)
+    IconButton(
+        onClick = onBack,
+        modifier = modifier.testTag(OrbitTestTags.BACK_BTN).semantics { contentDescription = label }
+    ) {
+        BackIcon()
+    }
+}
+
 @Composable
 internal fun PanelHeader(
     title: String,
     subtitle: String?,
     closeTag: String,
-    onClose: () -> Unit
+    exits: MenuExits
 ) {
     val tokens = LocalOrbitColors.current
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
+        BackButton(exits.onBack, Modifier.pulledLeft(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(text = title, style = MaterialTheme.typography.titleLarge, color = tokens.onSurface)
             if (subtitle != null) {
                 Text(text = subtitle, style = MaterialTheme.typography.labelSmall, color = tokens.onSurfaceMuted)
             }
         }
-        TextButton(onClick = onClose, modifier = Modifier.testTag(closeTag)) {
+        TextButton(
+            onClick = exits.onClose,
+            contentPadding = PaddingValues(horizontal = 4.dp),
+            modifier = Modifier.widthIn(min = 44.dp).testTag(closeTag)
+        ) {
             Text(
                 text = stringResource(R.string.action_close),
                 style = MaterialTheme.typography.labelMedium,
@@ -70,8 +109,8 @@ internal fun PanelHeader(
 @Composable
 internal fun OverlayHeader(
     title: String,
-    onClose: () -> Unit
-) = PanelHeader(title = title, subtitle = null, closeTag = OrbitTestTags.OVERLAY_CLOSE_BTN, onClose = onClose)
+    exits: MenuExits
+) = PanelHeader(title = title, subtitle = null, closeTag = OrbitTestTags.OVERLAY_CLOSE_BTN, exits = exits)
 
 /** A button that says what it costs. Whatever is short stands out and says how much is missing. */
 @Composable

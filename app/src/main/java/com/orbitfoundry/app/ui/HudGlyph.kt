@@ -74,3 +74,18 @@ internal fun HeatIcon(modifier: Modifier = Modifier) {
         drawLine(HeatRed, Offset(middle, size.height * 0.36f), bulb, tube * 0.6f, StrokeCap.Round)
     }
 }
+
+/** An arrow to the left. */
+@Composable
+internal fun BackIcon(modifier: Modifier = Modifier) {
+    val color = LocalOrbitColors.current.primaryAccent
+    Canvas(modifier = modifier.size(20.dp)) {
+        val line = 2.4.dp.toPx()
+        val middle = size.height / 2f
+        val tip = Offset(size.width * 0.12f, middle)
+        val reach = size.width * 0.32f
+        drawLine(color, tip, Offset(size.width * 0.9f, middle), line, StrokeCap.Round)
+        drawLine(color, tip, tip + Offset(reach, -reach), line, StrokeCap.Round)
+        drawLine(color, tip, tip + Offset(reach, reach), line, StrokeCap.Round)
+    }
+}

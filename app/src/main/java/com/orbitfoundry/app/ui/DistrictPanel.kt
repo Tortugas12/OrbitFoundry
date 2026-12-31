@@ -32,7 +32,7 @@ internal fun DistrictPanel(
     districtId: DistrictId,
     onOpen: () -> Unit,
     onOverdrive: () -> Unit,
-    onClose: () -> Unit
+    exits: MenuExits
 ) {
     val tokens = LocalOrbitColors.current
     val def = Districts.def(districtId)
@@ -52,7 +52,7 @@ internal fun DistrictPanel(
             } else {
                 stringResource(R.string.district_pads, def.padCount)
             }
-        PanelHeader(stringResource(districtNameRes(districtId)), pads, OrbitTestTags.PANEL_CLOSE_BTN, onClose)
+        PanelHeader(stringResource(districtNameRes(districtId)), pads, OrbitTestTags.PANEL_CLOSE_BTN, exits)
         Text(
             text = stringResource(districtDescRes(districtId)),
             style = MaterialTheme.typography.bodyMedium,

@@ -153,6 +153,9 @@ Factories leave enough stock in place to afford the next level of whatever makes
 
 - The scene fills the window. A panel opens only for a selected pad or district: beside the scene from 600 dp, below it
   on phones.
+- A tap on empty space closes the open menu: beside a panel or beside a card such as Settings. A district's sign still
+  opens it then. Every menu and tab has a back arrow, which goes one step back like Esc and the back gesture: to the
+  menu it was opened from, or else it closes.
 - The game draws the ground and the pads itself (`core-ui/.../scene`), so they fit every window. The camera cannot show
   past the edge of the scene.
 - On Earth one hour of play is one day (`GameClock`). The sky, the light and the lamps follow it in every theme, and a

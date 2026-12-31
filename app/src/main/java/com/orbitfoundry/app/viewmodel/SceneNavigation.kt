@@ -79,10 +79,14 @@ class SceneNavigation internal constructor(
         uiState.update { it.copy(isZoomedIn = zoomedIn) }
     }
 
-    fun selectTab(tab: GameTab) {
+    /** [fromPad] is the building whose menu led there. */
+    fun selectTab(
+        tab: GameTab,
+        fromPad: Int? = null
+    ) {
         savedStateHandle[KEY_TAB] = tab.name
         clearSelection()
-        uiState.update { it.copy(selectedTab = tab) }
+        uiState.update { it.copy(selectedTab = tab, padBehind = fromPad) }
     }
 
     fun selectEntry(entry: TabEntry) {

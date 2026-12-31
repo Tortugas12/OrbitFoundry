@@ -180,8 +180,11 @@ class OrbitFoundryInstrumentedTest {
         composeRule.onNodeWithTag(OrbitTestTags.CREW_SWITCH).assertIsOff().performClick()
         tapInPanel(OrbitTestTags.CREW_LOG_BTN)
         composeRule.onNodeWithTag(OrbitTestTags.CREW_LOG).assertIsDisplayed()
-        composeRule.onNodeWithTag(OrbitTestTags.OVERLAY_CLOSE_BTN).performClick()
+        composeRule.onNodeWithTag(OrbitTestTags.BACK_BTN).performClick()
         composeRule.onNodeWithTag(OrbitTestTags.CREW_LOG).assertDoesNotExist()
+        composeRule.onNodeWithTag(OrbitTestTags.SETTINGS_PANEL).assertIsDisplayed()
+        composeRule.onNodeWithTag(OrbitTestTags.BACK_BTN).performClick()
+        composeRule.onNodeWithTag(OrbitTestTags.SETTINGS_PANEL).assertDoesNotExist()
     }
 
     @Test

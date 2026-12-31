@@ -2,6 +2,7 @@ package com.orbitfoundry.app.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -52,6 +53,7 @@ internal fun SolarSystemScreen(
     here: BodyId,
     onAction: (SimInputEvent) -> Unit,
     onTravel: (BodyId) -> Unit,
+    onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalOrbitColors.current
@@ -68,13 +70,13 @@ internal fun SolarSystemScreen(
         if (WindowLayout.forWidth(maxWidth) == WindowLayout.SIDE_PANEL) {
             val side = WindowLayout.sidePanelWidth(maxWidth)
             Row(modifier = Modifier.fillMaxSize()) {
-                SolarMap(state, Modifier.weight(1f).fillMaxHeight())
+                SolarMap(state, onBack, Modifier.weight(1f).fillMaxHeight())
                 card(Modifier.width(side))
             }
         } else {
             val cardHeight = maxHeight * CARD_SHARE
             Column(modifier = Modifier.fillMaxSize()) {
-                SolarMap(state, Modifier.weight(1f).fillMaxWidth())
+                SolarMap(state, onBack, Modifier.weight(1f).fillMaxWidth())
                 card(Modifier.heightIn(max = cardHeight))
             }
         }
@@ -84,6 +86,7 @@ internal fun SolarSystemScreen(
 @Composable
 private fun SolarMap(
     state: GameState,
+    onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalOrbitColors.current
@@ -115,12 +118,18 @@ private fun SolarMap(
                 drawText(text, color, Offset(x, spot.y))
             }
         }
-        Text(
-            text = stringResource(R.string.solar_title),
-            style = MaterialTheme.typography.titleLarge,
-            color = tokens.onBackground,
-            modifier = Modifier.align(Alignment.TopStart).padding(14.dp)
-        )
+        Row(
+            modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            BackButton(onBack)
+            Text(
+                text = stringResource(R.string.solar_title),
+                style = MaterialTheme.typography.titleLarge,
+                color = tokens.onBackground
+            )
+        }
     }
 }
 

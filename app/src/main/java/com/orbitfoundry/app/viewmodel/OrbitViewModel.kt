@@ -166,7 +166,10 @@ class OrbitViewModel(
 
     fun openOverlay(overlay: ActiveOverlay) {
         savedStateHandle[KEY_OVERLAY] = overlay.name
-        _uiState.update { it.copy(activeOverlay = overlay) }
+        _uiState.update {
+            val isInside = overlay == ActiveOverlay.CREW_LOG && it.activeOverlay == ActiveOverlay.SETTINGS
+            it.copy(activeOverlay = overlay, overlayBehind = if (isInside) it.activeOverlay else ActiveOverlay.NONE)
+        }
     }
 
     fun dismissOverlay() {
@@ -179,6 +182,7 @@ class OrbitViewModel(
         _uiState.update {
             it.copy(
                 activeOverlay = ActiveOverlay.NONE,
+                overlayBehind = ActiveOverlay.NONE,
                 offlineSummary = null,
                 conflictState = null,
                 saveNotice = null

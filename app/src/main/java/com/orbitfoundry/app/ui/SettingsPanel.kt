@@ -35,7 +35,7 @@ import com.orbitfoundry.sim.ThemeId
 import com.orbitfoundry.ui.theme.LocalOrbitColors
 
 @Composable
-fun SettingsPanel(
+internal fun SettingsPanel(
     settings: SettingsState,
     signInState: GamesSignInState,
     onUpdateSettings: (SettingsState) -> Unit,
@@ -43,7 +43,7 @@ fun SettingsPanel(
     onImportJson: () -> Unit,
     onCloudSync: () -> Unit,
     onOpenCrewLog: () -> Unit,
-    onClose: () -> Unit,
+    exits: MenuExits,
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalOrbitColors.current
@@ -59,7 +59,7 @@ fun SettingsPanel(
                 .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        OverlayHeader(title = stringResource(R.string.settings_title), onClose = onClose)
+        OverlayHeader(title = stringResource(R.string.settings_title), exits = exits)
         DisplaySections(settings = settings, onUpdateSettings = onUpdateSettings)
         AudioHapticsSection(settings = settings, onUpdateSettings = onUpdateSettings)
         CrewSection(settings, onUpdateSettings, onOpenCrewLog)

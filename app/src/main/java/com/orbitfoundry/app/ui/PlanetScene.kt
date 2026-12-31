@@ -59,6 +59,8 @@ internal class SceneActions(
     /** Null for the common silo. */
     val onQuickUpgrade: (Int?) -> Unit,
     val onSky: () -> Unit,
+    /** A tap beside everything while a menu is open. */
+    val onOutside: () -> Unit,
     val onProject: () -> Unit,
     val onLaunchShown: () -> Unit,
     val onZoomedIn: (Boolean) -> Unit
@@ -146,20 +148,24 @@ internal fun PlanetScene(
     }
 }
 
-private fun SceneActions.hit(
+/** While a menu is open, the ground of a district is empty space like any other. Its sign still opens it. */
+internal fun SceneActions.hit(
     layout: SceneLayout,
     view: SceneView,
     point: Offset,
     scale: Float
 ) {
     val pad = SceneGeometry.padAt(layout, point, scale)
-    val district = SceneGeometry.districtAt(layout, point)
+    val hasMenu = view.selectedPad != null || view.selectedDistrict != null || view.isSiloSelected
+    val district =
+        SceneGeometry.districtAt(layout, point)?.takeIf { !hasMenu || SceneGeometry.isSignAt(layout.plot(it), point) }
     when {
         pad != null -> onPad(pad)
         SceneGeometry.isSiloAt(layout, point) -> onSilo()
         district != null -> onDistrict(district)
         view.site != null && layout.site.contains(point) -> onProject()
         point.y < layout.horizonY -> onSky()
+        hasMenu -> onOutside()
     }
 }
 

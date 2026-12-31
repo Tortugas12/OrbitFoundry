@@ -201,6 +201,7 @@ private fun AdaptiveGameScaffold(
                                 here = uiState.selectedBody,
                                 onAction = viewModel::dispatch,
                                 onTravel = viewModel.navigation::travelTo,
+                                onBack = { stepBack(viewModel) },
                                 modifier = area
                             )
                         GameTab.RESEARCH ->
@@ -208,6 +209,7 @@ private fun AdaptiveGameScaffold(
                                 state = uiState.gameState,
                                 onAction = viewModel::dispatch,
                                 onOpenCrewLog = { viewModel.openOverlay(ActiveOverlay.CREW_LOG) },
+                                onBack = { stepBack(viewModel) },
                                 modifier = area
                             )
                     }
@@ -325,6 +327,7 @@ private fun sceneActions(
         viewModel.navigation.clearSelection()
         viewModel.navigation.showOverview()
     },
+    onOutside = viewModel.navigation::clearSelection,
     onProject = { viewModel.navigation.selectTab(GameTab.RESEARCH) },
     onLaunchShown = viewModel::launchShown,
     onZoomedIn = viewModel.navigation::setZoomedIn
@@ -430,6 +433,7 @@ private fun SelectionPanel(
     val body = state.body(uiState.selectedBody)
     val pad = uiState.selectedPad?.let { body.pads.getOrNull(it) }
     val district = uiState.selectedDistrict
+    val exits = MenuExits(onBack = { stepBack(viewModel) }, onClose = viewModel.navigation::clearSelection)
     Box(
         modifier =
             modifier
@@ -446,8 +450,8 @@ private fun SelectionPanel(
                 suggested = topic?.let { PillLogic.suggestedBuild(it) },
                 onAction = viewModel::dispatch,
                 onMove = { viewModel.navigation.startMove(pad.index) },
-                onOpenShipping = { viewModel.navigation.selectTab(GameTab.SOLAR_SYSTEM) },
-                onClose = viewModel.navigation::clearSelection
+                onOpenShipping = { viewModel.navigation.selectTab(GameTab.SOLAR_SYSTEM, fromPad = pad.index) },
+                exits = exits
             )
         } else if (district != null) {
             DistrictPanel(
@@ -456,10 +460,10 @@ private fun SelectionPanel(
                 districtId = district,
                 onOpen = { viewModel.dispatch(SimInputEvent.OpenDistrict(district)) },
                 onOverdrive = { viewModel.dispatch(SimInputEvent.TriggerOverdrive(district)) },
-                onClose = viewModel.navigation::clearSelection
+                exits = exits
             )
         } else {
-            SiloPanel(state, body, viewModel::dispatch, viewModel.navigation::clearSelection)
+            SiloPanel(state, body, viewModel::dispatch, exits)
         }
     }
 }
@@ -472,6 +476,7 @@ private fun ActiveOverlayHost(
     onImportJson: () -> Unit
 ) {
     val dismiss = viewModel::dismissOverlay
+    val exits = MenuExits(onBack = { stepBack(viewModel) }, onClose = dismiss)
     OverlayBackdrop(onDismiss = dismiss) {
         when (uiState.activeOverlay) {
             ActiveOverlay.SETTINGS ->
@@ -483,9 +488,9 @@ private fun ActiveOverlayHost(
                     onImportJson = onImportJson,
                     onCloudSync = { viewModel.syncCloudSave() },
                     onOpenCrewLog = { viewModel.openOverlay(ActiveOverlay.CREW_LOG) },
-                    onClose = dismiss
+                    exits = exits
                 )
-            ActiveOverlay.CREW_LOG -> CrewLogPanel(uiState.gameState.crew, onClose = dismiss)
+            ActiveOverlay.CREW_LOG -> CrewLogPanel(uiState.gameState.crew, exits)
             ActiveOverlay.OFFLINE_SUMMARY ->
                 uiState.offlineSummary?.let { summary ->
                     OfflineSummaryCard(

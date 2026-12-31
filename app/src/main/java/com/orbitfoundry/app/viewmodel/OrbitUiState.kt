@@ -119,6 +119,8 @@ data class OrbitUiState(
     /** Counts up each time the view should go back to the whole planet. */
     val overviewRequests: Int = 0,
     val activeOverlay: ActiveOverlay = ActiveOverlay.NONE,
+    /** The menu that [activeOverlay] was opened from, if any. Going back leads there. */
+    val overlayBehind: ActiveOverlay = ActiveOverlay.NONE,
     val saveNotice: SaveNotice? = null,
     val offlineSummary: OfflineSummary? = null,
     val conflictState: CloudConflictState? = null,
@@ -126,6 +128,8 @@ data class OrbitUiState(
     val statusMessage: StatusMessage? = null,
     val lastCatch: SupplyCatch? = null,
     val selectedTab: GameTab = GameTab.FACTORY,
+    /** The building whose menu led to [selectedTab], if any. Going back leads there. */
+    val padBehind: Int? = null,
     val launch: LaunchInProgress? = null,
     val voyage: Voyage? = null,
     /** Said just now and not shown yet, oldest first. */

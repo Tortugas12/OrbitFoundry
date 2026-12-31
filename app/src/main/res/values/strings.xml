@@ -118,6 +118,7 @@
   <string name="action_overdrive_active">Boosted %1$s</string>
   <string name="action_overdrive_cd">Cooldown %1$s</string>
   <string name="action_close">Close</string>
+  <string name="action_back">Back</string>
 
   <!-- Supply shuttle -->
   <string name="supply_common">Supply shuttle. Catch it for a small gift</string>

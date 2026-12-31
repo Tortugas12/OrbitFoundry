@@ -27,6 +27,7 @@ object OrbitTestTags {
     const val PAD_PANEL = "pad_panel"
     const val BUILDING_NOW = "building_now"
     const val DISTRICT_PANEL = "district_panel"
+    const val BACK_BTN = "back_btn"
     const val PANEL_CLOSE_BTN = "panel_close_btn"
     const val OPEN_DISTRICT_BTN = "open_district_btn"
     const val UPGRADE_BTN = "upgrade_btn"
