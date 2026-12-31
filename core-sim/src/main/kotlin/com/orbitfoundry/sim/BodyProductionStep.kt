@@ -66,7 +66,7 @@ object BodyProductionStep {
         if (!body.unlocked) return emptyMap()
         val budget = ThrottleCalculator.computeBodyBudget(body, state)
         val busy = mutableMapOf<Int, Double>()
-        advanceBody(body, state, deltaSec = 1.0) { pad, share -> busy[pad] = share }
+        advanceBody(body, state, deltaSec = 1.0) { job, done -> busy[job.pad.index] = done / job.work }
         return body.builtPads().associate { pad ->
             val def = Evolutions.workingDef(pad) ?: return@associate pad.index to 0.0
             val district = Districts.districtOf(body.id, pad.index)
@@ -79,6 +79,20 @@ object BodyProductionStep {
                     else -> speed * (busy[pad.index] ?: 0.0)
                 }
         }
+    }
+
+    /** What every building really makes and uses per second right now. */
+    fun workloads(
+        body: BodyState,
+        state: GameState
+    ): List<Workload> {
+        if (!body.unlocked) return emptyList()
+        val loads = mutableListOf<Workload>()
+        advanceBody(body, state, deltaSec = 1.0) { job, done ->
+            val made = job.def.outputsPerSec.mapValues { (_, rate) -> rate * done * job.boost }
+            loads += Workload(job.pad.index, made, job.def.inputsPerSec.mapValues { (_, rate) -> rate * done })
+        }
+        return loads
     }
 
     private fun coolingShare(district: DistrictBudget?): Double =
@@ -125,8 +139,9 @@ object BodyProductionStep {
     }
 
     /**
-     * From the last stage back to the first, so each one knows how much the next will take. A factory whose product
-     * finds no room waits and uses nothing up. Makers of the same thing slow down together.
+     * From the last stage back to the first, so each one knows how much the next will take. Without any room in the
+     * silo a factory makes just what the next one takes. If nobody takes it, it waits and uses nothing up. Makers of
+     * the same thing slow down together.
      */
     private fun limitToRoom(
         body: BodyState,
@@ -139,11 +154,7 @@ object BodyProductionStep {
                     val space = CommonSilo.spaceFor(body.silo, resource)
                     val room = space - body.stock(resource) + (taken[resource] ?: 0.0)
                     val made = jobs.sumOf { it.made(resource) }
-                    when {
-                        space <= 0.0 -> 0.0
-                        made <= 0.0 -> 1.0
-                        else -> (room / made).coerceIn(0.0, 1.0)
-                    }
+                    if (made <= 0.0) 1.0 else (room / made).coerceIn(0.0, 1.0)
                 }
             for (job in jobs) {
                 job.wanted = job.work * (job.def.outputsPerSec.keys.maxOfOrNull { open.getValue(it) } ?: 1.0)
@@ -154,12 +165,12 @@ object BodyProductionStep {
         }
     }
 
-    /** [onRun] is told which share of what it could do each building really did. */
+    /** [onRun] is told how much work each building really got done. */
     private fun advanceBody(
         body: BodyState,
         state: GameState,
         deltaSec: Double,
-        onRun: (padIndex: Int, share: Double) -> Unit = { _, _ -> }
+        onRun: (job: Job, done: Double) -> Unit = { _, _ -> }
     ): BodyState {
         val stages = jobsOf(body, state, deltaSec)
         limitToRoom(body, stages)
@@ -175,7 +186,7 @@ object BodyProductionStep {
             }
             for (job in jobs) {
                 val done = run(job, pool, held)
-                onRun(job.pad.index, if (job.work > 0.0) done / job.work else 0.0)
+                if (job.work > 0.0) onRun(job, done)
             }
         }
         // Production never fills past the space there is, but stock already above it (a refund) is kept.

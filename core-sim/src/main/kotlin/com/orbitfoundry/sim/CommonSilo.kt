@@ -1,6 +1,7 @@
 package com.orbitfoundry.sim
 
 import kotlinx.serialization.Serializable
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.pow
 
@@ -91,6 +92,13 @@ object CommonSilo {
             .filterValues { it >= 1.0 }
     }
 
+    /** Whether so much would be lost that the player wants to be asked first. */
+    fun isWorthAsking(
+        body: BodyState,
+        shares: Map<ResourceType, Double>,
+        warning: LossWarning
+    ): Boolean = lostWith(body, shares).values.sum() > capacity(body.silo) * warning.share
+
     /** Gives a planet from an older save its silo, with at least the space it had before. */
     fun moveIn(body: BodyState): BodyState {
         val made = body.builtPads().flatMap { Evolutions.workingDef(it)?.outputsPerSec?.keys.orEmpty() }
@@ -109,6 +117,18 @@ object CommonSilo {
         return ceil(exact / CAPACITY_STEP - SHARE_TOLERANCE) * CAPACITY_STEP
     }
 
+    /** All of the space always belongs to someone. */
     internal fun isValidSplit(shares: Map<ResourceType, Double>): Boolean =
-        shares.values.all { it in 0.0..1.0 } && shares.values.sum() <= 1.0 + SHARE_TOLERANCE
+        shares.values.all { it in 0.0..1.0 } && abs(shares.values.sum() - 1.0) <= SHARE_TOLERANCE
+
+    /** Space could once be left to nobody. It goes to the resources in step with what they have. */
+    internal fun useAll(silo: SiloState): SiloState {
+        val used = silo.shares.values.sum()
+        return when {
+            silo.shares.isEmpty() -> silo.copy(shares = evenShares(firstResources))
+            used >= 1.0 - SHARE_TOLERANCE -> silo
+            used <= SHARE_TOLERANCE -> silo.copy(shares = evenShares(silo.known))
+            else -> silo.copy(shares = silo.shares.mapValues { (_, share) -> share / used })
+        }
+    }
 }

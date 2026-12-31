@@ -86,7 +86,8 @@ private fun HeatMeter(
     districtId: DistrictId
 ) {
     val tokens = LocalOrbitColors.current
-    val budget = ThrottleCalculator.computeBodyBudget(body, state).districts[districtId] ?: return
+    val planet = ThrottleCalculator.computeBodyBudget(body, state)
+    val budget = planet.districts[districtId] ?: return
     DistrictThermometer(budget, state.settings.temperatureUnit)
     Text(
         text =
@@ -98,6 +99,7 @@ private fun HeatMeter(
         style = MaterialTheme.typography.labelMedium,
         color = tokens.onSurfaceMuted
     )
+    PlanetPower(planet, state.settings.numberFormatMode)
 }
 
 @Composable

@@ -86,7 +86,8 @@ data class SettingsState(
     val temperatureUnit: TemperatureUnit = TemperatureUnit.FAHRENHEIT,
     val displaySize: DisplaySize = DisplaySize.MEDIUM,
     /** Off keeps the crew quiet. What they say still goes into the log. */
-    val crewSpeaks: Boolean = true
+    val crewSpeaks: Boolean = true,
+    val lossWarning: LossWarning = LossWarning.TINY
 )
 
 @Serializable

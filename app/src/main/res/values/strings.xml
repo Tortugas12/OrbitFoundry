@@ -66,16 +66,19 @@
 
   <!-- Common silo -->
   <string name="silo_name">Common Silo</string>
-  <string name="silo_desc">Everything that is made comes here first. You decide how much room each resource gets.</string>
+  <string name="silo_desc">Keeps whatever isn\'t used right away. You decide how much room each resource gets.</string>
   <string name="silo_capacity">Room for %1$s</string>
-  <string name="silo_unused">Not used: %1$s</string>
-  <string name="silo_stock">%1$s of %2$s</string>
+  <string name="silo_held">%1$s, %2$s</string>
+  <string name="silo_space">%1$s of %2$s, %3$d%%</string>
   <string name="silo_slider">Space for %1$s</string>
   <string name="silo_even">Split evenly</string>
+  <string name="silo_lock">Lock the space for %1$s</string>
+  <string name="silo_confirm">Confirm</string>
+  <string name="silo_cancel">Cancel</string>
   <string name="silo_loss_title">Not everything fits</string>
   <string name="silo_loss">You will lose %1$s.</string>
   <string name="silo_loss_confirm">Change anyway</string>
-  <string name="silo_loss_cancel">Keep as it was</string>
+  <string name="silo_loss_cancel">Go back</string>
 
   <!-- Goal pill -->
   <string name="goal_build">Build your first %1$s</string>
@@ -128,8 +131,6 @@
   <string name="cost_short">%1$s %2$s (need %3$s more)</string>
   <string name="action_build">Build</string>
   <string name="effect_storage">space</string>
-  <string name="effect_planet_speed">Whole planet: %1$s → %2$s speed</string>
-  <string name="effect_district_speed">%1$s: %2$s → %3$s speed</string>
   <string name="build_best_here">Best here, +%1$s</string>
   <string name="build_others">Also possible here</string>
   <string name="tag_suggested">Helps your goal</string>
@@ -138,6 +139,17 @@
   <string name="speed_full">Running at full speed</string>
   <string name="speed_hot">Running at %1$s: this district is too hot</string>
   <string name="speed_low_power">Running at %1$s: not enough power</string>
+  <string name="speed_no_materials">Slowed down: not enough materials</string>
+  <string name="speed_no_space">Slowed down: no space left for its product</string>
+  <string name="now_title">Right now</string>
+  <string name="now_and_next">Right now → level %1$d</string>
+  <string name="now_makes">Makes</string>
+  <string name="now_uses">Uses</string>
+  <string name="now_heat">Heat in this district</string>
+  <string name="now_planet_speed">Speed of the whole planet</string>
+  <string name="now_district_speed">Speed of %1$s</string>
+  <string name="now_arrow">\u0020→\u0020</string>
+  <string name="now_rate">%1$s/s</string>
   <string name="max_level">Highest level reached</string>
   <string name="action_upgrade">Upgrade to level %1$d</string>
   <string name="action_move">Move</string>
@@ -339,6 +351,13 @@
   <string name="size_small">Small</string>
   <string name="size_medium">Medium</string>
   <string name="size_large">Large</string>
+  <string name="settings_loss_warning">Warn Before Losing Goods</string>
+  <string name="settings_loss_warning_note">When you change the space in the silo. Percent of the whole silo.</string>
+  <string name="loss_always">Always</string>
+  <string name="loss_tiny">Over 0.1%</string>
+  <string name="loss_small">Over 1%</string>
+  <string name="loss_large">Over 5%</string>
+  <string name="loss_never">Never</string>
   <string name="settings_audio_haptics">Audio &amp; Haptics</string>
   <string name="settings_sfx_mute">Mute Synthesized SFX</string>
   <string name="settings_haptics_mute">Mute Haptics</string>

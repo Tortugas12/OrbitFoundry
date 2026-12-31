@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import com.orbitfoundry.app.R
 import com.orbitfoundry.platform.gpgs.GamesSignInState
 import com.orbitfoundry.sim.DisplaySize
+import com.orbitfoundry.sim.LossWarning
 import com.orbitfoundry.sim.NumberFormatMode
 import com.orbitfoundry.sim.SettingsState
 import com.orbitfoundry.sim.TemperatureUnit
@@ -112,7 +113,7 @@ private fun DisplaySections(
         options = ThemeId.entries,
         selected = settings.themeId,
         nameOf = { stringResource(themeNameRes(it)) },
-        tagOf = { OrbitTestTags.themeButton(it.name) },
+        tagOf = { OrbitTestTags.settingButton(it) },
         onPick = { onUpdateSettings(settings.copy(themeId = it)) }
     )
     ChoiceSection(
@@ -120,7 +121,7 @@ private fun DisplaySections(
         options = DisplaySize.entries,
         selected = settings.displaySize,
         nameOf = { stringResource(displaySizeRes(it)) },
-        tagOf = { OrbitTestTags.sizeButton(it.name) },
+        tagOf = { OrbitTestTags.settingButton(it) },
         onPick = { onUpdateSettings(settings.copy(displaySize = it)) }
     )
     ChoiceSection(
@@ -128,7 +129,7 @@ private fun DisplaySections(
         options = TemperatureUnit.entries,
         selected = settings.temperatureUnit,
         nameOf = { stringResource(unitNameRes(it)) },
-        tagOf = { OrbitTestTags.unitButton(it.name) },
+        tagOf = { OrbitTestTags.settingButton(it) },
         onPick = { onUpdateSettings(settings.copy(temperatureUnit = it)) }
     )
     ChoiceSection(
@@ -136,8 +137,21 @@ private fun DisplaySections(
         options = NumberFormatMode.entries,
         selected = settings.numberFormatMode,
         nameOf = { stringResource(formatNameRes(it)) },
-        tagOf = { OrbitTestTags.formatButton(it.name) },
+        tagOf = { OrbitTestTags.settingButton(it) },
         onPick = { onUpdateSettings(settings.copy(numberFormatMode = it)) }
+    )
+    ChoiceSection(
+        title = stringResource(R.string.settings_loss_warning),
+        options = LossWarning.entries,
+        selected = settings.lossWarning,
+        nameOf = { stringResource(lossWarningRes(it)) },
+        tagOf = { OrbitTestTags.settingButton(it) },
+        onPick = { onUpdateSettings(settings.copy(lossWarning = it)) }
+    )
+    Text(
+        text = stringResource(R.string.settings_loss_warning_note),
+        style = MaterialTheme.typography.labelSmall,
+        color = LocalOrbitColors.current.onSurfaceMuted
     )
 }
 

@@ -61,6 +61,30 @@ class CommonSiloTest {
     }
 
     @Test
+    fun `without space for its product a factory makes just what the next one takes`() {
+        val shares = mapOf(ore to 0.0, alloys to 1.0)
+        val pads =
+            arrayOf(0 to ModuleType.SOLAR_ARRAY, 1 to ModuleType.ORE_EXTRACTOR, 2 to ModuleType.ALLOY_SMELTER)
+        val body = factory(SiloState(level = 1, shares = shares), emptyMap(), *pads)
+        val grown = body.pads.map { if (it.index == 1) it.copy(level = 12) else it }
+        val state = TestStates.stateWith(body.copy(pads = grown))
+        val loads = BodyProductionStep.workloads(earth(state), state).associateBy { it.padIndex }
+        val roomy = TestStates.stateWith(earth(state).copy(silo = CommonSilo.start))
+        val free = BodyProductionStep.workloads(earth(roomy), roomy).associateBy { it.padIndex }
+        val taken = loads.getValue(2).used.getValue(ore)
+        assertEquals("the smelter runs at full speed", free.getValue(2).used.getValue(ore), taken, delta)
+        assertEquals("the extractor slows down to match", taken, loads.getValue(1).made.getValue(ore), delta)
+        assertTrue(taken < free.getValue(1).made.getValue(ore))
+        assertTrue("no nagging", BottleneckAdvisor.advise(earth(state), state)?.problem != Problem.NoSpace(ore))
+        val away = earth(OfflineCatchUpEngine.simulateOffline(state, 3_600L).state)
+        var watched = state
+        repeat(3_600) { watched = SimulationEngine.step(watched, 1.0, shuttlesFly = false).state }
+        assertEquals(0.0, away.stock(ore), delta)
+        assertTrue(away.stock(alloys) > 100.0)
+        assertEquals(earth(watched).stock(alloys), away.stock(alloys), away.stock(alloys) * 0.02)
+    }
+
+    @Test
     fun `at any size of the silo, making room for free comes before a bigger silo`() {
         val pads = arrayOf(0 to ModuleType.SOLAR_ARRAY, 5 to ModuleType.COMPONENT_FAB)
         for (level in 1 until Catalog.MAX_LEVEL) {
@@ -117,7 +141,7 @@ class CommonSiloTest {
     fun `less space throws out what no longer fits and tells so beforehand`() {
         val body = factory(CommonSilo.start, mapOf(ore to 30_000.0, alloys to 60_000.0))
         val state = TestStates.stateWith(body)
-        val less = assign(ore to 0.2, alloys to 0.5)
+        val less = assign(ore to 0.2, alloys to 0.8)
         val lost = CommonSilo.lostWith(body, less.shares)
         assertEquals(setOf(ore), lost.keys)
         assertEquals(10_000.0, lost.getValue(ore), 1.0)
@@ -125,6 +149,21 @@ class CommonSiloTest {
         assertEquals(20_000.0, after.stock(ore), 1.0)
         // Refunds may lie above the space. They stay as long as nobody makes that space smaller.
         assertEquals(60_000.0, after.stock(alloys), delta)
+    }
+
+    @Test
+    fun `the player decides from which loss on to be asked`() {
+        val body = factory(CommonSilo.start, mapOf(ore to 30_000.0))
+
+        fun asksAt(loss: Double) =
+            LossWarning.entries.filter {
+                val share = (30_000.0 - loss) / CommonSilo.START_CAPACITY
+                CommonSilo.isWorthAsking(body, mapOf(ore to share, alloys to 1.0 - share), it)
+            }
+        assertEquals(emptyList<LossWarning>(), asksAt(0.0))
+        assertEquals(listOf(LossWarning.ALWAYS), asksAt(50.0))
+        assertEquals(listOf(LossWarning.ALWAYS, LossWarning.TINY), asksAt(500.0))
+        assertEquals(LossWarning.entries - LossWarning.NEVER, asksAt(20_000.0))
     }
 
     @Test
@@ -136,6 +175,7 @@ class CommonSiloTest {
                 assign(ore to -0.1, alloys to 0.5),
                 assign(ore to Double.NaN, alloys to 0.5),
                 assign(ore to 0.5),
+                assign(ore to 0.3, alloys to 0.5),
                 assign(ore to 0.5, alloys to 0.2, components to 0.2)
             )
         for (event in wrong) {

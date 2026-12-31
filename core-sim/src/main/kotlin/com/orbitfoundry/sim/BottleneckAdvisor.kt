@@ -210,12 +210,14 @@ object BottleneckAdvisor {
         }
     }
 
-    private fun noSpace(body: BodyState): Problem.NoSpace? =
-        body.builtPads().firstNotNullOfOrNull { pad ->
-            pad.activeType?.let { Catalog.moduleDef(it).outputsPerSec.keys }.orEmpty()
-                .firstOrNull { CommonSilo.spaceFor(body.silo, it) <= 0.0 }
-                ?.let { Problem.NoSpace(it) }
-        }
+    /** Having no space is fine as long as another building takes the goods right away. */
+    private fun noSpace(body: BodyState): Problem.NoSpace? {
+        val built = body.builtPads().mapNotNull { pad -> pad.activeType?.let { Catalog.moduleDef(it) } }
+        val passedOn = built.flatMap { it.inputsPerSec.keys }.toSet()
+        return built.flatMap { it.outputsPerSec.keys }
+            .firstOrNull { it !in passedOn && CommonSilo.spaceFor(body.silo, it) <= 0.0 }
+            ?.let { Problem.NoSpace(it) }
+    }
 
     private fun storageTooSmall(
         body: BodyState,

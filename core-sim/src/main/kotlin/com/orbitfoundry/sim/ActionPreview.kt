@@ -17,7 +17,9 @@ data class ActionEffect(
     val power: Change,
     val heat: Map<DistrictId, Change>,
     /** In °F, for every district the action warms or cools. */
-    val temperature: Map<DistrictId, Change>
+    val temperature: Map<DistrictId, Change>,
+    /** What the building itself will do. Null if the action isn't about one, or if it would be closed. */
+    val building: BuildingReport? = null
 )
 
 enum class GrowthChoice {
@@ -51,8 +53,20 @@ object ActionPreview {
                 is SiloInputEvent.ChooseVersion -> changed.copy(silo = changed.silo.copy(refitSec = 0.0))
                 else -> changed
             }
-        return compare(before, state, settled, after.withBody(settled))
+        // The building is judged by the goods and the space there really are.
+        val real = after.withBody(settled.copy(stockpiles = before.stockpiles))
+        val building = padOf(event)?.let { BuildingReport.of(real, bodyId, it) }
+        return compare(before, state, settled, after.withBody(settled)).copy(building = building)
     }
+
+    private fun padOf(event: SimInputEvent): Int? =
+        when (event) {
+            is SimInputEvent.UpgradeModule -> event.padIndex
+            is SimInputEvent.ChooseEvolution -> event.padIndex
+            is SimInputEvent.SwapModule -> event.padIndex
+            is SimInputEvent.BuildModule -> event.padIndex
+            else -> null
+        }
 
     /**
      * Which gives more for the price: raising this building, or another one on a free pad. Null when there is no choice,

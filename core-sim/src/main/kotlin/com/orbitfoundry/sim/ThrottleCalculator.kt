@@ -35,6 +35,16 @@ data class BodyBudget(
     fun throttleFor(id: DistrictId): Double = min(powerThrottle, districts[id]?.thermalThrottle ?: 1.0)
 }
 
+/** The share of one building in the power, heat and cooling around it. */
+internal data class PadLoad(
+    val produced: Double,
+    val demand: Double,
+    val heat: Double,
+    val cooling: Double,
+    /** Cooling that also reaches the other districts. */
+    val shared: Double
+)
+
 object ThrottleCalculator {
     const val THROTTLE_MIN_FLOOR = 0.25
     const val MAX_REPORTED_RATIO = 2.0
@@ -106,19 +116,35 @@ object ThrottleCalculator {
         val load = Load(district)
         load.cooling = FREE_DISTRICT_COOLING * bodyDef.coolingMultiplier
         for (pad in Districts.openPads(body, district)) {
-            val def = Evolutions.workingDef(pad) ?: continue
-            val made = Catalog.outputScale(pad.level) * DistrictLinks.outputMultiplier(body, pad.index)
-            val used = Catalog.demandScale(pad.level)
-            val cooling = def.coolingProvided * made
-            load.produced += def.powerProduced * made * bodyDef.solarMultiplier
-            load.demand += def.powerDemand * used
-            load.heat += def.heatGenerated * used
-            load.cooling += cooling
-            load.shared += cooling * def.sharedCooling
+            val own = padLoad(body, state, pad) ?: continue
+            load.produced += own.produced
+            load.demand += own.demand
+            load.heat += own.heat
+            load.cooling += own.cooling
+            load.shared += own.shared
         }
-        load.produced *= Overdrive.outputFactor(state, district)
-        load.heat *= Overdrive.heatFactor(state, district)
         return load
+    }
+
+    /** What one building adds to its planet and its district. Null for one that is closed or an empty pad. */
+    internal fun padLoad(
+        body: BodyState,
+        state: GameState,
+        pad: Pad
+    ): PadLoad? {
+        val def = Evolutions.workingDef(pad) ?: return null
+        val district = Districts.districtOf(body.id, pad.index)
+        val made = Catalog.outputScale(pad.level) * DistrictLinks.outputMultiplier(body, pad.index)
+        val used = Catalog.demandScale(pad.level)
+        val sun = Catalog.bodyDef(body.id).solarMultiplier
+        val cooling = def.coolingProvided * made
+        return PadLoad(
+            produced = def.powerProduced * made * sun * Overdrive.outputFactor(state, district),
+            demand = def.powerDemand * used,
+            heat = def.heatGenerated * used * Overdrive.heatFactor(state, district),
+            cooling = cooling,
+            shared = cooling * def.sharedCooling
+        )
     }
 
     private fun resolveStatusHealth(

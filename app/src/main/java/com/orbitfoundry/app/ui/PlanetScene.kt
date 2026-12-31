@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
@@ -61,6 +62,7 @@ import com.orbitfoundry.sim.DistrictId
 import com.orbitfoundry.ui.canvas.rememberSceneClock
 import com.orbitfoundry.ui.components.HoverTooltipCard
 import com.orbitfoundry.ui.scene.BeltPlan
+import com.orbitfoundry.ui.scene.BeltTraffic
 import com.orbitfoundry.ui.scene.GrowthMoment
 import com.orbitfoundry.ui.scene.LaunchFlight
 import com.orbitfoundry.ui.scene.LaunchMoment
@@ -71,7 +73,6 @@ import com.orbitfoundry.ui.scene.SceneMotion
 import com.orbitfoundry.ui.scene.SceneText
 import com.orbitfoundry.ui.scene.SceneTools
 import com.orbitfoundry.ui.scene.SceneView
-import com.orbitfoundry.ui.scene.beltActivity
 import com.orbitfoundry.ui.scene.drawSceneLife
 import com.orbitfoundry.ui.scene.drawTerrain
 import com.orbitfoundry.ui.scene.rememberSceneArt
@@ -284,9 +285,14 @@ private fun SceneLifeCanvas(
 ) {
     val tokens = LocalOrbitColors.current
     val art by rememberSceneArt()
-    val plan = remember(layout, view.flows) { BeltPlan.of(layout, view.flows) }
+    val plan = remember(layout, view.connectedPads) { BeltPlan.of(layout, view.connectedPads) }
+    val traffic = remember(plan) { BeltTraffic(plan) }
+    DisposableEffect(traffic, view.routes) {
+        traffic.show(view.routes)
+        onDispose {}
+    }
     val activity = view.buildings.map { it?.activity ?: 0f }
-    val clock = rememberSceneClock(activity + beltActivity(plan, layout, activity))
+    val clock = rememberSceneClock(activity, traffic::advance)
     val measurer = rememberTextMeasurer(cacheSize = 48)
     val style = MaterialTheme.typography.labelSmall
     val fontScale = LocalDensity.current.fontScale
@@ -300,7 +306,7 @@ private fun SceneLifeCanvas(
             scale(shown.scale * pxPerDp, shown.scale * pxPerDp, Offset.Zero)
         }) {
             val motion = SceneMotion(clock, growth.value, launch.value)
-            drawSceneLife(layout, view, motion, SceneTools(art, plan, text, tokens))
+            drawSceneLife(layout, view, motion, SceneTools(art, plan, traffic, text, tokens))
         }
     }
 }

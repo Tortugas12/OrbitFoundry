@@ -26,13 +26,10 @@ import com.orbitfoundry.app.R
 import com.orbitfoundry.sim.ActionEffect
 import com.orbitfoundry.sim.ActionProcessor
 import com.orbitfoundry.sim.BodyBudget
-import com.orbitfoundry.sim.Change
-import com.orbitfoundry.sim.DistrictId
 import com.orbitfoundry.sim.NumberFormatMode
 import com.orbitfoundry.sim.NumberFormatter
 import com.orbitfoundry.sim.ResourceType
 import com.orbitfoundry.sim.SettingsState
-import com.orbitfoundry.sim.ThrottleCalculator
 import com.orbitfoundry.ui.components.PowerBar
 import com.orbitfoundry.ui.components.PowerReading
 import com.orbitfoundry.ui.theme.LocalOrbitColors
@@ -166,14 +163,14 @@ internal fun PowerPreview(
 private const val NO_CHANGE = "0"
 
 /** One line of a preview. */
-internal data class EffectLine(
+private data class EffectLine(
     val text: String,
     val isGood: Boolean
 )
 
-/** What an action would change, as the game itself works it out. */
+/** What something new would add and take, as the game itself works it out. */
 @Composable
-internal fun effectLines(
+private fun effectLines(
     effect: ActionEffect,
     settings: SettingsState
 ): List<EffectLine> {
@@ -194,10 +191,6 @@ internal fun effectLines(
         val label = stringResource(R.string.effect_storage)
         lines += EffectLine("${signed(effect.storage, mode)} $label", effect.storage > 0.0)
     }
-    speedLine(R.string.effect_planet_speed, null, effect.power)?.let { lines += it }
-    for ((district, change) in effect.heat) {
-        speedLine(R.string.effect_district_speed, district, change)?.let { lines += it }
-    }
     return lines
 }
 
@@ -206,30 +199,18 @@ private fun signed(
     mode: NumberFormatMode
 ): String = if (value > 0.0) "+${NumberFormatter.format(value, mode)}" else NumberFormatter.format(value, mode)
 
-/** Only worth a line when buildings would really run faster or slower. */
 @Composable
-private fun speedLine(
-    textRes: Int,
-    district: DistrictId?,
-    change: Change
-): EffectLine? {
-    val before = ThrottleCalculator.computeSoftThrottleFromRatio(change.before)
-    val after = ThrottleCalculator.computeSoftThrottleFromRatio(change.after)
-    val from = NumberFormatter.formatPercent(before)
-    val to = NumberFormatter.formatPercent(after)
-    if (from == to) return null
-    val text =
-        if (district == null) {
-            stringResource(textRes, from, to)
-        } else {
-            stringResource(textRes, stringResource(districtNameRes(district)), from, to)
-        }
-    return EffectLine(text, after > before)
+internal fun EffectSummary(
+    effect: ActionEffect,
+    settings: SettingsState
+) {
+    EffectLines(effectLines(effect, settings))
+    SpeedChanges(effect)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun EffectSummary(
+private fun EffectLines(
     lines: List<EffectLine>,
     modifier: Modifier = Modifier
 ) {

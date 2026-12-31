@@ -73,8 +73,14 @@ moved or taken down, and there are no others.
   none. Giving a resource less space than it has in stock loses the rest, and the game asks before that happens.
 - A building whose product has no room waits and uses nothing. Nothing is ever wasted.
 - At level 5 it becomes a Deep Vault (more space) or a Quick Depot (some space, bigger supplies).
-- Everything made travels to the silo first and from there to whoever needs it. The game lays the conveyors itself: one
-  main belt per district, a short branch per building, one lane in and one lane out.
+- Within a district makers feed users directly (`GoodsFlows.kt`). Only what is left over rides on to the silo, and only
+  what is missing comes from it. Between districts goods pass through the silo, even without any space of their own.
+- A factory without room for its product makes just what the next one takes.
+- All of the silo always belongs to someone: raising one slider takes empty space from the others first. Changes are a
+  draft until they are confirmed. A loss above the limit in the settings asks once more.
+- The game lays the conveyors itself: one main belt per district and a short branch per building, with one lane each way.
+  Turns are curves. A sorter stands only where three or four belts meet, with an open front if a belt comes out there.
+- `BeltTraffic.kt` sends goods as often as they are really made and used. In a big factory one picture stands for many.
 
 ### Ideas and projects
 
@@ -137,7 +143,9 @@ Factories leave enough stock in place to afford the next level of whatever makes
 - The build list shows what belongs in the district first, under its own heading with the bonus. Everything else follows
   and can be built just the same. "Helps your goal" marks what the goal pill asks for.
 - Each open district has a thermometer on its sign and in the panel, in °F or °C. One warning per hot district.
-- Buildings move only while they work, and so do the conveyors. The way of the selected building's goods stands out.
+- Buildings move only while they work, and so do the conveyors.
+- The panel of a building says what it makes and uses right now, and how much it heats or cools its district.
+  An upgrade, a version or a swap shows the old number in grey and the new one in green if it is better, red if not.
 - Drones fly in to weld when something is built or upgraded.
 - Every resource has one color everywhere, and its own shape.
 - A supply shuttle flies by every 4 to 7 minutes while the game is open. Catching it gives a small extra. Missing it

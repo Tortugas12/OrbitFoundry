@@ -1,0 +1,191 @@
+package com.orbitfoundry.app.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import com.orbitfoundry.app.R
+import com.orbitfoundry.sim.ActionEffect
+import com.orbitfoundry.sim.BuildingReport
+import com.orbitfoundry.sim.Change
+import com.orbitfoundry.sim.NumberFormatMode
+import com.orbitfoundry.sim.NumberFormatter
+import com.orbitfoundry.sim.ResourceType
+import com.orbitfoundry.sim.SettingsState
+import com.orbitfoundry.sim.ThrottleCalculator
+import com.orbitfoundry.ui.theme.LocalOrbitColors
+
+/**
+ * What a building makes, what it uses and what it does to the temperature. With an action on offer also what that would
+ * turn each of them into. [onlyChanges] leaves out what stays as it is.
+ */
+@Composable
+internal fun BuildingStats(
+    now: BuildingReport,
+    next: BuildingReport?,
+    settings: SettingsState,
+    onlyChanges: Boolean = false
+) {
+    val mode = settings.numberFormatMode
+    val after = next ?: now
+    val lines =
+        amounts(R.string.now_makes, now.made, after.made, mode, moreIsBetter = true) +
+            power(R.string.now_makes, now.powerMade, after.powerMade, mode, moreIsBetter = true) +
+            amounts(R.string.now_uses, now.used, after.used, mode, moreIsBetter = false) +
+            power(R.string.now_uses, now.powerUsed, after.powerUsed, mode, moreIsBetter = false) +
+            heat(now.temperature, after.temperature, settings)
+    val shown = if (onlyChanges) lines.filter { it.isChange } else lines
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        shown.forEachIndexed { nth, line -> StatRow(line, isFirst = shown.getOrNull(nth - 1)?.label != line.label) }
+    }
+}
+
+/** Only worth a line when buildings would really run faster or slower. */
+@Composable
+internal fun SpeedChanges(effect: ActionEffect) {
+    val planet = stringResource(R.string.now_planet_speed)
+    val lines =
+        listOf(speed(planet, effect.power)) +
+            effect.heat.map { (district, change) ->
+                speed(stringResource(R.string.now_district_speed, stringResource(districtNameRes(district))), change)
+            }
+    for (line in lines) if (line.isChange) StatRow(line)
+}
+
+private enum class Symbol {
+    POWER,
+    HEAT
+}
+
+private data class StatLine(
+    val label: String,
+    val before: String,
+    val after: String,
+    val isBetter: Boolean,
+    val resource: ResourceType? = null,
+    val symbol: Symbol? = null
+) {
+    val isChange: Boolean
+        get() = before != after
+}
+
+@Composable
+private fun amounts(
+    label: Int,
+    before: Map<ResourceType, Double>,
+    after: Map<ResourceType, Double>,
+    mode: NumberFormatMode,
+    moreIsBetter: Boolean
+): List<StatLine> =
+    (before.keys + after.keys).map { resource ->
+        val old = before[resource] ?: 0.0
+        val new = after[resource] ?: 0.0
+        StatLine(
+            label = stringResource(label),
+            before = stringResource(R.string.now_rate, NumberFormatter.format(old, mode)),
+            after = stringResource(R.string.now_rate, NumberFormatter.format(new, mode)),
+            isBetter = new > old == moreIsBetter,
+            resource = resource
+        )
+    }
+
+@Composable
+private fun power(
+    label: Int,
+    before: Double,
+    after: Double,
+    mode: NumberFormatMode,
+    moreIsBetter: Boolean
+): List<StatLine> {
+    if (before <= 0.0 && after <= 0.0) return emptyList()
+    val line =
+        StatLine(
+            label = stringResource(label),
+            before = NumberFormatter.formatPowerTotal(before, mode),
+            after = NumberFormatter.formatPowerTotal(after, mode),
+            isBetter = after > before == moreIsBetter,
+            symbol = Symbol.POWER
+        )
+    return listOf(line)
+}
+
+@Composable
+private fun heat(
+    before: Change,
+    after: Change,
+    settings: SettingsState
+): List<StatLine> {
+    val old = shownDegrees(before, settings.temperatureUnit)
+    val new = shownDegrees(after, settings.temperatureUnit)
+    val line =
+        StatLine(
+            label = stringResource(R.string.now_heat),
+            before = temperatureChangeText(old, settings.temperatureUnit),
+            after = temperatureChangeText(new, settings.temperatureUnit),
+            isBetter = new < old,
+            symbol = Symbol.HEAT
+        )
+    return listOf(line)
+}
+
+private fun speed(
+    label: String,
+    change: Change
+): StatLine {
+    val before = ThrottleCalculator.computeSoftThrottleFromRatio(change.before)
+    val after = ThrottleCalculator.computeSoftThrottleFromRatio(change.after)
+    return StatLine(label, NumberFormatter.formatPercent(before), NumberFormatter.formatPercent(after), after > before)
+}
+
+@Composable
+private fun StatRow(
+    line: StatLine,
+    isFirst: Boolean = true
+) {
+    val tokens = LocalOrbitColors.current
+    Row(
+        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = if (isFirst) line.label else "",
+            style = MaterialTheme.typography.bodyMedium,
+            color = tokens.onSurfaceMuted,
+            // Read out on every line, but shown only once.
+            modifier = Modifier.weight(1f).semantics { contentDescription = line.label }
+        )
+        line.resource?.let { ResourceIcon(it) }
+        when (line.symbol) {
+            Symbol.POWER -> PowerIcon()
+            Symbol.HEAT -> HeatIcon()
+            null -> Unit
+        }
+        val arrow = stringResource(R.string.now_arrow)
+        val name = line.resource?.let { " " + stringResource(resourceNameRes(it)) }.orEmpty()
+        val text =
+            buildAnnotatedString {
+                if (line.isChange) {
+                    append(line.before + arrow)
+                    val color = if (line.isBetter) tokens.balanced else tokens.heatAlert
+                    withStyle(SpanStyle(color)) { append(line.after) }
+                } else {
+                    append(line.after)
+                }
+                append(name)
+            }
+        Text(text = text, style = MaterialTheme.typography.labelLarge, color = tokens.onSurfaceMuted)
+    }
+}

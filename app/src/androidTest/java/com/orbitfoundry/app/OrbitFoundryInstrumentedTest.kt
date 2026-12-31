@@ -23,6 +23,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.orbitfoundry.app.ui.OrbitTestTags
 import com.orbitfoundry.sim.DisplaySize
 import com.orbitfoundry.sim.DistrictId
+import com.orbitfoundry.sim.LossWarning
 import com.orbitfoundry.sim.ModuleType
 import com.orbitfoundry.sim.NumberFormatMode
 import com.orbitfoundry.sim.ResourceType
@@ -90,6 +91,7 @@ class OrbitFoundryInstrumentedTest {
         clearPad(FIRST_PAD)
         tapInPanel(OrbitTestTags.buildButton(ModuleType.ORE_EXTRACTOR.name))
         composeRule.onNodeWithTag(OrbitTestTags.pad(FIRST_PAD)).assertContentDescriptionContains(extractor, true)
+        composeRule.onNodeWithTag(OrbitTestTags.BUILDING_NOW).assertExists()
 
         tapInPanel(OrbitTestTags.MOVE_BTN)
         composeRule.onNodeWithTag(OrbitTestTags.MOVE_BANNER).assertIsDisplayed()
@@ -109,6 +111,7 @@ class OrbitFoundryInstrumentedTest {
         val last = types.last { composeRule.onAllNodesWithTag(it).fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag(last).performScrollTo()
         composeRule.onNodeWithTag(OrbitTestTags.THERMOMETER).assertIsDisplayed()
+        composeRule.onNodeWithTag(OrbitTestTags.PLANET_POWER).assertIsDisplayed()
     }
 
     @Test
@@ -127,8 +130,20 @@ class OrbitFoundryInstrumentedTest {
             .onNodeWithTag(OrbitTestTags.spaceSlider(ResourceType.ORE.name))
             .performScrollTo()
             .performSemanticsAction(SemanticsActions.SetProgress) { it(0.25f) }
+        tap(OrbitTestTags.SILO_CANCEL_BTN)
+        composeRule.onNodeWithTag(OrbitTestTags.SILO_CONFIRM_BTN).assertDoesNotExist()
+        tapInPanel(OrbitTestTags.spaceLock(ResourceType.ORE.name))
+        composeRule.onNodeWithTag(OrbitTestTags.spaceSlider(ResourceType.ORE.name)).assertIsNotEnabled()
+        tapInPanel(OrbitTestTags.spaceLock(ResourceType.ORE.name))
+        composeRule
+            .onNodeWithTag(OrbitTestTags.spaceSlider(ResourceType.ORE.name))
+            .performScrollTo()
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(0.25f) }
+        tap(OrbitTestTags.SILO_CONFIRM_BTN)
         composeRule.onNodeWithTag(OrbitTestTags.SILO_LOSS_CONFIRM_BTN).assertDoesNotExist()
+        composeRule.onNodeWithTag(OrbitTestTags.SILO_CONFIRM_BTN).assertDoesNotExist()
         tapInPanel(OrbitTestTags.SILO_EVEN_BTN)
+        tap(OrbitTestTags.SILO_CONFIRM_BTN)
         tap(OrbitTestTags.PANEL_CLOSE_BTN)
         composeRule.onNodeWithTag(OrbitTestTags.SILO_PANEL).assertDoesNotExist()
         tap(OrbitTestTags.stockChip(ResourceType.ORE.name))
@@ -139,12 +154,13 @@ class OrbitFoundryInstrumentedTest {
     @Test
     fun settingsChangeThemeSizeAndUnits() {
         tap(OrbitTestTags.SETTINGS_BTN)
-        for (theme in ThemeId.entries) tapInPanel(OrbitTestTags.themeButton(theme.name))
-        for (size in DisplaySize.entries) tapInPanel(OrbitTestTags.sizeButton(size.name))
-        tapInPanel(OrbitTestTags.sizeButton(DisplaySize.MEDIUM.name))
-        for (unit in TemperatureUnit.entries) tapInPanel(OrbitTestTags.unitButton(unit.name))
-        composeRule.onNodeWithTag(OrbitTestTags.unitButton(TemperatureUnit.CELSIUS.name)).assertIsSelected()
-        tapInPanel(OrbitTestTags.formatButton(NumberFormatMode.SCIENTIFIC.name))
+        for (theme in ThemeId.entries) tapInPanel(OrbitTestTags.settingButton(theme))
+        for (size in DisplaySize.entries) tapInPanel(OrbitTestTags.settingButton(size))
+        tapInPanel(OrbitTestTags.settingButton(DisplaySize.MEDIUM))
+        for (unit in TemperatureUnit.entries) tapInPanel(OrbitTestTags.settingButton(unit))
+        composeRule.onNodeWithTag(OrbitTestTags.settingButton(TemperatureUnit.CELSIUS)).assertIsSelected()
+        tapInPanel(OrbitTestTags.settingButton(NumberFormatMode.SCIENTIFIC))
+        for (warning in LossWarning.entries) tapInPanel(OrbitTestTags.settingButton(warning))
         composeRule.onNodeWithTag(OrbitTestTags.OVERLAY_CLOSE_BTN).performScrollTo().performClick()
         composeRule.onNodeWithTag(OrbitTestTags.SETTINGS_PANEL).assertDoesNotExist()
     }

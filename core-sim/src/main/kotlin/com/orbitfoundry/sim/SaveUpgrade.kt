@@ -21,7 +21,7 @@ internal object SaveUpgrade {
         return JsonObject(refundInBodies(root) + parked)
     }
 
-    /** Every planet gets its common silo. */
+    /** Every planet gets its common silo, and every silo is split up completely. */
     fun addSilos(state: GameState): GameState =
         state.copy(
             bodies = addSilos(state.bodies),
@@ -32,7 +32,9 @@ internal object SaveUpgrade {
         )
 
     private fun addSilos(bodies: Map<BodyId, BodyState>): Map<BodyId, BodyState> =
-        bodies.mapValues { (_, body) -> if (body.silo.level == 0) CommonSilo.moveIn(body) else body }
+        bodies.mapValues { (_, body) ->
+            if (body.silo.level == 0) CommonSilo.moveIn(body) else body.copy(silo = CommonSilo.useAll(body.silo))
+        }
 
     private fun refundInBodies(holder: JsonObject): JsonObject {
         val bodies = holder[BODIES] ?: return holder

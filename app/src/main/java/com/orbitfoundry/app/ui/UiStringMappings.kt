@@ -5,6 +5,7 @@ import com.orbitfoundry.app.R
 import com.orbitfoundry.app.viewmodel.StatusMessage
 import com.orbitfoundry.sim.DisplaySize
 import com.orbitfoundry.sim.DistrictId
+import com.orbitfoundry.sim.LossWarning
 import com.orbitfoundry.sim.ModuleType
 import com.orbitfoundry.sim.NumberFormatMode
 import com.orbitfoundry.sim.ResourceType
@@ -101,6 +102,16 @@ fun displaySizeRes(size: DisplaySize): Int =
         DisplaySize.SMALL -> R.string.size_small
         DisplaySize.MEDIUM -> R.string.size_medium
         DisplaySize.LARGE -> R.string.size_large
+    }
+
+@StringRes
+fun lossWarningRes(warning: LossWarning): Int =
+    when (warning) {
+        LossWarning.ALWAYS -> R.string.loss_always
+        LossWarning.TINY -> R.string.loss_tiny
+        LossWarning.SMALL -> R.string.loss_small
+        LossWarning.LARGE -> R.string.loss_large
+        LossWarning.NEVER -> R.string.loss_never
     }
 
 @StringRes

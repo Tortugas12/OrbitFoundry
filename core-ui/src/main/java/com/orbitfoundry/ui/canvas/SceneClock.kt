@@ -60,11 +60,18 @@ class SceneClock {
     }
 }
 
-/** Runs while the screen is shown and follows the system's animation setting when that changes. */
+/**
+ * Runs while the screen is shown and follows the system's animation setting when that changes. [onFrame] is told how many
+ * seconds went by.
+ */
 @Composable
-fun rememberSceneClock(activity: List<Float>): SceneClock {
+fun rememberSceneClock(
+    activity: List<Float>,
+    onFrame: (Float) -> Unit = {}
+): SceneClock {
     val clock = remember { SceneClock() }
     val latestActivity by rememberUpdatedState(activity)
+    val latestOnFrame by rememberUpdatedState(onFrame)
     LaunchedEffect(clock) {
         val motion = coroutineContext[MotionDurationScale]
         snapshotFlow { (motion?.scaleFactor ?: 1f) > 0f }.collectLatest { moving ->
@@ -73,9 +80,10 @@ fun rememberSceneClock(activity: List<Float>): SceneClock {
                 var last = withInfiniteAnimationFrameMillis { it }
                 while (true) {
                     withInfiniteAnimationFrameMillis { now ->
-                        val passed = (now - last) / MS_PER_SEC
+                        val passed = ((now - last) / MS_PER_SEC).coerceIn(0f, LONGEST_FRAME_SEC)
                         last = now
-                        clock.advance(passed.coerceIn(0f, LONGEST_FRAME_SEC), latestActivity)
+                        latestOnFrame(passed)
+                        clock.advance(passed, latestActivity)
                     }
                 }
             }
