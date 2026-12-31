@@ -3,271 +3,206 @@ package com.orbitfoundry.sim
 object ActionProcessor {
     private const val FLOAT_EPSILON = 1e-9
 
+    private sealed interface Outcome {
+        data class Done(val body: BodyState, val event: SimEmittedEvent) : Outcome
+
+        data class Rejected(val reason: RejectionReason) : Outcome
+    }
+
     fun processEvent(
         state: GameState,
         event: SimInputEvent,
         events: MutableList<SimEmittedEvent>
     ): GameState =
         when (event) {
-            is SimInputEvent.BuildModule -> handleBuild(state, event, events)
-            is SimInputEvent.UpgradeModule -> handleUpgrade(state, event, events)
-            is SimInputEvent.DismantleModule -> handleDismantle(state, event, events)
-            is SimInputEvent.SwapModule -> handleSwap(state, event, events)
-            is SimInputEvent.MoveModule -> RingMoveHandler.handleMove(state, event, events)
-            is SimInputEvent.ExpandRingSlot -> handleExpandSlot(state, event, events)
-            is SimInputEvent.UnlockBody -> handleUnlockBody(state, event, events)
+            is SimInputEvent.BuildModule -> onBody(state, event.bodyId, events) { build(it, event, state) }
+            is SimInputEvent.UpgradeModule -> onBody(state, event.bodyId, events) { upgrade(it, event) }
+            is SimInputEvent.DismantleModule -> onBody(state, event.bodyId, events) { dismantle(it, event) }
+            is SimInputEvent.SwapModule -> onBody(state, event.bodyId, events) { swap(it, event, state) }
+            is SimInputEvent.MoveModule -> onBody(state, event.bodyId, events) { move(it, event) }
+            is SimInputEvent.OpenDistrict -> onBody(state, event.districtId.bodyId, events) { open(it, event) }
             is SimInputEvent.UpdateSettings -> state.copy(settings = event.settings)
-            else -> ProgressionHandlers.processEvent(state, event, events)
+            else -> RouteAndBoostHandlers.processEvent(state, event, events)
         }
 
-    private fun handleBuild(
+    /** What an action costs right now. Swapping also hands back the old building's cost. */
+    fun costOf(
         state: GameState,
-        event: SimInputEvent.BuildModule,
-        events: MutableList<SimEmittedEvent>
-    ): GameState {
-        val body = requireUnlockedBody(state, event.bodyId, events) ?: return state
-        val cost = Catalog.moduleCostForLevel(event.moduleType, 1)
-        val slot = body.slots.getOrNull(event.slotIndex)
-        val rejection =
-            when {
-                slot == null -> RejectionReason.INVALID_SLOT
-                slot.moduleType != null -> RejectionReason.SLOT_OCCUPIED
-                !Catalog.isModuleAllowedOnBody(event.moduleType, body.id) -> RejectionReason.MODULE_NOT_ALLOWED_ON_BODY
-                !canAfford(body.stockpiles, cost) -> RejectionReason.INSUFFICIENT_RESOURCES
-                else -> null
-            }
-        if (rejection != null) {
-            events.add(SimEmittedEvent.ActionRejected(rejection))
-            return state
+        event: SimInputEvent
+    ): Map<ResourceType, Double> =
+        when (event) {
+            is SimInputEvent.BuildModule -> Catalog.moduleCostForLevel(event.moduleType, 1)
+            is SimInputEvent.SwapModule -> Catalog.moduleCostForLevel(event.newModuleType, 1)
+            is SimInputEvent.UpgradeModule ->
+                state.body(event.bodyId).pads.getOrNull(event.padIndex)?.let { pad ->
+                    pad.activeType?.let { Catalog.moduleCostForLevel(it, pad.level + 1) }
+                } ?: emptyMap()
+            is SimInputEvent.OpenDistrict -> Districts.def(event.districtId).openCost
+            else -> emptyMap()
         }
-        val built = RingSlot(index = event.slotIndex, moduleType = event.moduleType, level = 1, investedCost = cost)
-        val updatedBody =
-            body.copy(
-                slots = replaceSlot(body.slots, built),
-                stockpiles = subtractCost(body.stockpiles, cost)
-            )
-        events.add(SimEmittedEvent.ModuleBuilt(event.bodyId, event.slotIndex, event.moduleType))
-        return state.copy(bodies = state.bodies + (event.bodyId to updatedBody))
-    }
 
-    private fun handleUpgrade(
-        state: GameState,
-        event: SimInputEvent.UpgradeModule,
-        events: MutableList<SimEmittedEvent>
-    ): GameState {
-        val body = requireUnlockedBody(state, event.bodyId, events) ?: return state
-        val slot = body.slots.getOrNull(event.slotIndex)
-        val moduleType = slot?.moduleType
-        val cost = moduleType?.let { Catalog.moduleCostForLevel(it, slot.level + 1) } ?: emptyMap()
-        val rejection =
-            when {
-                slot == null -> RejectionReason.INVALID_SLOT
-                moduleType == null -> RejectionReason.SLOT_EMPTY
-                slot.level >= Catalog.moduleDef(moduleType).maxLevel -> RejectionReason.MAX_LEVEL_REACHED
-                !canAfford(body.stockpiles, cost) -> RejectionReason.INSUFFICIENT_RESOURCES
-                else -> null
-            }
-        if (rejection != null || slot == null || moduleType == null) {
-            events.add(SimEmittedEvent.ActionRejected(rejection ?: RejectionReason.INVALID_SLOT))
-            return state
-        }
-        val updatedSlot = slot.copy(level = slot.level + 1, investedCost = addMaps(slot.investedCost, cost))
-        val updatedBody =
-            body.copy(
-                slots = replaceSlot(body.slots, updatedSlot),
-                stockpiles = subtractCost(body.stockpiles, cost)
-            )
-        events.add(SimEmittedEvent.ModuleUpgraded(event.bodyId, slot.index, updatedSlot.level))
-        return state.copy(bodies = state.bodies + (event.bodyId to updatedBody))
-    }
-
-    private fun handleDismantle(
-        state: GameState,
-        event: SimInputEvent.DismantleModule,
-        events: MutableList<SimEmittedEvent>
-    ): GameState {
-        val body = requireUnlockedBody(state, event.bodyId, events) ?: return state
-        val slot = body.slots.getOrNull(event.slotIndex)
-        if (slot == null || slot.moduleType == null) {
-            val reason = if (slot == null) RejectionReason.INVALID_SLOT else RejectionReason.SLOT_EMPTY
-            events.add(SimEmittedEvent.ActionRejected(reason))
-            return state
-        }
-        val refund = slot.investedCost
-        val updatedBody =
-            body.copy(
-                slots = replaceSlot(body.slots, RingSlot(index = slot.index)),
-                stockpiles = addMaps(body.stockpiles, refund)
-            )
-        events.add(SimEmittedEvent.ModuleDismantled(event.bodyId, slot.index, refund))
-        return state.copy(bodies = state.bodies + (event.bodyId to updatedBody))
-    }
-
-    private fun handleSwap(
-        state: GameState,
-        event: SimInputEvent.SwapModule,
-        events: MutableList<SimEmittedEvent>
-    ): GameState {
-        val body = requireUnlockedBody(state, event.bodyId, events) ?: return state
-        val slot = body.slots.getOrNull(event.slotIndex)
-        val newCost = Catalog.moduleCostForLevel(event.newModuleType, 1)
-        val refundedPool = if (slot != null) addMaps(body.stockpiles, slot.investedCost) else body.stockpiles
-        val rejection =
-            when {
-                slot == null -> RejectionReason.INVALID_SLOT
-                slot.moduleType == null -> RejectionReason.SLOT_EMPTY
-                !Catalog.isModuleAllowedOnBody(event.newModuleType, event.bodyId) ->
-                    RejectionReason.MODULE_NOT_ALLOWED_ON_BODY
-                !canAfford(refundedPool, newCost) -> RejectionReason.INSUFFICIENT_RESOURCES
-                else -> null
-            }
-        if (rejection != null || slot == null) {
-            events.add(SimEmittedEvent.ActionRejected(rejection ?: RejectionReason.INVALID_SLOT))
-            return state
-        }
-        val updatedSlot =
-            RingSlot(
-                index = slot.index,
-                moduleType = event.newModuleType,
-                level = 1,
-                investedCost = newCost
-            )
-        val updatedBody =
-            body.copy(
-                slots = replaceSlot(body.slots, updatedSlot),
-                stockpiles = subtractCost(refundedPool, newCost)
-            )
-        events.add(SimEmittedEvent.ModuleSwapped(event.bodyId, slot.index, event.newModuleType))
-        return state.copy(bodies = state.bodies + (event.bodyId to updatedBody))
-    }
-
-    private fun handleExpandSlot(
-        state: GameState,
-        event: SimInputEvent.ExpandRingSlot,
-        events: MutableList<SimEmittedEvent>
-    ): GameState {
-        val body = requireUnlockedBody(state, event.bodyId, events) ?: return state
-        if (body.slotCount >= RetroRingSupport.maxSlotsForBody(event.bodyId, state)) {
-            events.add(SimEmittedEvent.ActionRejected(RejectionReason.MAX_SLOTS_REACHED))
-            return state
-        }
-        val cost = Catalog.expandSlotCost(event.bodyId, body.slotCount)
-        if (!canAfford(body.stockpiles, cost)) {
-            events.add(SimEmittedEvent.ActionRejected(RejectionReason.INSUFFICIENT_RESOURCES))
-            return state
-        }
-        val updatedBody =
-            body.copy(
-                slotCount = body.slotCount + 1,
-                slots = body.slots + RingSlot(index = body.slotCount),
-                stockpiles = subtractCost(body.stockpiles, cost)
-            )
-        events.add(SimEmittedEvent.SlotExpanded(event.bodyId, updatedBody.slotCount))
-        return state.copy(bodies = state.bodies + (event.bodyId to updatedBody))
-    }
-
-    private fun handleUnlockBody(
-        state: GameState,
-        event: SimInputEvent.UnlockBody,
-        events: MutableList<SimEmittedEvent>
-    ): GameState {
-        val body = state.bodies.getValue(event.bodyId)
-        if (body.unlocked) return state
-        val cost = Catalog.bodyDef(event.bodyId).unlockCost
-        if (!canAfford(combinedStockpiles(state), cost)) {
-            events.add(SimEmittedEvent.ActionRejected(RejectionReason.INSUFFICIENT_RESOURCES))
-            return state
-        }
-        val updatedBodies = deductAcrossBodies(state.bodies, cost).toMutableMap()
-        val starterKit = Catalog.unlockStarterKit(event.bodyId)
-        updatedBodies[event.bodyId] =
-            body.copy(
-                unlocked = true,
-                stockpiles = addMaps(body.stockpiles, starterKit)
-            )
-        val unlockedCount = updatedBodies.values.count { it.unlocked }
-        events.add(SimEmittedEvent.BodyUnlocked(event.bodyId))
-        return state.copy(
-            bodies = updatedBodies,
-            scaledBaseStorageTier = maxOf(state.scaledBaseStorageTier, unlockedCount)
-        )
-    }
-
-    fun requireUnlockedBody(
-        state: GameState,
-        bodyId: BodyId,
-        events: MutableList<SimEmittedEvent>
-    ): BodyState? {
-        val body = state.bodies.getValue(bodyId)
-        if (!body.unlocked) {
-            events.add(SimEmittedEvent.ActionRejected(RejectionReason.BODY_LOCKED))
-            return null
-        }
-        return body
-    }
-
-    fun combinedStockpiles(state: GameState): Map<ResourceType, Double> {
-        val totals = mutableMapOf<ResourceType, Double>()
-        for (body in state.bodies.values) {
-            if (!body.unlocked) continue
-            for ((res, amount) in body.stockpiles) {
-                totals[res] = (totals[res] ?: 0.0) + amount
-            }
-        }
-        return totals
-    }
-
-    fun addMaps(
-        base: Map<ResourceType, Double>,
-        addition: Map<ResourceType, Double>
-    ): Map<ResourceType, Double> {
-        val result = base.toMutableMap()
-        for ((res, amount) in addition) {
-            result[res] = (result[res] ?: 0.0) + amount
-        }
-        return result
-    }
-
-    private fun replaceSlot(
-        slots: List<RingSlot>,
-        updated: RingSlot
-    ): List<RingSlot> = slots.map { if (it.index == updated.index) updated else it }
-
-    private fun deductAcrossBodies(
-        bodies: Map<BodyId, BodyState>,
-        cost: Map<ResourceType, Double>
-    ): Map<BodyId, BodyState> {
-        val mutableBodies = bodies.toMutableMap()
-        val remainingCost = cost.toMutableMap()
-        for (bodyId in BodyId.entries) {
-            val body = mutableBodies.getValue(bodyId)
-            if (!body.unlocked) continue
-            val updatedStock = body.stockpiles.toMutableMap()
-            for ((res, needed) in remainingCost.toMap()) {
-                if (needed <= 0.0) continue
-                val have = updatedStock[res] ?: 0.0
-                val taken = kotlin.math.min(have, needed)
-                updatedStock[res] = (have - taken).coerceAtLeast(0.0)
-                remainingCost[res] = (needed - taken).coerceAtLeast(0.0)
-            }
-            mutableBodies[bodyId] = body.copy(stockpiles = updatedStock)
-        }
-        return mutableBodies
-    }
-
-    private fun canAfford(
+    fun canAfford(
         pool: Map<ResourceType, Double>,
         cost: Map<ResourceType, Double>
     ): Boolean = cost.all { (res, needed) -> (pool[res] ?: 0.0) + FLOAT_EPSILON >= needed }
 
+    fun combinedStockpiles(state: GameState): Map<ResourceType, Double> =
+        state.bodies.values.filter { it.unlocked }.fold(emptyMap()) { total, body -> addMaps(total, body.stockpiles) }
+
+    fun addMaps(
+        base: Map<ResourceType, Double>,
+        addition: Map<ResourceType, Double>
+    ): Map<ResourceType, Double> =
+        base + addition.mapValues { (resource, amount) -> (base[resource] ?: 0.0) + amount }
+
+    private fun onBody(
+        state: GameState,
+        bodyId: BodyId,
+        events: MutableList<SimEmittedEvent>,
+        action: (BodyState) -> Outcome
+    ): GameState {
+        val body = state.body(bodyId)
+        val outcome = if (body.unlocked) action(body) else Outcome.Rejected(RejectionReason.BODY_LOCKED)
+        return when (outcome) {
+            is Outcome.Done -> {
+                events.add(outcome.event)
+                state.withBody(outcome.body)
+            }
+            is Outcome.Rejected -> {
+                events.add(SimEmittedEvent.ActionRejected(outcome.reason))
+                state
+            }
+        }
+    }
+
+    private fun build(
+        body: BodyState,
+        event: SimInputEvent.BuildModule,
+        state: GameState
+    ): Outcome {
+        val cost = Catalog.moduleCostForLevel(event.moduleType, 1)
+        val rejection =
+            when {
+                body.pads.getOrNull(event.padIndex) == null -> RejectionReason.INVALID_PAD
+                !body.isPadOpen(event.padIndex) -> RejectionReason.DISTRICT_LOCKED
+                body.pads[event.padIndex].moduleType != null -> RejectionReason.PAD_OCCUPIED
+                !Catalog.isAvailable(event.moduleType, state) -> RejectionReason.MODULE_NOT_AVAILABLE
+                !canAfford(body.stockpiles, cost) -> RejectionReason.INSUFFICIENT_RESOURCES
+                else -> null
+            }
+        if (rejection != null) return Outcome.Rejected(rejection)
+        val built = Pad(event.padIndex, event.moduleType, level = 1, investedCost = cost)
+        return Outcome.Done(
+            body.copy(pads = replacePad(body.pads, built), stockpiles = subtractCost(body.stockpiles, cost)),
+            SimEmittedEvent.ModuleBuilt(body.id, event.padIndex, event.moduleType)
+        )
+    }
+
+    private fun upgrade(
+        body: BodyState,
+        event: SimInputEvent.UpgradeModule
+    ): Outcome {
+        val pad = body.pads.getOrNull(event.padIndex) ?: return Outcome.Rejected(RejectionReason.INVALID_PAD)
+        val type = pad.activeType ?: return Outcome.Rejected(RejectionReason.PAD_EMPTY)
+        val cost = Catalog.moduleCostForLevel(type, pad.level + 1)
+        val rejection =
+            when {
+                pad.level >= Catalog.MAX_LEVEL -> RejectionReason.MAX_LEVEL_REACHED
+                !canAfford(body.stockpiles, cost) -> RejectionReason.INSUFFICIENT_RESOURCES
+                else -> null
+            }
+        if (rejection != null) return Outcome.Rejected(rejection)
+        val raised = pad.copy(level = pad.level + 1, investedCost = addMaps(pad.investedCost, cost))
+        return Outcome.Done(
+            body.copy(pads = replacePad(body.pads, raised), stockpiles = subtractCost(body.stockpiles, cost)),
+            SimEmittedEvent.ModuleUpgraded(body.id, pad.index, type, raised.level)
+        )
+    }
+
+    private fun dismantle(
+        body: BodyState,
+        event: SimInputEvent.DismantleModule
+    ): Outcome {
+        val pad = body.pads.getOrNull(event.padIndex) ?: return Outcome.Rejected(RejectionReason.INVALID_PAD)
+        if (pad.moduleType == null) return Outcome.Rejected(RejectionReason.PAD_EMPTY)
+        val refund = pad.investedCost
+        return Outcome.Done(
+            body.copy(pads = replacePad(body.pads, Pad(pad.index)), stockpiles = addMaps(body.stockpiles, refund)),
+            SimEmittedEvent.ModuleDismantled(body.id, pad.index, refund)
+        )
+    }
+
+    private fun swap(
+        body: BodyState,
+        event: SimInputEvent.SwapModule,
+        state: GameState
+    ): Outcome {
+        val pad = body.pads.getOrNull(event.padIndex) ?: return Outcome.Rejected(RejectionReason.INVALID_PAD)
+        val cost = Catalog.moduleCostForLevel(event.newModuleType, 1)
+        val refundedPool = addMaps(body.stockpiles, pad.investedCost)
+        val rejection =
+            when {
+                pad.moduleType == null -> RejectionReason.PAD_EMPTY
+                !Catalog.isAvailable(event.newModuleType, state) -> RejectionReason.MODULE_NOT_AVAILABLE
+                !canAfford(refundedPool, cost) -> RejectionReason.INSUFFICIENT_RESOURCES
+                else -> null
+            }
+        if (rejection != null) return Outcome.Rejected(rejection)
+        val swapped = Pad(pad.index, event.newModuleType, level = 1, investedCost = cost)
+        return Outcome.Done(
+            body.copy(pads = replacePad(body.pads, swapped), stockpiles = subtractCost(refundedPool, cost)),
+            SimEmittedEvent.ModuleSwapped(body.id, pad.index, event.newModuleType)
+        )
+    }
+
+    /** Free, so trying a better layout never costs levels or resources. */
+    private fun move(
+        body: BodyState,
+        event: SimInputEvent.MoveModule
+    ): Outcome {
+        val from = body.pads.getOrNull(event.fromPad)
+        val to = body.pads.getOrNull(event.toPad)
+        return when {
+            from == null || to == null || from.index == to.index -> Outcome.Rejected(RejectionReason.INVALID_PAD)
+            from.moduleType == null -> Outcome.Rejected(RejectionReason.PAD_EMPTY)
+            !body.isPadOpen(to.index) -> Outcome.Rejected(RejectionReason.DISTRICT_LOCKED)
+            else -> {
+                val traded = replacePad(body.pads, from.copy(index = to.index))
+                Outcome.Done(
+                    body.copy(pads = replacePad(traded, to.copy(index = from.index))),
+                    SimEmittedEvent.ModuleMoved(body.id, from.index, to.index)
+                )
+            }
+        }
+    }
+
+    private fun open(
+        body: BodyState,
+        event: SimInputEvent.OpenDistrict
+    ): Outcome {
+        val cost = Districts.def(event.districtId).openCost
+        return when {
+            !Districts.canOpen(body, event.districtId) -> Outcome.Rejected(RejectionReason.DISTRICT_LOCKED)
+            !canAfford(body.stockpiles, cost) -> Outcome.Rejected(RejectionReason.INSUFFICIENT_RESOURCES)
+            else ->
+                Outcome.Done(
+                    body.copy(
+                        openDistricts = body.openDistricts + event.districtId,
+                        stockpiles = subtractCost(body.stockpiles, cost)
+                    ),
+                    SimEmittedEvent.DistrictOpened(event.districtId)
+                )
+        }
+    }
+
+    private fun replacePad(
+        pads: List<Pad>,
+        updated: Pad
+    ): List<Pad> = pads.map { if (it.index == updated.index) updated else it }
+
     private fun subtractCost(
         pool: Map<ResourceType, Double>,
         cost: Map<ResourceType, Double>
-    ): Map<ResourceType, Double> {
-        val result = pool.toMutableMap()
-        for ((res, needed) in cost) {
-            result[res] = ((result[res] ?: 0.0) - needed).coerceAtLeast(0.0)
-        }
-        return result
-    }
+    ): Map<ResourceType, Double> =
+        pool + cost.mapValues { (resource, needed) -> ((pool[resource] ?: 0.0) - needed).coerceAtLeast(0.0) }
 }

@@ -1,55 +1,94 @@
 package com.orbitfoundry.sim
 
-import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Holds the plan's pacing: about a day per step, and one to two weeks of two hours a day to the first jump. */
+/** Plays the real rules for days, so a change that makes the game drag, rush or get stuck fails here. */
 class PacingTest {
-    private fun play(sessionsPerDay: Int): Map<String, Double> {
-        val player = CasualPlayer(seed = 42L, sessionsPerDay = sessionsPerDay)
-        player.playUntilJumpReady(maxDays = 30)
-        return player.firstReachedDay
-    }
+    private data class Run(
+        val name: String,
+        val style: PlayStyle,
+        val player: CasualPlayer
+    )
 
-    @Test
-    fun twoHoursADayReachTheFirstJumpInOneToTwoWeeks() {
-        for (sessions in listOf(1, 2, 4)) {
-            val jumpDay = play(sessions).getValue("DYSON_100")
-            assertTrue("$sessions sessions a day took $jumpDay days", jumpDay in 7.0..14.5)
-        }
-    }
-
-    @Test
-    fun claimingEveryBoostShuttleStillLeavesDaysOfPlay() {
-        for (sessions in listOf(1, 2, 4)) {
-            val player = CasualPlayer(seed = 42L, sessionsPerDay = sessions, claimsBoosts = true)
-            player.playUntilJumpReady(maxDays = 30)
-            val jumpDay = player.firstReachedDay.getValue("DYSON_100")
-            assertTrue("$sessions sessions a day took $jumpDay days", jumpDay in 5.0..14.5)
-        }
-    }
-
-    @Test
-    fun aClaimedBoostShuttleReturnsAfterTwentyMinutes() {
-        val waiting = SimulationEngine.createInitialState()
-        val ready = waiting.copy(overdrive = OverdriveState(boostShuttleReady = true))
-        var state = SimulationEngine.step(ready, 0.0, listOf(SimInputEvent.ClaimBoostShuttle)).state
-        repeat(19) { state = SimulationEngine.step(state, 60.0).state }
-        assertEquals(false, state.overdrive.boostShuttleReady)
-        assertEquals(true, SimulationEngine.step(state, 60.0).state.overdrive.boostShuttleReady)
-    }
-
-    @Test
-    fun theMoonOpensInTheFirstHourAndNoStepTakesLongerThanThreeDays() {
-        for (sessions in listOf(1, 2)) {
-            val days = play(sessions)
-            assertTrue("the Moon opened on day ${days["MOON"]}", days.getValue("MOON") <= 1.0 / 24.0)
-            val gaps = days.entries.zipWithNext { a, b -> "${a.key} to ${b.key}" to b.value - a.value }
-            assertEquals("every step is reached", BodyId.entries.size + 4, gaps.size)
-            for ((step, gap) in gaps) {
-                assertTrue("$step took $gap days with $sessions sessions a day", gap <= 3.0)
+    private val runs =
+        PlayStyle.entries.flatMap { style ->
+            listOf(1, 2, 4).map { sittings ->
+                Run("$style with $sittings sittings", style, CasualPlayer(style, sittings).also { it.play(DAYS) })
             }
         }
+
+    @Test
+    fun `every play style opens all of Earth and builds the whole chain`() {
+        for (run in runs) {
+            val earth = run.player.state.body(BodyId.EARTH)
+            assertTrue("${run.name}: districts", earth.openDistricts.size == Districts.forBody(BodyId.EARTH).size)
+            for (type in chain) assertNotNull("${run.name}: $type", run.player.playMinuteOf[type.name])
+        }
+    }
+
+    @Test
+    fun `districts open at the planned moments of play`() {
+        for (run in runs) {
+            assertMinute(run, DistrictId.EARTH_FOUNDRY_ROW.name, 6..20)
+            // Time away fills the storage too, so people who look in often are ready earlier.
+            assertMinute(run, DistrictId.EARTH_POWER_RIDGE.name, 25..120)
+            assertMinute(run, DistrictId.EARTH_SPACEPORT.name, 25..150)
+            assertMinute(run, "LEVEL_5", 12..60)
+        }
+    }
+
+    @Test
+    fun `something new happens at least every 45 minutes of play until the spaceport`() {
+        for (run in runs) {
+            val spaceport = checkNotNull(run.player.playMinuteOf[DistrictId.EARTH_SPACEPORT.name])
+            val firsts = run.player.growthMinutes + run.player.playMinuteOf.values
+            val moments = firsts.filter { it <= spaceport }.sorted()
+            val gap = moments.zipWithNext { a, b -> b - a }.max()
+            assertTrue("${run.name}: a gap of $gap minutes", gap <= 45)
+        }
+    }
+
+    @Test
+    fun `nobody maxes out Earth within days and nobody stops growing`() {
+        for (run in runs) {
+            val pads = run.player.state.body(BodyId.EARTH).builtPads()
+            assertTrue("${run.name}: maxed", pads.any { it.level < Catalog.MAX_LEVEL })
+            if (run.style != PlayStyle.WIDE) {
+                assertTrue("${run.name}: stuck at ${pads.map { it.level }}", pads.minOf { it.level } >= 12)
+            }
+        }
+    }
+
+    @Test
+    fun `days of play never produce broken numbers`() {
+        for (run in runs) {
+            for ((resource, amount) in run.player.state.body(BodyId.EARTH).stockpiles) {
+                assertTrue("${run.name}: $resource is $amount", amount.isFinite() && amount >= 0.0)
+            }
+        }
+    }
+
+    private fun assertMinute(
+        run: Run,
+        event: String,
+        range: IntRange
+    ) {
+        val minute = run.player.playMinuteOf[event]
+        assertTrue("${run.name}: $event at minute $minute, planned $range", minute != null && minute in range)
+    }
+
+    private companion object {
+        const val DAYS = 5
+        val chain =
+            listOf(
+                ModuleType.ORE_EXTRACTOR,
+                ModuleType.ALLOY_SMELTER,
+                ModuleType.COMPONENT_FAB,
+                ModuleType.HULL_SHIPYARD,
+                ModuleType.FUEL_REFINERY,
+                ModuleType.RADIATOR_FIN
+            )
     }
 }

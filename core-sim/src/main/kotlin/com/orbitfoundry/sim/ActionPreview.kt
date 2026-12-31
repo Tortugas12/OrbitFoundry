@@ -1,0 +1,114 @@
+package com.orbitfoundry.sim
+
+data class RatioChange(
+    val before: Double,
+    val after: Double
+)
+
+/** What an action would change, measured by carrying it out on a copy of the game. */
+data class ActionEffect(
+    val rates: Map<ResourceType, Double>,
+    val powerProduced: Double,
+    val powerDemand: Double,
+    val storage: Double,
+    val power: RatioChange,
+    val heat: Map<DistrictId, RatioChange>
+)
+
+enum class GrowthChoice {
+    UPGRADE,
+    BUILD_NEW
+}
+
+object ActionPreview {
+    private const val EPSILON = 1e-9
+    private const val PLENTY = 1e15
+
+    /** Null when the action is impossible for a reason other than its price. */
+    fun of(
+        state: GameState,
+        bodyId: BodyId,
+        event: SimInputEvent
+    ): ActionEffect? {
+        val before = state.body(bodyId)
+        val funded = state.withBody(before.copy(stockpiles = ResourceType.entries.associateWith { PLENTY }))
+        val events = mutableListOf<SimEmittedEvent>()
+        val after = ActionProcessor.processEvent(funded, event, events)
+        if (events.any { it is SimEmittedEvent.ActionRejected }) return null
+        return compare(before, state, after.body(bodyId), after)
+    }
+
+    /** Which gives more for the price: raising this building, or a second one on a free pad. Null when there is no choice. */
+    fun growthChoice(
+        state: GameState,
+        bodyId: BodyId,
+        padIndex: Int
+    ): GrowthChoice? {
+        val body = state.body(bodyId)
+        val pad = body.pads.getOrNull(padIndex)
+        val type = pad?.activeType
+        if (pad == null || type == null || pad.level >= Catalog.MAX_LEVEL) return null
+        val home = Districts.districtOf(bodyId, padIndex)
+        val cools = Catalog.moduleDef(type).coolingProvided > 0.0
+        val places = body.freePads().filter { !cools || Districts.districtOf(bodyId, it.index) == home }
+        val best =
+            places.maxOfOrNull { gain(state, bodyId, type, home, SimInputEvent.BuildModule(bodyId, it.index, type)) }
+        val raise = gain(state, bodyId, type, home, SimInputEvent.UpgradeModule(bodyId, padIndex))
+        // Every level costs the same mix of goods, so the price ratio is a plain number.
+        val raisePrice = Catalog.moduleCostForLevel(type, pad.level + 1).values.sum()
+        val newPrice = Catalog.moduleCostForLevel(type, 1).values.sum()
+        return when {
+            best == null -> null
+            raise / raisePrice >= best / newPrice -> GrowthChoice.UPGRADE
+            else -> GrowthChoice.BUILD_NEW
+        }
+    }
+
+    /** How much more of the building's own product an action gives. */
+    private fun gain(
+        state: GameState,
+        bodyId: BodyId,
+        type: ModuleType,
+        district: DistrictId?,
+        event: SimInputEvent
+    ): Double {
+        val effect = of(state, bodyId, event) ?: return 0.0
+        val def = Catalog.moduleDef(type)
+        val product = def.outputsPerSec.keys.firstOrNull()
+        return when {
+            product != null -> effect.rates[product] ?: 0.0
+            def.powerProduced > 0.0 -> effect.powerProduced
+            def.coolingProvided > 0.0 -> effect.heat[district]?.let { it.after - it.before } ?: 0.0
+            else -> effect.storage
+        }
+    }
+
+    private fun compare(
+        before: BodyState,
+        beforeState: GameState,
+        after: BodyState,
+        afterState: GameState
+    ): ActionEffect {
+        val was = ThrottleCalculator.computeBodyBudget(before, beforeState)
+        val now = ThrottleCalculator.computeBodyBudget(after, afterState)
+        val oldRates = BodyProductionStep.computeNetRatesPerSec(before, beforeState)
+        val newRates = BodyProductionStep.computeNetRatesPerSec(after, afterState)
+        val rates =
+            ResourceType.entries
+                .associateWith { (newRates[it] ?: 0.0) - (oldRates[it] ?: 0.0) }
+                .filterValues { kotlin.math.abs(it) > EPSILON }
+        val heat =
+            now.districts
+                .mapValues { (id, district) ->
+                    RatioChange(was.districts[id]?.thermalRatio ?: 1.0, district.thermalRatio)
+                }.filterValues { kotlin.math.abs(it.after - it.before) > EPSILON }
+        return ActionEffect(
+            rates = rates,
+            powerProduced = now.powerProduced - was.powerProduced,
+            powerDemand = now.powerDemand - was.powerDemand,
+            storage = now.storageCap - was.storageCap,
+            power = RatioChange(was.powerRatio, now.powerRatio),
+            heat = heat
+        )
+    }
+}

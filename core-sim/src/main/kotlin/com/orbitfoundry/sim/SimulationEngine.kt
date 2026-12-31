@@ -1,53 +1,29 @@
 package com.orbitfoundry.sim
 
 object SimulationEngine {
-    private const val STARTING_ORE = 120.0
-    private const val STARTING_ALLOYS = 40.0
-    private const val STARTING_FUEL = 20.0
+    private val startingStock =
+        mapOf(ResourceType.ORE to 200.0, ResourceType.ALLOYS to 80.0)
 
     fun createInitialState(
         seed: Long = GameState.DEFAULT_SEED,
         nowEpochSec: Long = 0L
-    ): GameState {
-        val bodies =
-            BodyId.entries.associateWith { bodyId ->
-                val def = Catalog.bodyDef(bodyId)
-                val slots =
-                    MutableList(def.initialSlots) { idx ->
-                        if (bodyId == BodyId.EARTH && idx == 0) {
-                            RingSlot(
-                                index = 0,
-                                moduleType = ModuleType.SOLAR_ARRAY,
-                                level = 1,
-                                investedCost = Catalog.moduleCostForLevel(ModuleType.SOLAR_ARRAY, 1)
-                            )
-                        } else {
-                            RingSlot(index = idx)
-                        }
-                    }
-                val stockpiles =
-                    if (bodyId == BodyId.EARTH) {
-                        mapOf(
-                            ResourceType.ORE to STARTING_ORE,
-                            ResourceType.ALLOYS to STARTING_ALLOYS,
-                            ResourceType.FUEL to STARTING_FUEL
-                        )
-                    } else {
-                        emptyMap()
-                    }
-                BodyState(
-                    id = bodyId,
-                    unlocked = bodyId == BodyId.EARTH,
-                    slotCount = def.initialSlots,
-                    slots = slots,
-                    stockpiles = stockpiles
-                )
-            }
-        return GameState(
+    ): GameState =
+        GameState(
             rngState = seed,
             lastSavedEpochSec = nowEpochSec,
-            currentSystem = DeterministicRng.generateStarSystem(seed, 0),
-            bodies = bodies
+            bodies = BodyId.entries.associateWith { newBody(it) }
+        )
+
+    private fun newBody(id: BodyId): BodyState {
+        val isEarth = id == BodyId.EARTH
+        val firstSolar =
+            Pad(0, ModuleType.SOLAR_ARRAY, 1, Catalog.moduleCostForLevel(ModuleType.SOLAR_ARRAY, 1))
+        return BodyState(
+            id = id,
+            unlocked = isEarth,
+            openDistricts = setOf(Districts.firstOf(id)),
+            pads = List(Districts.padCount(id)) { if (isEarth && it == 0) firstSolar else Pad(it) },
+            stockpiles = if (isEarth) startingStock else emptyMap()
         )
     }
 
@@ -62,28 +38,18 @@ object SimulationEngine {
         for (input in inputEvents) {
             current = ActionProcessor.processEvent(current, input, events)
         }
-        if (deltaSec > 0.0 && !deltaSec.isNaN() && deltaSec.isFinite()) {
-            val nextOverdrive = advanceOverdrive(current.overdrive, deltaSec, allowBoostSpawn)
-            val bodiesAfterProd =
-                BodyProductionStep.advanceBodies(
-                    current.copy(overdrive = nextOverdrive),
-                    deltaSec
-                )
-            val withProduction =
-                current.copy(
-                    overdrive = nextOverdrive,
-                    bodies = bodiesAfterProd
-                )
-            val (afterCargo, cargoEvents) = CargoLogisticsStep.advanceLogistics(withProduction, deltaSec)
+        if (deltaSec > 0.0 && deltaSec.isFinite()) {
+            val ready = current.copy(overdrive = advanceOverdrive(current.overdrive, deltaSec, allowBoostSpawn))
+            val produced = ready.copy(bodies = BodyProductionStep.advanceBodies(ready, deltaSec))
+            val (moved, cargoEvents) = CargoLogisticsStep.advanceLogistics(produced, deltaSec)
             events.addAll(cargoEvents)
             current =
-                afterCargo.copy(
-                    simTimeSec = afterCargo.simTimeSec + deltaSec,
-                    totalTicksSimulated = afterCargo.totalTicksSimulated + 1L
+                moved.copy(
+                    simTimeSec = moved.simTimeSec + deltaSec,
+                    totalTicksSimulated = moved.totalTicksSimulated + 1L
                 )
         }
-        current = ProgressionHandlers.evaluateFtueAndAchievements(current, events)
-        return StepResult(state = current, emittedEvents = events)
+        return StepResult(state = Achievements.evaluate(current, events), emittedEvents = events)
     }
 
     private fun advanceOverdrive(
@@ -91,28 +57,13 @@ object SimulationEngine {
         deltaSec: Double,
         allowBoostSpawn: Boolean
     ): OverdriveState {
-        val nextActive = (overdrive.activeRemainingSec - deltaSec).coerceAtLeast(0.0)
-        val nextCooldown = (overdrive.cooldownRemainingSec - deltaSec).coerceAtLeast(0.0)
-        if (!allowBoostSpawn || overdrive.boostShuttleReady) {
-            return overdrive.copy(
-                activeRemainingSec = nextActive,
-                cooldownRemainingSec = nextCooldown
-            )
-        }
-        val nextSpawn = overdrive.nextBoostSpawnSec - deltaSec
-        return if (nextSpawn <= 0.0) {
+        val cooled =
             overdrive.copy(
-                activeRemainingSec = nextActive,
-                cooldownRemainingSec = nextCooldown,
-                boostShuttleReady = true,
-                nextBoostSpawnSec = 0.0
+                activeRemainingSec = (overdrive.activeRemainingSec - deltaSec).coerceAtLeast(0.0),
+                cooldownRemainingSec = (overdrive.cooldownRemainingSec - deltaSec).coerceAtLeast(0.0)
             )
-        } else {
-            overdrive.copy(
-                activeRemainingSec = nextActive,
-                cooldownRemainingSec = nextCooldown,
-                nextBoostSpawnSec = nextSpawn
-            )
-        }
+        if (!allowBoostSpawn || overdrive.boostShuttleReady) return cooled
+        val nextSpawn = (overdrive.nextBoostSpawnSec - deltaSec).coerceAtLeast(0.0)
+        return cooled.copy(boostShuttleReady = nextSpawn <= 0.0, nextBoostSpawnSec = nextSpawn)
     }
 }
