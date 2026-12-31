@@ -1,0 +1,86 @@
+package com.orbitfoundry.ui.scene
+
+import android.content.Context
+import androidx.annotation.DrawableRes
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.imageResource
+import com.orbitfoundry.sim.BodyId
+import com.orbitfoundry.ui.R
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.lang.ref.WeakReference
+
+/** Where the flame comes out of a picture, and how wide it is there. Both in shares of the picture's sides. */
+internal class Nozzle(
+    val y: Float,
+    val width: Float
+)
+
+/** Everything on the way to other worlds. Each picture is cut out tightly, so its bottom edge stands on the ground. */
+internal enum class JourneyPicture(
+    @DrawableRes val res: Int,
+    val nozzle: Nozzle? = null
+) {
+    DRILL_RIG(R.drawable.prj_drill_rig),
+    TEST_STAND(R.drawable.prj_engine_test_stand, Nozzle(0.83f, 0.27f)),
+    TEST_ROCKET(R.drawable.prj_test_rocket, Nozzle(0.98f, 0.38f)),
+    LAUNCH_TABLE(R.drawable.prj_launch_table),
+    MOON_ROCKET(R.drawable.prj_moon_rocket, Nozzle(0.985f, 0.85f)),
+    BOOSTER(R.drawable.prj_booster, Nozzle(0.98f, 0.75f)),
+    SATELLITE(R.drawable.prj_satellite),
+    LANDER(R.drawable.prj_moon_lander, Nozzle(0.90f, 0.19f)),
+    PARACHUTE(R.drawable.prj_parachute),
+    FLAG(R.drawable.prj_flag),
+    EARTH(R.drawable.planet_earth),
+    MOON(R.drawable.planet_moon)
+}
+
+/** The pictures of rockets, landers, projects and worlds. */
+class JourneyArt internal constructor(private val pictures: Map<JourneyPicture, ImageBitmap>) {
+    internal fun of(picture: JourneyPicture): ImageBitmap = pictures.getValue(picture)
+
+    fun world(world: BodyId): ImageBitmap =
+        when (world) {
+            BodyId.EARTH -> of(JourneyPicture.EARTH)
+            BodyId.MOON -> of(JourneyPicture.MOON)
+        }
+
+    companion object {
+        private val oneAtATime = Mutex()
+
+        /** Kept while something still shows it. */
+        private var decoded = WeakReference<JourneyArt>(null)
+
+        internal val ready: JourneyArt?
+            get() = decoded.get()
+
+        internal suspend fun load(context: Context): JourneyArt =
+            oneAtATime.withLock {
+                ready ?: withContext(Dispatchers.IO) { decode(context) }.also { decoded = WeakReference(it) }
+            }
+
+        private fun decode(context: Context) =
+            JourneyArt(
+                JourneyPicture.entries.associateWith { picture ->
+                    val bitmap = ImageBitmap.imageResource(context.resources, picture.res)
+                    // They are also shown very small, where they would flicker otherwise.
+                    bitmap.asAndroidBitmap().setHasMipMap(true)
+                    bitmap
+                }
+            )
+    }
+}
+
+/** Decodes the pictures off the main thread. Null until they are ready. */
+@Composable
+fun rememberJourneyArt(): State<JourneyArt?> {
+    val context = LocalContext.current
+    return produceState(JourneyArt.ready, context) { value = JourneyArt.load(context) }
+}

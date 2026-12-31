@@ -12,7 +12,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.withSaveLayer
 import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.DeterministicRng
-import com.orbitfoundry.ui.canvas.drawProceduralBody
+import com.orbitfoundry.ui.canvas.drawWorld
 import com.orbitfoundry.ui.theme.DeepSpaceIndigoTokens
 import com.orbitfoundry.ui.theme.OrbitColorTokens
 
@@ -35,6 +35,7 @@ private val lowSun = Color(0xFFFFB169)
 fun DrawScope.drawSceneSky(
     layout: SceneLayout,
     light: DayLight?,
+    art: JourneyArt?,
     tokens: OrbitColorTokens
 ) {
     val sky = Size(layout.size.width, layout.horizonY + 1f)
@@ -42,7 +43,7 @@ fun DrawScope.drawSceneSky(
     if (light == null) {
         fillSky(sky, tokens.background, Tone(tokens, null).of(airlessLow))
         drawStars(sky, strength = 1f)
-        drawProceduralBody(BodyId.EARTH, sky.at(neighborSpot), radius, unlocked = true, tokens = tokens)
+        if (art != null) drawWorld(art, BodyId.EARTH, sky.at(neighborSpot), radius)
         return
     }
     val glow = light.glow * GLOW_IN_SKY
@@ -53,7 +54,10 @@ fun DrawScope.drawSceneSky(
     )
     drawStars(sky, light.night)
     light.sun?.let { drawSun(sky.at(it), radius, light) }
-    light.moon?.let { drawMoon(sky.at(it), radius, light) }
+    // Pale by day, bright at night.
+    val strength = MOON_BY_DAY + (1f - MOON_BY_DAY) * light.night
+    val moon = light.moon
+    if (moon != null && art != null) drawMoon(art, sky.at(moon), radius, strength)
 }
 
 private fun Size.at(share: Offset) = Offset(share.x * width, share.y * height)
@@ -78,17 +82,15 @@ private fun DrawScope.drawSun(
     drawCircle(color, disc, center)
 }
 
-/** Pale by day, bright at night. */
 private fun DrawScope.drawMoon(
+    art: JourneyArt,
     center: Offset,
     radius: Float,
-    light: DayLight
+    strength: Float
 ) {
-    val paint = Paint().apply { alpha = MOON_BY_DAY + (1f - MOON_BY_DAY) * light.night }
+    val paint = Paint().apply { alpha = strength }
     drawIntoCanvas { canvas ->
-        canvas.withSaveLayer(Rect(center, radius * 2f), paint) {
-            drawProceduralBody(BodyId.MOON, center, radius, unlocked = true, tokens = DeepSpaceIndigoTokens)
-        }
+        canvas.withSaveLayer(Rect(center, radius * 2f), paint) { drawWorld(art, BodyId.MOON, center, radius) }
     }
 }
 

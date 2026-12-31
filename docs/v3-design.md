@@ -139,6 +139,10 @@ Factories leave enough stock in place to afford the next level of whatever makes
 - On Earth one hour of play is one day (`GameClock`). The sky, the light and the lamps follow it in every theme, and a
   sign on the horizon shows the day and the time. It is for looks only: nothing in the factory depends on it. Like the
   factory, the clock runs on for up to 12 hours while the player is away.
+- Lamps bring back the daylight colors of a building instead of laying a glow over it, so the pictures stay sharp at
+  night. A building that stands still is darker than one at work.
+- Every object is a picture (`JourneyArt`, `BuildingSprites`, `SceneArt`). Only the landscape and what moves, such as
+  flames, smoke and sparks, is drawn in code. A project's picture fills up from the ground with each delivery.
 - The top bar shows power made and needed, in words and as a bar: filled up to what is made, with a pointer at what is
   needed. What is missing is hatched. The scale grows in steps (100, 250, 500 MW and so on). Cards show where both
   would move.

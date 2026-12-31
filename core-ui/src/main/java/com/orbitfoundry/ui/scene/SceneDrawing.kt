@@ -100,6 +100,7 @@ data class SceneMotion(
 class SceneTools(
     /** Null until the pictures are ready. */
     val art: SceneArt?,
+    val journey: JourneyArt?,
     val plan: BeltPlan,
     val traffic: BeltTraffic,
     val text: SceneText,
@@ -163,9 +164,9 @@ fun DrawScope.drawSceneLife(
     tools: SceneTools
 ) {
     val tokens = tools.tokens
-    if (motion.launch != null) drawLaunch(motion.launch, layout, motion.clock.seconds, tokens)
-    inLight(layout, view.light) { drawFactory(layout, view, motion, tools) }
-    view.light?.let { drawLamps(layout, view, it) }
+    val journey = tools.journey
+    if (motion.launch != null && journey != null) drawLaunch(journey, motion.launch, layout, motion.clock.seconds)
+    drawFactory(layout, view, motion, tools)
     drawBuildersAtWork(layout, motion.growth, tools.art)
     // Last and in full light, so that they can always be read.
     drawMarks(layout, view, motion, tools)
@@ -173,24 +174,38 @@ fun DrawScope.drawSceneLife(
     if (view.dateText != null) drawDateSign(view.dateText, layout, tools.text, tokens)
 }
 
-/** Everything that the light of the hour falls on. */
+/** Everything on the ground. It lies in the light of the hour, and the buildings also in that of their own lamps. */
 private fun DrawScope.drawFactory(
     layout: SceneLayout,
     view: SceneView,
     motion: SceneMotion,
     tools: SceneTools
 ) {
+    val behind = layout.plotsBehindSilo
+    drawLightOnGround(layout, view)
+    inLight(layout, view.light) {
+        drawGround(layout, view, motion, tools)
+        drawBelts(tools, isInFront = false)
+    }
+    drawPads(behind, layout, view, motion, tools)
+    drawSilo(layout, view, motion, tools)
+    inLight(layout, view.light) { drawBelts(tools, isInFront = true) }
+    drawSiloGates(layout, view, motion, tools)
+    drawPads(layout.plots - behind.toSet(), layout, view, motion, tools)
+}
+
+private fun DrawScope.drawGround(
+    layout: SceneLayout,
+    view: SceneView,
+    motion: SceneMotion,
+    tools: SceneTools
+) {
     val tokens = marksOnGround(view.light, tools.tokens)
-    if (motion.launch == null && view.site != null) drawSite(view.site, layout, tokens)
+    val journey = tools.journey
+    if (motion.launch == null && view.site != null && journey != null) drawSite(journey, view.site, layout, tokens)
     for (plot in layout.plots) {
         drawDistrictFrame(plot, view.districts.first { it.id == plot.id }, view.selectedDistrict == plot.id, tokens)
     }
-    val behind = layout.plotsBehindSilo
-    drawBelts(tools, isInFront = false)
-    drawPads(behind, layout, view, motion, tools)
-    drawSilo(layout, view, motion, tools)
-    drawBelts(tools, isInFront = true) { drawSiloGates(layout, view, motion, tools) }
-    drawPads(layout.plots - behind.toSet(), layout, view, motion, tools)
 }
 
 /** The levels, and what can be done with a building. */
@@ -240,7 +255,7 @@ private fun DrawScope.drawSilo(
     val frame = siloFrame(area, growth)
     val foot = Offset(area.center.x, area.bottom - area.height * SILO_FOOT)
     if (view.isSiloSelected) drawSelection(foot, area.width * SILO_RING, marksOnGround(view.light, tools.tokens))
-    drawSprite(tools.art?.silo, frame, growth.flash(), if (view.silo.isRefitting) REFIT_ALPHA else 1f)
+    drawSprite(tools.art?.silo, frame, growth.flash(), view.silo.strength, view.lightOnSilo())
 }
 
 /** It swells a little for a moment after it has grown. */
@@ -272,7 +287,7 @@ private fun DrawScope.drawSiloGates(
         }
         arches.close()
     }
-    clipPath(arches) { drawSprite(tools.art?.silo, frame, growth.flash(), strength = 1f) }
+    clipPath(arches) { drawSprite(tools.art?.silo, frame, growth.flash(), strength = 1f, view.lightOnSilo()) }
 }
 
 private fun DrawScope.drawBuildersAtWork(
@@ -292,6 +307,10 @@ private fun DrawScope.drawBuildersAtWork(
         }
     drawBuilders(art.drone, frame, maxOf(radius * DRONE_SIZE, SMALLEST_DRONE), growth.seconds)
 }
+
+/** One that is being changed is only half there. */
+private val BuildingView.strength: Float
+    get() = if (isRefitting) REFIT_ALPHA else 1f
 
 /** Lights a building up for a moment after it has grown. */
 private fun GrowthMoment?.flash(): Float = if (this == null) 0f else BRIGHTEST * (1f - burst)
@@ -412,7 +431,7 @@ private fun DrawScope.drawPad(
     if (selected) drawSelection(center, radius, tokens)
     val side = radius * SPRITE_SIDE * growth
     val frame = Rect(Offset(center.x - side / 2f, center.y + radius * SceneGeometry.DROP - side), Size(side, side))
-    drawSprite(building.sprite, frame, growing.flash(), if (building.isRefitting) REFIT_ALPHA else 1f)
+    drawSprite(building.sprite, frame, growing.flash(), building.strength, view.lightOn(index))
     if (building.isAnimated && motion.clock.isMoving) drawWork(building, WorkMoment(index, motion.clock), frame)
     if (burst > 0f && burst < 1f) drawSparks(center, radius, burst, tokens)
 }
@@ -443,7 +462,8 @@ private fun DrawScope.drawSprite(
     sprite: ImageBitmap?,
     frame: Rect,
     flash: Float,
-    strength: Float
+    strength: Float,
+    light: Color
 ) {
     if (sprite == null) return
     val fit = frame.width / maxOf(sprite.width, sprite.height)
@@ -451,7 +471,8 @@ private fun DrawScope.drawSprite(
         translate(frame.left, frame.top)
         scale(fit, fit, Offset.Zero)
     }) {
-        drawImage(sprite, alpha = strength)
+        val filter = if (light == Color.White) null else ColorFilter.lighting(light, Color.Black)
+        drawImage(sprite, alpha = strength, colorFilter = filter)
         if (flash > 0f) drawImage(sprite, alpha = flash, colorFilter = ColorFilter.tint(Color.White))
     }
 }

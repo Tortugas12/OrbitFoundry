@@ -77,6 +77,7 @@ import com.orbitfoundry.ui.scene.SceneView
 import com.orbitfoundry.ui.scene.drawSceneLife
 import com.orbitfoundry.ui.scene.drawSceneSky
 import com.orbitfoundry.ui.scene.drawTerrain
+import com.orbitfoundry.ui.scene.rememberJourneyArt
 import com.orbitfoundry.ui.scene.rememberSceneArt
 import com.orbitfoundry.ui.theme.LocalOrbitColors
 import kotlinx.coroutines.flow.collectLatest
@@ -172,9 +173,10 @@ internal fun PlanetScene(
         // in front of it costs nothing here. The inner one keeps the drawing itself while the camera moves.
         val keepPicture = Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
         val light = view.light
+        val journey by rememberJourneyArt()
         // By day and at night the land looks the same for a long time, so it keeps its picture while the sky moves on.
         val lightOnLand = remember(light?.inSteps()) { light }
-        StillCanvas(camera) { drawSceneSky(layout, light, tokens) }
+        StillCanvas(camera) { drawSceneSky(layout, light, journey, tokens) }
         StillCanvas(camera, keepPicture) { drawTerrain(bodyId, layout, openDistricts, lightOnLand, tokens) }
         SceneLifeCanvas(
             view = view,
@@ -301,6 +303,7 @@ private fun SceneLifeCanvas(
 ) {
     val tokens = LocalOrbitColors.current
     val art by rememberSceneArt()
+    val journey by rememberJourneyArt()
     val plan = remember(layout, view.connectedPads) { BeltPlan.of(layout, view.connectedPads) }
     val traffic = remember(plan) { BeltTraffic(plan) }
     DisposableEffect(traffic, view.routes) {
@@ -322,7 +325,7 @@ private fun SceneLifeCanvas(
             scale(shown.scale * pxPerDp, shown.scale * pxPerDp, Offset.Zero)
         }) {
             val motion = SceneMotion(clock, growth.value, launch.value)
-            drawSceneLife(layout, view, motion, SceneTools(art, plan, traffic, text, tokens))
+            drawSceneLife(layout, view, motion, SceneTools(art, journey, plan, traffic, text, tokens))
         }
     }
 }

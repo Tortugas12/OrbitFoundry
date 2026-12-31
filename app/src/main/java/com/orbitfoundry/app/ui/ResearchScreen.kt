@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -35,6 +36,7 @@ import com.orbitfoundry.sim.Projects
 import com.orbitfoundry.sim.SimInputEvent
 import com.orbitfoundry.ui.scene.drawProjectPicture
 import com.orbitfoundry.ui.scene.drawProjectSilhouette
+import com.orbitfoundry.ui.scene.rememberJourneyArt
 import com.orbitfoundry.ui.theme.LocalOrbitColors
 
 private const val MAX_COLUMNS = 3
@@ -88,6 +90,7 @@ internal fun ProjectCard(
 ) {
     val tokens = LocalOrbitColors.current
     val project = state.journey.projects[id]
+    val art by rememberJourneyArt()
     val shape = RoundedCornerShape(16.dp)
     Column(
         modifier =
@@ -100,10 +103,11 @@ internal fun ProjectCard(
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Canvas(modifier = Modifier.size(84.dp)) {
                 val frame = Rect(Offset.Zero, size)
+                val pictures = art ?: return@Canvas
                 if (project == null) {
-                    drawProjectSilhouette(id, frame, tokens.ringLine)
+                    drawProjectSilhouette(pictures, id, frame, tokens.ringLine)
                 } else {
-                    drawProjectPicture(id, project.delivered, frame, tokens.onSurfaceMuted)
+                    drawProjectPicture(pictures, id, project.delivered, frame, tokens.onSurfaceMuted)
                 }
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
