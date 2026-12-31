@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.orbitfoundry.app.R
 import com.orbitfoundry.sim.ActionEffect
 import com.orbitfoundry.sim.ActionProcessor
+import com.orbitfoundry.sim.BodyBudget
 import com.orbitfoundry.sim.Change
 import com.orbitfoundry.sim.DistrictId
 import com.orbitfoundry.sim.NumberFormatMode
@@ -32,6 +33,8 @@ import com.orbitfoundry.sim.NumberFormatter
 import com.orbitfoundry.sim.ResourceType
 import com.orbitfoundry.sim.SettingsState
 import com.orbitfoundry.sim.ThrottleCalculator
+import com.orbitfoundry.ui.components.PowerBar
+import com.orbitfoundry.ui.components.PowerReading
 import com.orbitfoundry.ui.theme.LocalOrbitColors
 import kotlin.math.ceil
 
@@ -131,7 +134,7 @@ internal fun PriceLine(
             val amount = NumberFormatter.format(needed, price.mode)
             val shade = if (missing > 0.0) tokens.warningAmber else color
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                ResourceIcon(resource, shade)
+                ResourceIcon(resource)
                 Text(
                     text =
                         if (missing > 0.0) {
@@ -146,6 +149,18 @@ internal fun PriceLine(
             }
         }
     }
+}
+
+/** Where an action would move the power bar. Says nothing for one that doesn't touch the power. */
+@Composable
+internal fun PowerPreview(
+    budget: BodyBudget,
+    effect: ActionEffect
+) {
+    if (NumberFormatter.shownPowerChange(effect.sparePower) == 0.0) return
+    val made = budget.powerProduced
+    val needed = budget.powerDemand
+    PowerBar(PowerReading.of(made, needed, made + effect.powerProduced, needed + effect.powerNeeded))
 }
 
 private const val NO_CHANGE = "0"

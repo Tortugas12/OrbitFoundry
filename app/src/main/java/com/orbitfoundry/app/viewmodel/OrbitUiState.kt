@@ -84,9 +84,10 @@ data class SupplyCatch(
 data class OrbitUiState(
     val gameState: GameState = SimulationEngine.createInitialState(),
     val selectedBody: BodyId = BodyId.EARTH,
-    /** At most one of [selectedPad] and [selectedDistrict] is set. */
+    /** At most one of [selectedPad], [selectedDistrict] and [isSiloSelected] is set. */
     val selectedPad: Int? = null,
     val selectedDistrict: DistrictId? = null,
+    val isSiloSelected: Boolean = false,
     /** Set while the player is choosing where a building should go. */
     val movingFromPad: Int? = null,
     val isZoomedIn: Boolean = false,
@@ -109,5 +110,5 @@ data class OrbitUiState(
         get() = if (selectedTab in GameTab.available(gameState)) selectedTab else GameTab.FACTORY
 
     val hasSelection: Boolean
-        get() = selectedPad != null || selectedDistrict != null
+        get() = selectedPad != null || selectedDistrict != null || isSiloSelected
 }

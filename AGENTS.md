@@ -38,8 +38,9 @@ The game itself is specified in **[docs/v3-design.md](docs/v3-design.md)**, whic
 - **No Dead Ends:** Every idea on the road to the Moon must turn up for every play style (`PacingTest`). A launch never costs anything, however it ends.
 - **Soft-Throttling Floor:** `throttle = min(planet power, district heat)` clamped to a safe floor (`0.25`), so no planet ever deadlocks at zero output.
 - **Districts & Links:** Power is shared by the planet, heat stays in its district. Links and fit bonuses only add output, never input demand or a penalty.
+- **Common Silo:** Each planet has exactly one silo. It can be upgraded, never moved or dismantled. Its space is split by the player, for free. A building whose product has no room waits and uses nothing. Giving up space that holds goods must ask first.
 - **Honest Previews & Advice:** Every previewed number comes from carrying the action out on a copy of the game. Advice only names actions the rules allow right now, and the goal pill never shows a time.
-- **No Forbidden Features:** Zero enemies/combat, zero ads/IAP, zero conveyor-belt tile grids, zero dedicated backend servers.
+- **No Forbidden Features:** Zero enemies/combat, zero ads/IAP, zero conveyor-belt tile grids (belts are laid by the game, never by the player), zero dedicated backend servers.
 
 ## 5. Compose & UI Trap Checklist (Mandatory Pre-Commit / Audit)
 

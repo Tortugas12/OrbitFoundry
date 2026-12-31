@@ -41,9 +41,9 @@ internal fun buildingName(pad: Pad): String {
 }
 
 @Composable
-internal fun RefitNote(pad: Pad) {
+internal fun RefitNote(seconds: Double) {
     Text(
-        text = stringResource(R.string.refit_note, NumberFormatter.formatDuration(pad.refitSec.toLong())),
+        text = stringResource(R.string.refit_note, NumberFormatter.formatDuration(seconds.toLong())),
         style = MaterialTheme.typography.bodyMedium,
         color = LocalOrbitColors.current.warningAmber
     )
@@ -97,14 +97,16 @@ private fun EvolutionChoice(
             val title = if (tier == EvolutionTier.VERSION) R.string.evolution_version else R.string.evolution_specialty
             Text(stringResource(title), style = MaterialTheme.typography.titleMedium, color = tokens.onSurface)
         } else {
-            OptionText(type, tier, chosen)
+            OptionText(evolutionTextOf(type, tier, chosen))
             TextButton(onClick = { changing = !changing }) {
                 Text(stringResource(R.string.action_change), style = MaterialTheme.typography.labelMedium)
             }
         }
         if (chosen == null || changing) {
             for (option in EvolutionOption.entries.filter { it != chosen }) {
-                OptionCard(state, body, SimInputEvent.ChooseEvolution(body.id, pad.index, tier, option), type, onAction)
+                val action = SimInputEvent.ChooseEvolution(body.id, pad.index, tier, option)
+                val tag = OrbitTestTags.evolutionButton(tier.name, option.name)
+                OptionCard(state, body, action, evolutionTextOf(type, tier, option), tag, onAction)
             }
             val note = if (chosen == null) R.string.note_evolution_fee else R.string.note_evolution_change
             Text(stringResource(note), style = MaterialTheme.typography.labelSmall, color = tokens.onSurfaceMuted)
@@ -113,23 +115,21 @@ private fun EvolutionChoice(
 }
 
 @Composable
-private fun OptionText(
-    type: ModuleType,
-    tier: EvolutionTier,
-    option: EvolutionOption
-) {
+internal fun OptionText(text: EvolutionText?) {
     val tokens = LocalOrbitColors.current
-    val text = evolutionTextOf(type, tier, option) ?: return
+    if (text == null) return
     Text(stringResource(text.name), style = MaterialTheme.typography.titleMedium, color = tokens.onSurface)
     Text(stringResource(text.desc), style = MaterialTheme.typography.labelMedium, color = tokens.onSurfaceMuted)
 }
 
+/** One version or specialty to pick, with what it would change and cost. */
 @Composable
-private fun OptionCard(
+internal fun OptionCard(
     state: GameState,
     body: BodyState,
-    action: SimInputEvent.ChooseEvolution,
-    type: ModuleType,
+    action: SimInputEvent,
+    text: EvolutionText?,
+    tag: String,
     onAction: (SimInputEvent) -> Unit
 ) {
     val tokens = LocalOrbitColors.current
@@ -143,13 +143,13 @@ private fun OptionCard(
                 .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        OptionText(type, action.tier, action.option)
+        OptionText(text)
         effect?.let { EffectSummary(effectLines(it, state.settings)) }
         PriceButton(
             label = stringResource(R.string.action_choose),
             price = price,
             enabled = price.isAffordable,
-            tag = OrbitTestTags.evolutionButton(action.tier.name, action.option.name),
+            tag = tag,
             onClick = { onAction(action) }
         )
     }

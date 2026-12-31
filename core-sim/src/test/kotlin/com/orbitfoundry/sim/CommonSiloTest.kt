@@ -61,6 +61,26 @@ class CommonSiloTest {
     }
 
     @Test
+    fun `at any size of the silo, making room for free comes before a bigger silo`() {
+        val pads = arrayOf(0 to ModuleType.SOLAR_ARRAY, 5 to ModuleType.COMPONENT_FAB)
+        for (level in 1 until Catalog.MAX_LEVEL) {
+            val silo = CommonSilo.withProductsOf(CommonSilo.start.copy(level = level), ModuleType.COMPONENT_FAB)
+            val state = TestStates.stateWith(factory(silo, mapOf(ore to 1e4, alloys to 1e4), *pads))
+            val advice = checkNotNull(BottleneckAdvisor.advise(earth(state), state))
+            assertTrue("level $level: $advice", advice.action is SiloInputEvent.AssignSpace)
+        }
+    }
+
+    @Test
+    fun `when nobody can spare any space, a bigger silo is the way out`() {
+        val silo = CommonSilo.withProductsOf(CommonSilo.start, ModuleType.COMPONENT_FAB)
+        val pads = arrayOf(0 to ModuleType.SOLAR_ARRAY, 5 to ModuleType.COMPONENT_FAB)
+        val state = TestStates.stateWith(factory(silo, mapOf(ore to 5e4, alloys to 5e4), *pads))
+        val advice = checkNotNull(BottleneckAdvisor.advise(earth(state), state))
+        assertEquals(SiloInputEvent.Upgrade(BodyId.EARTH), advice.action)
+    }
+
+    @Test
     fun `a factory with a full store stops eating its materials`() {
         val stock = mapOf(ore to 20_000.0, alloys to 50_000.0)
         val pads = arrayOf(0 to ModuleType.SOLAR_ARRAY, 4 to ModuleType.ALLOY_SMELTER)

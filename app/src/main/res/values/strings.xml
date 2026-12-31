@@ -52,8 +52,6 @@
   <string name="mod_solar_array_desc">Makes power for the whole planet.</string>
   <string name="mod_radiator_fin">Radiator Fin</string>
   <string name="mod_radiator_fin_desc">Cools the district it stands in.</string>
-  <string name="mod_cargo_silo">Cargo Silo</string>
-  <string name="mod_cargo_silo_desc">Stores more of everything.</string>
   <string name="mod_launch_pad">Launch Pad</string>
   <string name="mod_launch_pad_desc">Sends rockets on their way.</string>
 
@@ -66,6 +64,19 @@
   <string name="move_pick_target">Moving %1$s. Pick any spot. A building already there trades places.</string>
   <string name="move_cancel">Cancel</string>
 
+  <!-- Common silo -->
+  <string name="silo_name">Common Silo</string>
+  <string name="silo_desc">Everything that is made comes here first. You decide how much room each resource gets.</string>
+  <string name="silo_capacity">Room for %1$s</string>
+  <string name="silo_unused">Not used: %1$s</string>
+  <string name="silo_stock">%1$s of %2$s</string>
+  <string name="silo_slider">Space for %1$s</string>
+  <string name="silo_even">Split evenly</string>
+  <string name="silo_loss_title">Not everything fits</string>
+  <string name="silo_loss">You will lose %1$s.</string>
+  <string name="silo_loss_confirm">Change anyway</string>
+  <string name="silo_loss_cancel">Keep as it was</string>
+
   <!-- Goal pill -->
   <string name="goal_build">Build your first %1$s</string>
   <string name="goal_open">Open %1$s: %2$s / %3$s %4$s</string>
@@ -75,7 +86,9 @@
   <string name="problem_low_power">Low power is slowing everything down</string>
   <string name="problem_heat">%1$s is running hot</string>
   <string name="problem_input">%1$s is short of %2$s</string>
-  <string name="problem_storage">Not enough room for the %1$s to upgrade %2$s</string>
+  <string name="problem_storage">%1$s need more storage space</string>
+  <string name="problem_no_space">%1$s need storage space</string>
+  <string name="advice_space">Open the silo to make room</string>
   <string name="advice_build">Build a %1$s</string>
   <string name="advice_upgrade">Upgrade the %1$s</string>
   <string name="advice_swap">Swap the %1$s for a %2$s</string>
@@ -83,9 +96,13 @@
 
   <!-- Top bar -->
   <string name="hud_power_label">Power</string>
+  <string name="hud_power_made">%1$s made</string>
+  <string name="hud_power_needed">%1$s needed</string>
+  <string name="hud_no_space">No space</string>
+  <string name="hud_stock_description">%1$s: %2$s of %3$s %4$s</string>
+  <string name="hud_open_silo">Open the Common Silo</string>
   <string name="hud_low">Too little power</string>
   <string name="hud_full">Full</string>
-  <string name="hud_chip_description">%1$s: %2$s %3$s</string>
   <string name="action_overdrive">Overdrive</string>
   <string name="action_overdrive_active">Boosted %1$s</string>
   <string name="action_overdrive_cd">Cooldown %1$s</string>
@@ -110,10 +127,12 @@
   <string name="cost_met">%1$s %2$s</string>
   <string name="cost_short">%1$s %2$s (need %3$s more)</string>
   <string name="action_build">Build</string>
-  <string name="effect_storage">Storage</string>
+  <string name="effect_storage">space</string>
   <string name="effect_planet_speed">Whole planet: %1$s → %2$s speed</string>
   <string name="effect_district_speed">%1$s: %2$s → %3$s speed</string>
-  <string name="tag_suggested">Suggested</string>
+  <string name="build_best_here">Best here, +%1$s</string>
+  <string name="build_others">Also possible here</string>
+  <string name="tag_suggested">Helps your goal</string>
   <string name="tag_fits">Fits here +%1$s</string>
   <string name="tag_fed_by">Fed by %1$s +%2$s</string>
   <string name="speed_full">Running at full speed</string>
@@ -121,15 +140,14 @@
   <string name="speed_low_power">Running at %1$s: not enough power</string>
   <string name="max_level">Highest level reached</string>
   <string name="action_upgrade">Upgrade to level %1$d</string>
-  <string name="action_move">Move (free)</string>
-  <string name="action_swap">Swap for another building (full refund)</string>
-  <string name="action_dismantle">Dismantle (full refund)</string>
+  <string name="action_move">Move</string>
+  <string name="action_swap">Swap for another building</string>
+  <string name="action_dismantle">Dismantle</string>
   <string name="action_open_district">Open district</string>
   <string name="note_milestone">Big jump in output at level %1$d.</string>
-  <string name="note_storage">This costs more than you can store. A Cargo Silo makes room.</string>
+  <string name="note_storage">The silo has no room for a price like this. Give it more space or upgrade the silo.</string>
   <string name="note_upgrade_better">Upgrading gives more for the price than building another one.</string>
   <string name="note_build_better">Another %1$s would give more for the price.</string>
-  <string name="note_refund">You would get back %1$s.</string>
   <string name="heat_fine">Everything here runs at full speed.</string>
   <string name="heat_hot">Too hot. Everything here runs at %1$s speed. Add a Radiator Fin or move something out.</string>
   <string name="list_separator">,\u0020</string>
@@ -348,5 +366,5 @@
   <string name="msg_rejected_generic">That isn\'t possible right now.</string>
   <string name="msg_launch_reached">It worked!</string>
   <string name="msg_launch_short">It fell short. The next one will get there.</string>
-  <string name="msg_supply_capped">Your storage was too full for all of it. A Cargo Silo makes room.</string>
+  <string name="msg_supply_capped">The silo was too full for all of it. Split its space differently or upgrade it.</string>
 </resources>

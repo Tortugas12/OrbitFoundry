@@ -4,6 +4,7 @@ import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.content.pm.FeatureInfo
 import android.content.pm.PackageManager
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -16,6 +17,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.orbitfoundry.app.ui.OrbitTestTags
@@ -23,6 +25,7 @@ import com.orbitfoundry.sim.DisplaySize
 import com.orbitfoundry.sim.DistrictId
 import com.orbitfoundry.sim.ModuleType
 import com.orbitfoundry.sim.NumberFormatMode
+import com.orbitfoundry.sim.ResourceType
 import com.orbitfoundry.sim.TemperatureUnit
 import com.orbitfoundry.sim.ThemeId
 import org.junit.Assert.assertEquals
@@ -114,6 +117,23 @@ class OrbitFoundryInstrumentedTest {
         composeRule.onNodeWithTag(OrbitTestTags.DISTRICT_PANEL).assertIsDisplayed()
         composeRule.onNodeWithTag(OrbitTestTags.THERMOMETER).assertDoesNotExist()
         composeRule.onNodeWithTag(OrbitTestTags.OPEN_DISTRICT_BTN).performScrollTo().assertIsNotEnabled()
+    }
+
+    @Test
+    fun theSiloOpensFromTheSceneAndTheBarAndItsSpaceCanBeSplit() {
+        tap(OrbitTestTags.SILO)
+        composeRule.onNodeWithTag(OrbitTestTags.SILO_PANEL).assertIsDisplayed()
+        composeRule
+            .onNodeWithTag(OrbitTestTags.spaceSlider(ResourceType.ORE.name))
+            .performScrollTo()
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(0.25f) }
+        composeRule.onNodeWithTag(OrbitTestTags.SILO_LOSS_CONFIRM_BTN).assertDoesNotExist()
+        tapInPanel(OrbitTestTags.SILO_EVEN_BTN)
+        tap(OrbitTestTags.PANEL_CLOSE_BTN)
+        composeRule.onNodeWithTag(OrbitTestTags.SILO_PANEL).assertDoesNotExist()
+        tap(OrbitTestTags.stockChip(ResourceType.ORE.name))
+        composeRule.onNodeWithTag(OrbitTestTags.SILO_PANEL).assertIsDisplayed()
+        composeRule.onNodeWithTag(OrbitTestTags.POWER_METER).assertIsDisplayed()
     }
 
     @Test

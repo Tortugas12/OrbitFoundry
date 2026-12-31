@@ -10,7 +10,17 @@ Add this to each prompt:
 > Isometric 3D game asset, clean rounded shapes, soft studio light from the upper left, friendly industrial design,
 > cream-white panels, slate-blue metal, small glowing orange details, no text, no logos, no people.
 
-For the Moon, replace the colors with "white panels, light grey metal, small glowing cyan details".
+### The look of each world
+
+The pictures tell how far the crew has come. Earth is the humble beginning, and every world after it looks nicer.
+
+| World | Look | Words for the prompt |
+|---|---|---|
+| Earth | Old and a little beat up | cream-white panels with faded paint, slate-blue metal, visible rivets, light rust and scuffs, dark hand-painted outlines, small glowing orange details |
+| Moon | Newer, still practical | clean white panels, light grey metal, fewer rivets, light dust, small glowing cyan details |
+| Mars, Belt, Europa | Finer with each world | smooth panels, few seams, no rust, more light from within |
+| Dyson Sphere and other universes | The best there is | seamless curves, polished surfaces, glowing lines |
+| **Earth again, at the end** | The same buildings, brand new | cream-white and slate-blue as before, but polished, seamless and glowing softly in orange, no rust, no rivets |
 
 - **Buildings:** PNG with a transparent background, at least 768 × 768 (the game uses 384 × 384). One building on an eight-sided base, seen from the same
   angle as the present ones. The base touches the bottom edge of the picture, with a small margin at the sides.
@@ -19,8 +29,8 @@ For the Moon, replace the colors with "white panels, light grey metal, small glo
 
 ## 1. Done
 
-The Earth Hull Shipyard, Fuel Refinery and Ore Extractor are in the game. Add this to the end of every building prompt,
-it worked well for them:
+All Earth buildings, the common silo, the conveyors, the resources, the supply ships and the builder drone are in the
+game. The originals are in `art/part-c/`. Add this to the end of every building prompt, it worked well for them:
 
 > One building on an eight-sided slate-blue base, whole building in view, centered, square image, transparent background
 > including gaps inside the building, no ground, no shadow outside the base.
@@ -68,12 +78,16 @@ two should be easy to tell apart by their outline.
 | Solar Array | `bld_earth_solar_array_concentrator.png` Mirrors around a bright tower | `bld_earth_solar_array_wide.png` Many flat panels |
 | Radiator Fin | `bld_earth_radiator_fin_bank.png` A row of large fins | `bld_earth_radiator_fin_cryo.png` Frosted tank with cold mist |
 | Launch Pad | `bld_earth_launch_pad_rocket.png` Pad with a service tower | `bld_earth_launch_pad_rail.png` Long upward-curving rail |
-| Cargo Silo | `bld_earth_cargo_silo_vault.png` Wide low vault | `bld_earth_cargo_silo_depot.png` Open racks with a robot arm |
+
+The common silo has two versions as well: `bld_earth_common_silo_vault.png` (the same silo with thicker, taller tanks) and
+`bld_earth_common_silo_depot.png` (the same silo with robot arms and open racks). The four conveyor openings must stay
+where they are.
 
 ## 4. For step 3: the Moon
 
 | File | Prompt |
 |---|---|
+| `bld_moon_common_silo.png` | As on Earth, in Moon colors, with the four conveyor openings in the same places |
 | `bld_moon_hull_shipyard.png` | As on Earth, in Moon colors |
 | `bld_moon_fuel_refinery.png` | As on Earth, in Moon colors |
 | `bld_moon_helium3_harvester.png` | A wide harvester scooping grey dust, with a glowing cyan tank |

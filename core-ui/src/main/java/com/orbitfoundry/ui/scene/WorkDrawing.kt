@@ -29,9 +29,8 @@ private val warmAir = Color(0xFFFFB27A)
 
 /** Below this a building counts as standing still. */
 private const val SLOWEST_SHOWN = 0.02f
-private val extractorVent = Offset(0.44f, 0.05f)
-private val leftChimney = Offset(0.40f, 0.06f)
-private val rightChimney = Offset(0.58f, 0.13f)
+private val extractorVents = listOf(Offset(0.395f, 0.08f), Offset(0.475f, 0.045f))
+private val chimneys = listOf(Offset(0.40f, 0.07f), Offset(0.585f, 0.145f))
 
 /** The moment in a building's own time. It passes more slowly in a building that is slowed down. */
 internal class WorkMoment(
@@ -50,7 +49,7 @@ private fun Rect.spot(
 ) = Offset(left + x * width, top + y * height)
 
 /** Looks random but is the same for the same number. */
-private fun noise(number: Float): Float {
+internal fun noise(number: Float): Float {
     val scrambled = sin(number * 12.9898f) * 43_758.547f
     return scrambled - floor(scrambled)
 }
@@ -65,12 +64,11 @@ internal fun DrawScope.drawWork(
     val extra = building.milestones
     when (building.type) {
         ModuleType.ORE_EXTRACTOR -> {
-            drawSmoke(frame.spot(extractorVent.x, extractorVent.y), frame, moment, puffs = 2)
+            for (vent in extractorVents) drawSmoke(frame.spot(vent.x, vent.y), frame, moment, puffs = 2)
             drawDigging(frame, moment, extra)
         }
         ModuleType.ALLOY_SMELTER -> {
-            drawSmoke(frame.spot(leftChimney.x, leftChimney.y), frame, moment, puffs = 2 + extra)
-            drawSmoke(frame.spot(rightChimney.x, rightChimney.y), frame, moment, puffs = 2 + extra)
+            for (chimney in chimneys) drawSmoke(frame.spot(chimney.x, chimney.y), frame, moment, puffs = 2 + extra)
             drawFurnace(frame, moment, extra)
         }
         ModuleType.COMPONENT_FAB -> drawLab(frame, moment, extra)
@@ -78,11 +76,11 @@ internal fun DrawScope.drawWork(
         ModuleType.FUEL_REFINERY -> drawFlare(frame, moment, extra)
         ModuleType.SOLAR_ARRAY -> drawGlint(frame, moment, extra)
         ModuleType.RADIATOR_FIN -> drawWarmAir(frame, moment, extra)
-        ModuleType.CARGO_SILO, ModuleType.LAUNCH_PAD -> Unit
+        ModuleType.LAUNCH_PAD, null -> Unit
     }
 }
 
-private fun DrawScope.drawGlow(
+internal fun DrawScope.drawGlow(
     center: Offset,
     radius: Float,
     color: Color,
@@ -115,7 +113,7 @@ private fun DrawScope.drawDigging(
     moment: WorkMoment,
     extra: Int
 ) {
-    val pit = frame.spot(0.48f, 0.72f)
+    val pit = frame.spot(0.49f, 0.73f)
     val clouds = 4
     for (cloud in 0 until clouds) {
         val progress = (moment.time * 0.45f + cloud.toFloat() / clouds) % 1f
@@ -148,7 +146,7 @@ private fun DrawScope.drawFurnace(
     moment: WorkMoment,
     extra: Int
 ) {
-    val mouth = frame.spot(0.29f, 0.67f)
+    val mouth = frame.spot(0.30f, 0.67f)
     val flicker = 0.75f + 0.15f * sin(moment.time * 7f) + 0.10f * sin(moment.time * 17f)
     val glow = 0.55f * moment.pace * flicker
     val halo = frame.width * (0.17f + 0.02f * extra)
@@ -204,7 +202,7 @@ private fun DrawScope.drawLab(
     extra: Int
 ) {
     val pulse = 0.5f + 0.5f * sin(moment.time * 2.4f)
-    val window = frame.spot(0.36f, 0.54f)
+    val window = frame.spot(0.33f, 0.50f)
     val halo = frame.width * 0.20f
     val glow = (0.16f + 0.16f * pulse) * moment.pace
     drawGlow(window, halo, labLight, glow)
@@ -213,8 +211,8 @@ private fun DrawScope.drawLab(
     val touch = frame.width * 0.05f
     for (beam in 0 until beams) {
         val along = 0.5f + 0.5f * sin(moment.time * (1.7f + beam * 0.6f) + beam * 2f)
-        val head = frame.spot(0.30f + 0.15f * along, 0.47f + 0.05f * along)
-        val work = head + Offset(0f, frame.height * 0.11f)
+        val head = frame.spot(0.35f + 0.09f * along, 0.43f + 0.03f * along)
+        val work = head + Offset(0f, frame.height * 0.09f)
         val alpha = 0.85f * moment.pace
         drawLine(labLight.copy(alpha = alpha), head, work, beamWidth, StrokeCap.Round)
         drawGlow(work, touch, Color.White, alpha)
@@ -231,7 +229,7 @@ private fun DrawScope.drawWelding(
     val burst = shift % 1f
     val welding = 0.72f
     if (burst > welding) return
-    val spots = listOf(0.50f to 0.47f, 0.56f to 0.50f, 0.44f to 0.53f)
+    val spots = listOf(0.50f to 0.47f, 0.54f to 0.54f, 0.55f to 0.62f)
     val (x, y) = spots[floor(shift).toInt() % spots.size]
     val point = frame.spot(x, y)
     val flicker = 0.6f + 0.4f * noise(floor(moment.time * 24f))

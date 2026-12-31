@@ -9,6 +9,7 @@ data class Change(
 data class ActionEffect(
     val rates: Map<ResourceType, Double>,
     val powerProduced: Double,
+    val powerNeeded: Double,
     val sparePower: Change,
     /** All the space of the common silo together. */
     val storage: Double,
@@ -138,6 +139,7 @@ object ActionPreview {
         return ActionEffect(
             rates = rates,
             powerProduced = now.powerProduced - was.powerProduced,
+            powerNeeded = now.powerDemand - was.powerDemand,
             sparePower = Change(was.sparePower, now.sparePower),
             storage = CommonSilo.capacity(after.silo) - CommonSilo.capacity(before.silo),
             space =

@@ -24,7 +24,6 @@ object BuildingSprites {
             ModuleType.FUEL_REFINERY to R.drawable.bld_earth_fuel_refinery,
             ModuleType.SOLAR_ARRAY to R.drawable.bld_earth_solar_array,
             ModuleType.RADIATOR_FIN to R.drawable.bld_earth_radiator_fin,
-            ModuleType.CARGO_SILO to R.drawable.bld_earth_cargo_silo,
             ModuleType.LAUNCH_PAD to R.drawable.bld_earth_launch_pad
         )
 
@@ -37,7 +36,6 @@ object BuildingSprites {
             ModuleType.FUEL_REFINERY to R.drawable.bld_moon_cryo_sink,
             ModuleType.SOLAR_ARRAY to R.drawable.bld_moon_solar_array,
             ModuleType.RADIATOR_FIN to R.drawable.bld_moon_radiator_fin,
-            ModuleType.CARGO_SILO to R.drawable.bld_moon_cargo_silo,
             ModuleType.LAUNCH_PAD to R.drawable.bld_moon_launch_pad
         )
 

@@ -116,7 +116,8 @@ class CasualPlayer(
                 .minByOrNull { it.level }
         if (target != null) return send(SimInputEvent.UpgradeModule(BodyId.EARTH, target.index))
         val silo = SiloInputEvent.Upgrade(BodyId.EARTH)
-        return earth.silo.level < limit && isSpare(earth, silo) && isAffordable(earth, silo) && send(silo)
+        // There is only one silo, so even those who would rather build a second of everything have to raise it.
+        return earth.silo.level < Catalog.MAX_LEVEL && isSpare(earth, silo) && isAffordable(earth, silo) && send(silo)
     }
 
     /** The next building the chain is missing, on a pad that suits it. */

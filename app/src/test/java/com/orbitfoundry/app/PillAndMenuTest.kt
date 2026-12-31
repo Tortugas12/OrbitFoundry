@@ -8,12 +8,15 @@ import com.orbitfoundry.app.ui.buildSceneView
 import com.orbitfoundry.app.viewmodel.OrbitUiState
 import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.BottleneckAdvisor
+import com.orbitfoundry.sim.CommonSilo
 import com.orbitfoundry.sim.DistrictId
 import com.orbitfoundry.sim.Districts
 import com.orbitfoundry.sim.GameState
 import com.orbitfoundry.sim.Goal
 import com.orbitfoundry.sim.ModuleType
+import com.orbitfoundry.sim.Problem
 import com.orbitfoundry.sim.ResourceType
+import com.orbitfoundry.sim.SiloInputEvent
 import com.orbitfoundry.sim.SimInputEvent
 import com.orbitfoundry.sim.SimulationEngine
 import com.orbitfoundry.sim.StatusHealth
@@ -43,14 +46,17 @@ class PillAndMenuTest {
         type: ModuleType
     ) = SimInputEvent.BuildModule(BodyId.EARTH, pad, type)
 
-    /** Low on power, with room for another Solar Array. */
+    /** Low on power, with room for another Solar Array and for everything that is made. */
     private fun shortOfPower(): GameState =
         stocked(5_000.0).act(
             SimInputEvent.OpenDistrict(DistrictId.EARTH_FOUNDRY_ROW),
             build(1, ModuleType.ORE_EXTRACTOR),
             build(4, ModuleType.ALLOY_SMELTER),
             build(5, ModuleType.COMPONENT_FAB)
-        )
+        ).let {
+            val known = it.body(BodyId.EARTH).silo.known
+            it.act(SiloInputEvent.AssignSpace(BodyId.EARTH, CommonSilo.evenShares(known)))
+        }
 
     @Test
     fun theFirstGoalLeadsToAFreePadWhereTheBuildingFits() {
@@ -91,6 +97,32 @@ class PillAndMenuTest {
     }
 
     @Test
+    fun whatBelongsInTheDistrictComesFirstAndEverythingElseStaysPossible() {
+        val state = stocked(5_000.0)
+        val quarry = buildOptions(state, BodyId.EARTH, padIndex = 1, suggested = ModuleType.ALLOY_SMELTER)
+        val fitting = quarry.takeWhile { it.fits }
+        assertEquals(listOf(ModuleType.ORE_EXTRACTOR), fitting.map { it.type })
+        assertEquals("then the one that helps the goal", ModuleType.ALLOY_SMELTER, quarry[fitting.size].type)
+        assertTrue("and nothing that fits hides further down", quarry.drop(fitting.size).none { it.fits })
+        val elsewhere = buildOptions(state, BodyId.EARTH, padIndex = 5, suggested = null)
+        assertEquals("the same buildings everywhere", quarry.map { it.type }.toSet(), elsewhere.map { it.type }.toSet())
+    }
+
+    @Test
+    fun aResourceWithoutSpaceLeadsToTheSiloEvenWithEmptyPockets() {
+        val built =
+            stocked(5_000.0).act(
+                SimInputEvent.OpenDistrict(DistrictId.EARTH_FOUNDRY_ROW),
+                build(0, ModuleType.SOLAR_ARRAY),
+                build(1, ModuleType.SOLAR_ARRAY),
+                build(5, ModuleType.COMPONENT_FAB)
+            )
+        val topic = PillLogic.topic(built, BodyId.EARTH)
+        assertEquals(Problem.NoSpace(ResourceType.COMPONENTS), (topic as PillTopic.Fix).advice.problem)
+        assertEquals(PillTarget.InSilo, PillLogic.target(built.body(BodyId.EARTH), topic))
+    }
+
+    @Test
     fun heatMarksItsDistrictOnceAndLeavesTheOthersAlone() {
         val hot =
             stocked(1e9).act(
@@ -110,7 +142,14 @@ class PillAndMenuTest {
         val view = scene(state)
         assertEquals(Districts.padCount(BodyId.EARTH), view.buildings.size)
         assertTrue(checkNotNull(view.buildings[1]).activity > 0f)
-        assertTrue(view.flows.any { it.fromPad == 1 && it.toPad == 2 })
+        val carried = view.flows.map { Triple(it.padIndex, it.resource, it.toSilo) }.toSet()
+        val expected =
+            setOf(
+                Triple(1, ResourceType.ORE, true),
+                Triple(2, ResourceType.ORE, false),
+                Triple(2, ResourceType.ALLOYS, true)
+            )
+        assertEquals("everything goes through the silo", expected, carried)
         val quarry = view.districts.first { it.id == DistrictId.EARTH_QUARRY }
         assertEquals("EARTH_QUARRY degrees", quarry.temperature?.text)
         val closed = view.districts.first { it.id == DistrictId.EARTH_FOUNDRY_ROW }

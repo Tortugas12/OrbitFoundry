@@ -26,6 +26,7 @@ import com.orbitfoundry.sim.ActionProcessor
 import com.orbitfoundry.sim.BodyBudget
 import com.orbitfoundry.sim.BodyState
 import com.orbitfoundry.sim.Catalog
+import com.orbitfoundry.sim.CommonSilo
 import com.orbitfoundry.sim.DistrictLinks
 import com.orbitfoundry.sim.Districts
 import com.orbitfoundry.sim.GameState
@@ -33,6 +34,7 @@ import com.orbitfoundry.sim.GrowthChoice
 import com.orbitfoundry.sim.ModuleType
 import com.orbitfoundry.sim.NumberFormatter
 import com.orbitfoundry.sim.Pad
+import com.orbitfoundry.sim.ResourceType
 import com.orbitfoundry.sim.SimInputEvent
 import com.orbitfoundry.sim.ThrottleCalculator
 import com.orbitfoundry.ui.theme.LocalOrbitColors
@@ -85,7 +87,7 @@ internal fun PadPanel(
             } else {
                 WorkSummary(body, pad, type, budget)
                 EvolutionSection(state, body, pad, onAction)
-                UpgradeSection(state, body, pad, type, effect, onAction)
+                UpgradeSection(state, body, pad, budget, effect, onAction)
                 Rearrange(state, body, pad, onAction, onMove)
             }
         }
@@ -106,7 +108,7 @@ private fun WorkSummary(
     val isHot = district != null && (budget.districts[district]?.thermalThrottle ?: 1.0) <= speed
     val percent = NumberFormatter.formatPercent(speed)
     val makesThings = !pad.isRefitting && Catalog.moduleDef(type).outputsPerSec.isNotEmpty()
-    if (pad.isRefitting) RefitNote(pad)
+    if (pad.isRefitting) RefitNote(pad.refitSec)
     if (makesThings) {
         Text(
             text =
@@ -142,7 +144,7 @@ private fun UpgradeSection(
     state: GameState,
     body: BodyState,
     pad: Pad,
-    type: ModuleType,
+    budget: BodyBudget,
     effect: ActionEffect?,
     onAction: (SimInputEvent) -> Unit
 ) {
@@ -154,9 +156,11 @@ private fun UpgradeSection(
     val action = SimInputEvent.UpgradeModule(body.id, pad.index)
     val price = Price(ActionProcessor.costOf(state, action), body.stockpiles, state.settings.numberFormatMode)
     val choice = remember(state, pad.index) { ActionPreview.growthChoice(state, body.id, pad.index) }
-    val cap = remember(state) { ThrottleCalculator.effectiveStorageCap(body) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        effect?.let { EffectSummary(effectLines(it, state.settings)) }
+        effect?.let {
+            EffectSummary(effectLines(it, state.settings))
+            PowerPreview(budget, it)
+        }
         PriceButton(
             label = stringResource(R.string.action_upgrade, pad.level + 1),
             price = price,
@@ -166,12 +170,15 @@ private fun UpgradeSection(
         )
         val notes =
             listOfNotNull(
-                stringResource(R.string.note_storage).takeIf { price.cost.values.any { it > cap } },
+                stringResource(R.string.note_storage).takeIf { !fitsIntoSilo(body, price.cost) },
                 Catalog.nextMilestone(pad.level)?.let { stringResource(R.string.note_milestone, it) },
                 when (choice) {
                     GrowthChoice.UPGRADE -> stringResource(R.string.note_upgrade_better)
                     GrowthChoice.BUILD_NEW ->
-                        stringResource(R.string.note_build_better, stringResource(moduleNameRes(type)))
+                        stringResource(
+                            R.string.note_build_better,
+                            stringResource(moduleNameRes(checkNotNull(pad.activeType)))
+                        )
                     null -> null
                 }
             )
@@ -181,7 +188,12 @@ private fun UpgradeSection(
     }
 }
 
-/** Everything here is free or refunded in full, and says so. */
+private fun fitsIntoSilo(
+    body: BodyState,
+    cost: Map<ResourceType, Double>
+): Boolean = cost.all { (resource, amount) -> amount <= CommonSilo.spaceFor(body.silo, resource) }
+
+/** None of this costs anything, so there is no price to show. */
 @Composable
 private fun Rearrange(
     state: GameState,
@@ -213,15 +225,5 @@ private fun Rearrange(
         ) {
             Text(stringResource(R.string.action_dismantle), style = MaterialTheme.typography.labelMedium)
         }
-        val refund =
-            pad.investedCost.entries.map { (resource, amount) ->
-                val value = NumberFormatter.format(amount, state.settings.numberFormatMode)
-                "$value ${stringResource(resourceNameRes(resource))}"
-            }
-        Text(
-            text = stringResource(R.string.note_refund, refund.joinToString(stringResource(R.string.list_separator))),
-            style = MaterialTheme.typography.labelSmall,
-            color = LocalOrbitColors.current.onSurfaceMuted
-        )
     }
 }

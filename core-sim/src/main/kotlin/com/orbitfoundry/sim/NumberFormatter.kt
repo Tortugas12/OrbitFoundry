@@ -83,6 +83,12 @@ object NumberFormatter {
         return "$sign$number ${powerUnits[unit]}"
     }
 
+    /** An amount of power that is there, as opposed to one that is added or taken. */
+    fun formatPowerTotal(
+        megawatts: Double,
+        mode: NumberFormatMode
+    ): String = formatPower(megawatts, mode).removePrefix("+")
+
     /** The power a change adds or takes, as the difference of the two totals that are shown. */
     fun shownPowerChange(change: Change): Double = shownPower(shownPower(change.after) - shownPower(change.before))
 

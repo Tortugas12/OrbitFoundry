@@ -1,14 +1,18 @@
 package com.orbitfoundry.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -23,34 +27,39 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.orbitfoundry.app.R
 import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.BodyProductionStep
+import com.orbitfoundry.sim.CommonSilo
 import com.orbitfoundry.sim.GameState
+import com.orbitfoundry.sim.NumberFormatMode
 import com.orbitfoundry.sim.NumberFormatter
 import com.orbitfoundry.sim.OverdriveState
 import com.orbitfoundry.sim.ResourceType
 import com.orbitfoundry.sim.StatusHealth
 import com.orbitfoundry.sim.ThrottleCalculator
+import com.orbitfoundry.ui.components.PowerBar
+import com.orbitfoundry.ui.components.PowerReading
 import com.orbitfoundry.ui.components.StatusBadgeDot
+import com.orbitfoundry.ui.components.StorageBar
 import com.orbitfoundry.ui.theme.LocalOrbitColors
 import kotlin.math.abs
 import kotlin.math.floor
 
-/** Shown from the start. The others appear with the first of their kind. */
-private val alwaysShown = setOf(ResourceType.ORE, ResourceType.ALLOYS)
 private const val MIN_SHOWN_RATE = 0.05
 private val warmPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
 
-/** Stock and what it is doing, spare power, and the few things to press. A narrow window gives the stock its own line. */
+/** Stock and how full its space is, power made and needed, and the few things to press. A narrow window gives the stock its own line. */
 @Composable
 internal fun TopHudBar(
     state: GameState,
@@ -59,6 +68,7 @@ internal fun TopHudBar(
     onTriggerOverdrive: () -> Unit,
     stage: SupplyStage,
     onOpenSettings: () -> Unit,
+    onOpenSilo: () -> Unit,
     tabs: @Composable () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -69,9 +79,13 @@ internal fun TopHudBar(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            ChipRow(modifier = Modifier.weight(1f)) {
-                PowerChip(state, bodyId)
-                if (!isNarrow) StockChips(state, bodyId, stage)
+            if (isNarrow) {
+                PowerMeter(state, bodyId, isNarrow, Modifier.weight(1f))
+            } else {
+                ChipRow(modifier = Modifier.weight(1f)) {
+                    PowerMeter(state, bodyId, isNarrow)
+                    StockChips(state, bodyId, stage, onOpenSilo)
+                }
             }
             if (!isNarrow) tabs()
             OverdriveButton(state.overdrive, onTriggerOverdrive)
@@ -85,7 +99,7 @@ internal fun TopHudBar(
         }
         if (isNarrow) {
             ChipRow(modifier = Modifier.fillMaxWidth().padding(start = 8.dp, bottom = 6.dp)) {
-                StockChips(state, bodyId, stage, stacked = true)
+                StockChips(state, bodyId, stage, onOpenSilo)
             }
         }
     }
@@ -98,32 +112,53 @@ private fun ChipRow(
 ) {
     Row(
         modifier = modifier.horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         content()
     }
 }
 
+/** What is made and what the factory needs, in words and as a bar. */
 @Composable
-private fun PowerChip(
+private fun PowerMeter(
     state: GameState,
-    bodyId: BodyId
+    bodyId: BodyId,
+    isNarrow: Boolean,
+    modifier: Modifier = Modifier
 ) {
     val tokens = LocalOrbitColors.current
     val mode = state.settings.numberFormatMode
     val budget = remember(state) { ThrottleCalculator.computeBodyBudget(state.body(bodyId), state) }
-    val lowPower = budget.powerRatio < 1.0
-    HudChip(
-        name = stringResource(R.string.hud_power_label),
-        value = NumberFormatter.formatPower(budget.sparePower, mode),
-        trend = if (lowPower) stringResource(R.string.hud_low) else "",
-        trendColor = tokens.warningAmber
+    val isLow = budget.powerRatio < 1.0
+    val made = stringResource(R.string.hud_power_made, NumberFormatter.formatPowerTotal(budget.powerProduced, mode))
+    val needed = stringResource(R.string.hud_power_needed, NumberFormatter.formatPowerTotal(budget.powerDemand, mode))
+    val name = stringResource(R.string.hud_power_label)
+    val low = if (isLow) stringResource(R.string.hud_low) else ""
+    Row(
+        modifier =
+            modifier
+                .testTag(OrbitTestTags.POWER_METER)
+                .clearAndSetSemantics { contentDescription = "$name: $made, $needed. $low" }
+                .background(tokens.surfaceElevated, RoundedCornerShape(8.dp))
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        if (lowPower) {
-            StatusBadgeDot(StatusHealth.POWER_SOFT_THROTTLED, stringResource(R.string.hud_low))
-        } else {
-            GlyphIcon(HudGlyph.POWER, tokens.warningAmber)
+        if (isLow) StatusBadgeDot(StatusHealth.POWER_SOFT_THROTTLED, low) else PowerIcon()
+        Column(modifier = Modifier.width(IntrinsicSize.Max), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            val color = if (isLow) tokens.warningAmber else tokens.onSurface
+            val style = MaterialTheme.typography.labelMedium
+            if (isNarrow) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(text = made, style = style, color = color, maxLines = 1)
+                    Text(text = needed, style = style, color = color, maxLines = 1)
+                }
+            } else {
+                Text(text = made, style = style, color = color)
+                Text(text = needed, style = style, color = color)
+            }
+            PowerBar(PowerReading.of(budget.powerProduced, budget.powerDemand))
         }
     }
 }
@@ -133,69 +168,86 @@ private fun StockChips(
     state: GameState,
     bodyId: BodyId,
     stage: SupplyStage,
-    stacked: Boolean = false
+    onOpenSilo: () -> Unit
 ) {
-    val tokens = LocalOrbitColors.current
     val body = state.body(bodyId)
-    val mode = state.settings.numberFormatMode
-    val budget = remember(state) { ThrottleCalculator.computeBodyBudget(body, state) }
     val rates = remember(state) { BodyProductionStep.observedRatesPerSec(body, state) }
-    for (resource in ResourceType.entries) {
-        val stock = body.stock(resource)
-        val rate = rates[resource] ?: 0.0
-        if (resource !in alwaysShown && stock < 1.0 && rate <= 0.0) continue
-        val isFull = stock >= budget.storageCap
-        HudChip(
-            name = stringResource(resourceNameRes(resource)),
-            value = NumberFormatter.format(floor(stock), mode),
-            trend =
-                when {
-                    isFull -> stringResource(R.string.hud_full)
-                    abs(rate) < MIN_SHOWN_RATE -> ""
-                    else -> NumberFormatter.formatRate(rate, mode)
-                },
-            trendColor = if (rate > 0.0 && !isFull) tokens.balanced else tokens.onSurfaceMuted,
-            modifier = Modifier.onGloballyPositioned { stage.counters[resource] = it.boundsInRoot().center },
-            stacked = stacked
-        ) { ResourceIcon(resource, tokens.primaryAccent) }
+    for (resource in body.silo.known) {
+        StockChip(
+            resource = resource,
+            stock = body.stock(resource),
+            space = CommonSilo.spaceFor(body.silo, resource),
+            rate = rates[resource] ?: 0.0,
+            mode = state.settings.numberFormatMode,
+            onClick = onOpenSilo,
+            modifier = Modifier.onGloballyPositioned { stage.counters[resource] = it.boundsInRoot().center }
+        )
     }
 }
 
-/** Screen readers hear the name that sighted players get from the icon's shape. */
+/** Tapping one leads to the silo. Screen readers hear the name that sighted players get from the picture. */
 @Composable
-private fun HudChip(
-    name: String,
-    value: String,
-    trend: String,
-    trendColor: Color,
-    modifier: Modifier = Modifier,
-    stacked: Boolean = false,
-    icon: @Composable () -> Unit
+private fun StockChip(
+    resource: ResourceType,
+    stock: Double,
+    space: Double,
+    rate: Double,
+    mode: NumberFormatMode,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val tokens = LocalOrbitColors.current
-    val description = stringResource(R.string.hud_chip_description, name, value, trend)
-    Row(
+    val shape = RoundedCornerShape(8.dp)
+    val isFull = stock >= space
+    val value = NumberFormatter.format(floor(stock), mode)
+    val trend =
+        when {
+            space <= 0.0 -> stringResource(R.string.hud_no_space)
+            isFull -> stringResource(R.string.hud_full)
+            abs(rate) < MIN_SHOWN_RATE -> ""
+            else -> NumberFormatter.formatRate(rate, mode)
+        }
+    val name = stringResource(resourceNameRes(resource))
+    val description =
+        stringResource(R.string.hud_stock_description, name, value, NumberFormatter.format(space, mode), trend)
+    Column(
         modifier =
             modifier
-                .clearAndSetSemantics { contentDescription = description }
-                .background(tokens.surfaceElevated, RoundedCornerShape(8.dp))
-                .padding(horizontal = 8.dp, vertical = 5.dp),
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
-        verticalAlignment = Alignment.CenterVertically
+                .testTag(OrbitTestTags.stockChip(resource.name))
+                .clip(shape)
+                .background(tokens.surfaceElevated)
+                .clickable(
+                    role = Role.Button,
+                    onClickLabel = stringResource(R.string.hud_open_silo),
+                    onClick = onClick
+                ).semantics { contentDescription = description }
+                .padding(horizontal = 6.dp, vertical = 4.dp)
+                .width(IntrinsicSize.Max)
+                .widthIn(min = 56.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
-        icon()
-        if (stacked) {
+        Row(
+            modifier = Modifier.clearAndSetSemantics {},
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ResourceIcon(resource, size = 21.dp)
             // The second line keeps its place while empty, so the bar never changes height.
             Column {
                 Text(text = value, style = MaterialTheme.typography.labelLarge, color = tokens.onSurface)
-                Text(text = trend, style = MaterialTheme.typography.labelSmall, color = trendColor)
-            }
-        } else {
-            Text(text = value, style = MaterialTheme.typography.labelLarge, color = tokens.onSurface)
-            if (trend.isNotEmpty()) {
-                Text(text = trend, style = MaterialTheme.typography.labelSmall, color = trendColor)
+                Text(
+                    text = trend,
+                    style = MaterialTheme.typography.labelSmall,
+                    color =
+                        when {
+                            isFull -> tokens.warningAmber
+                            rate > 0.0 -> tokens.balanced
+                            else -> tokens.onSurfaceMuted
+                        }
+                )
             }
         }
+        StorageBar(resource, if (space > 0.0) (stock / space).toFloat() else 0f, Modifier.fillMaxWidth())
     }
 }
 

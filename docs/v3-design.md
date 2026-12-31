@@ -13,9 +13,22 @@ where you keep everything you know but some of your old answers stop working.
 2. **Outward.** Moon, Mars, Belt, Europa. Each has its own signature system and leads to one technology.
 3. **The accident.** The Dyson Sphere. You keep knowledge, not factories.
 4. **Heavy, Dim and Fever.** Three universes, each with one changed rule and another sphere.
-5. **Home.** The first factory is as you left it. More universes may follow as rescue signals.
+5. **Home.** The first factory is as you left it, see [the ending](#the-ending).
 
 The game never punishes. A poor setup runs slowly, nothing breaks, and being away never costs anything.
+
+### The ending
+
+1. You come home, and Earth is a shock: small, worn and exactly as you left it.
+2. Everything you know now works here too. You raise the old factory building by building until it is on par with the
+   last world. It ends up new and handsome, but still in Earth's own colors.
+3. Then the rest of the home solar system: Moon, Mars, Belt and Europa, each upgraded the same way, because the upgraded
+   Dyson Sphere needs all of them. The first one was flawed, which is what caused the accident.
+4. You build it again, right this time. With it you finally work out how to travel to the universe you choose. You did
+   it.
+5. Then a distress call comes in. That is where later expansions begin.
+
+The buildings tell the same story on the way: Earth looks old and used, and each world after it cleaner and finer.
 
 ## What exists now (Milestone 1, steps 1 and 2: Earth, up to the first landing)
 
@@ -36,7 +49,7 @@ A planet has 3 or 4 districts. Any building may stand anywhere.
 | Quarry | 4 | Ore Extractor | open from the start |
 | Foundry Row | 5 | Smelter, Fab, Shipyard | 250 Alloys |
 | Power Ridge | 4 | Solar Array | 1,200 Alloys, 600 Components |
-| Spaceport | 3 | Refinery, Silo, Launch Pad | 4,000 Components, 900 Hulls |
+| Spaceport | 3 | Refinery, Launch Pad | 4,000 Components, 900 Hulls |
 
 - A building that **fits** makes 25% more.
 - Buildings in one district **feed each other**: +15% (Earth +30%) for each input made there. It counts once per input.
@@ -49,6 +62,19 @@ A planet has 3 or 4 districts. Any building may stand anywhere.
 - 25 levels. Each costs 1.5 times the one before and adds 20% of the first level's output.
 - Output jumps by half at levels 5 and 10 and doubles at 20.
 - Moving is free. Swapping and dismantling give back everything that was spent.
+
+### The common silo and the conveyors
+
+`CommonSilo.kt`, `BeltPlan.kt`. Every planet has one silo, in the middle of its districts. It can be upgraded but not
+moved or taken down, and there are no others.
+
+- It starts with 100,000 of space, half for Ore and half for Alloys, and grows by 30% per level.
+- The player splits the space with sliders, at any time and for free. A resource made for the first time starts with
+  none. Giving a resource less space than it has in stock loses the rest, and the game asks before that happens.
+- A building whose product has no room waits and uses nothing. Nothing is ever wasted.
+- At level 5 it becomes a Deep Vault (more space) or a Quick Depot (some space, bigger supplies).
+- Everything made travels to the silo first and from there to whoever needs it. The game lays the conveyors itself: one
+  main belt per district, a short branch per building, one lane in and one lane out.
 
 ### Ideas and projects
 
@@ -96,7 +122,7 @@ Factories leave enough stock in place to afford the next level of whatever makes
 - Every button shows what it would really change. `ActionPreview.kt` carries the action out on a copy of the game.
 - The bar at the top shows how fast stock really changes, with shortages and full storage counted in.
 - `BottleneckAdvisor.kt` only suggests what the rules allow right now, and never trades one shortage for another.
-- The goal pill shows a problem if its fix can be paid now, and otherwise the next goal. It never shows a time.
+- The goal pill shows a problem if its fix can be paid now or a product has no space, and otherwise the next goal. It never shows a time.
 
 ### The screen
 
@@ -104,9 +130,16 @@ Factories leave enough stock in place to afford the next level of whatever makes
   on phones.
 - The game draws the ground and the pads itself (`core-ui/.../scene`), so they fit every window. The camera cannot show
   past the edge of the scene.
-- The top bar shows **spare** power in MW. Every card shows by how much it will change.
+- The top bar shows power made and needed, in words and as a bar: filled up to what is made, with a pointer at what is
+  needed. What is missing is hatched. The scale grows in steps (100, 250, 500 MW and so on). Cards show where both
+  would move.
+- Every unlocked resource has a small bar at the top that shows how full its space is. Tapping it opens the silo.
+- The build list shows what belongs in the district first, under its own heading with the bonus. Everything else follows
+  and can be built just the same. "Helps your goal" marks what the goal pill asks for.
 - Each open district has a thermometer on its sign and in the panel, in °F or °C. One warning per hot district.
-- Buildings move only while they work. Small drones carry goods between them; those of the selected one stand out.
+- Buildings move only while they work, and so do the conveyors. The way of the selected building's goods stands out.
+- Drones fly in to weld when something is built or upgraded.
+- Every resource has one color everywhere, and its own shape.
 - A supply shuttle flies by every 4 to 7 minutes while the game is open. Catching it gives a small extra. Missing it
   costs nothing.
 - Text and buttons are 30% larger on tablets and can be set to Small, Medium or Large. With reduced motion on the

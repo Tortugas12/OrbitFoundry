@@ -25,6 +25,7 @@ data class Advice(
 object BottleneckAdvisor {
     private const val SHORTAGE_BUFFER_SEC = 30.0
     private const val MIN_IMPROVEMENT = 1e-6
+    private const val LATER_SPACE = 0.001
 
     fun advise(
         body: BodyState,
@@ -162,8 +163,9 @@ object BottleneckAdvisor {
                 lift(effect.heat[problem.district], others + listOfNotNull(effect.power))
             }
             is Problem.MissingInput -> effect.rates[problem.resource] ?: 0.0
-            // A bigger silo gives a resource without any space nothing yet, but then others can spare some.
-            is Problem.NoSpace -> (effect.space[problem.resource] ?: 0.0) + effect.storage
+            // A bigger silo gives a resource without any space nothing yet, but then others can spare some. It only
+            // comes up when they can't now, so it counts for less than the smallest split worth making.
+            is Problem.NoSpace -> (effect.space[problem.resource] ?: 0.0) + effect.storage * LATER_SPACE
             is Problem.StorageTooSmall -> effect.space[problem.resource] ?: 0.0
         }
     }

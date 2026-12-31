@@ -13,6 +13,7 @@ import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -59,6 +60,8 @@ import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.DistrictId
 import com.orbitfoundry.ui.canvas.rememberSceneClock
 import com.orbitfoundry.ui.components.HoverTooltipCard
+import com.orbitfoundry.ui.scene.BeltPlan
+import com.orbitfoundry.ui.scene.GrowthMoment
 import com.orbitfoundry.ui.scene.LaunchFlight
 import com.orbitfoundry.ui.scene.LaunchMoment
 import com.orbitfoundry.ui.scene.SceneCamera
@@ -66,22 +69,27 @@ import com.orbitfoundry.ui.scene.SceneGeometry
 import com.orbitfoundry.ui.scene.SceneLayout
 import com.orbitfoundry.ui.scene.SceneMotion
 import com.orbitfoundry.ui.scene.SceneText
+import com.orbitfoundry.ui.scene.SceneTools
 import com.orbitfoundry.ui.scene.SceneView
+import com.orbitfoundry.ui.scene.beltActivity
 import com.orbitfoundry.ui.scene.drawSceneLife
 import com.orbitfoundry.ui.scene.drawTerrain
+import com.orbitfoundry.ui.scene.rememberSceneArt
 import com.orbitfoundry.ui.theme.LocalOrbitColors
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlin.math.roundToInt
 
 private const val CAMERA_MS = 420
-private const val BURST_MS = 650
+private const val MS_PER_SEC = 1_000f
 
 /** What the scene tells the game. */
 internal class SceneActions(
     val onPad: (Int) -> Unit,
     val onDistrict: (DistrictId) -> Unit,
-    val onQuickUpgrade: (Int) -> Unit,
+    val onSilo: () -> Unit,
+    /** Null for the common silo. */
+    val onQuickUpgrade: (Int?) -> Unit,
     val onSky: () -> Unit,
     val onProject: () -> Unit,
     val onLaunchShown: () -> Unit,
@@ -91,6 +99,7 @@ internal class SceneActions(
 /** What the view should show. A new value moves the camera there; after that the player may look elsewhere. */
 internal data class SceneFocus(
     val district: DistrictId?,
+    val isOnSilo: Boolean,
     val overviewRequests: Int,
     /** The strip at the top of the window that the goal and the way back need, in dp. */
     val topInset: Float
@@ -187,9 +196,15 @@ internal fun PlanetScene(
                         CanvasGestureHandlers(
                             onTap = { latestActions.hit(latestLayout, latestView, scenePoint(it), camera.shown.scale) },
                             onSecondaryTap = { at ->
-                                val pad = SceneGeometry.padAt(latestLayout, scenePoint(at), camera.shown.scale)
-                                val isBuilt = pad != null && latestView.buildings[pad] != null
-                                if (pad != null && isBuilt) latestActions.onQuickUpgrade(pad)
+                                val spot = scenePoint(at)
+                                val pad = SceneGeometry.padAt(latestLayout, spot, camera.shown.scale)
+                                val isBuilding =
+                                    if (pad == null) {
+                                        SceneGeometry.isSiloAt(latestLayout, spot)
+                                    } else {
+                                        latestView.buildings[pad] != null
+                                    }
+                                if (isBuilding) latestActions.onQuickUpgrade(pad)
                             },
                             onHover = { pointer = it },
                             onPan = { camera.pan(it * toDp) },
@@ -201,7 +216,10 @@ internal fun PlanetScene(
         SceneTargets(layout, camera, view, labels, actions)
         pointer?.let { at ->
             val spot = camera.shown.toScene(at / density.density)
-            SceneGeometry.padAt(layout, spot, camera.shown.scale)?.let { labels.pads[it] }?.let { label ->
+            val label =
+                SceneGeometry.padAt(layout, spot, camera.shown.scale)?.let { labels.pads[it] }
+                    ?: labels.silo.takeIf { SceneGeometry.isSiloAt(layout, spot) }
+            if (label != null) {
                 ScaledDisplay(displayScale) {
                     HoverTooltipCard(label.title, label.place, label.hint, Modifier.tooltipNear(at))
                 }
@@ -220,6 +238,7 @@ private fun SceneActions.hit(
     val district = SceneGeometry.districtAt(layout, point)
     when {
         pad != null -> onPad(pad)
+        SceneGeometry.isSiloAt(layout, point) -> onSilo()
         district != null -> onDistrict(district)
         view.site != null && layout.site.contains(point) -> onProject()
         point.y < layout.horizonY -> onSky()
@@ -245,6 +264,8 @@ private fun CameraMoves(
             camera.glideTo(
                 SceneCamera.focusOn(layout.plot(focus.district).bounds, layout.size, visible, focus.topInset)
             )
+        } else if (focus.isOnSilo) {
+            camera.glideTo(SceneCamera.focusOn(layout.silo, layout.size, visible, focus.topInset))
         }
     }
     LaunchedEffect(camera) {
@@ -262,12 +283,15 @@ private fun SceneLifeCanvas(
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalOrbitColors.current
-    val clock = rememberSceneClock(view.buildings.map { it?.activity ?: 0f })
+    val art by rememberSceneArt()
+    val plan = remember(layout, view.flows) { BeltPlan.of(layout, view.flows) }
+    val activity = view.buildings.map { it?.activity ?: 0f }
+    val clock = rememberSceneClock(activity + beltActivity(plan, layout, activity))
     val measurer = rememberTextMeasurer(cacheSize = 48)
     val style = MaterialTheme.typography.labelSmall
     val fontScale = LocalDensity.current.fontScale
     val text = remember(measurer, style, fontScale, textScale) { SceneText(measurer, style, fontScale, textScale) }
-    val burst = rememberGrowthBurst(view)
+    val growth = rememberGrowth(view)
     Canvas(modifier = modifier) {
         val shown = camera.shown
         val pxPerDp = density
@@ -275,27 +299,31 @@ private fun SceneLifeCanvas(
             translate(shown.offset.x * pxPerDp, shown.offset.y * pxPerDp)
             scale(shown.scale * pxPerDp, shown.scale * pxPerDp, Offset.Zero)
         }) {
-            val (pad, progress) = burst.value
-            drawSceneLife(layout, view, SceneMotion(clock, pad, progress, launch.value), text, tokens)
+            val motion = SceneMotion(clock, growth.value, launch.value)
+            drawSceneLife(layout, view, motion, SceneTools(art, plan, text, tokens))
         }
     }
 }
 
-/** Sparks around a building that was just built or raised. */
+/** Sparks and builder drones around a building that was just built or raised. The silo counts as the last one. */
 @Composable
-private fun rememberGrowthBurst(view: SceneView): State<Pair<Int?, Float>> {
-    val burst = remember { mutableStateOf<Pair<Int?, Float>>(null to 0f) }
-    val levels = view.buildings.map { it?.level ?: 0 }
+private fun rememberGrowth(view: SceneView): State<GrowthMoment?> {
+    val growth = remember { mutableStateOf<GrowthMoment?>(null) }
+    val levels = view.buildings.map { it?.level ?: 0 } + view.silo.level
     var before by remember { mutableStateOf(levels) }
     LaunchedEffect(levels) {
         val grown = levels.indices.singleOrNull { levels[it] > before.getOrElse(it) { 0 } }
         before = levels
         if (grown != null) {
-            Animatable(0f).animateTo(1f, tween(BURST_MS)) { burst.value = grown to value }
+            val pad = grown.takeIf { it < levels.lastIndex }
+            val seconds = GrowthMoment.DURATION_MS / MS_PER_SEC
+            Animatable(0f).animateTo(seconds, tween(GrowthMoment.DURATION_MS, easing = LinearEasing)) {
+                growth.value = GrowthMoment(pad, value)
+            }
         }
-        burst.value = null to 0f
+        growth.value = null
     }
-    return burst
+    return growth
 }
 
 /** Plays the launch once from beginning to end, then says that it has been seen. */
@@ -330,6 +358,8 @@ private fun SceneTargets(
     labels.site?.let { site ->
         SceneTarget(OrbitTestTags.PROJECT_SITE, layout.site, site, camera) { actions.onProject() }
     }
+    val silo = "${labels.silo.title}. ${labels.silo.place}"
+    SceneTarget(OrbitTestTags.SILO, layout.silo, silo, camera) { actions.onSilo() }
     for (plot in layout.plots.reversed()) {
         val district = view.districts.first { it.id == plot.id }
         val sign = if (district.isOpen) Rect(plot.sign, SceneGeometry.MIN_TOUCH_RADIUS / 2f) else plot.bounds
