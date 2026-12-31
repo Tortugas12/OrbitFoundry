@@ -12,21 +12,18 @@ Add this to each prompt:
 
 For the Moon, replace the colors with "white panels, light grey metal, small glowing cyan details".
 
-- **Buildings:** PNG with a transparent background, 768 × 768. One building on an eight-sided base, seen from the same
+- **Buildings:** PNG with a transparent background, at least 768 × 768 (the game uses 384 × 384). One building on an eight-sided base, seen from the same
   angle as the present ones. The base touches the bottom edge of the picture, with a small margin at the sides.
-- **Check for leftovers:** gaps inside a building must be see-through too. The present Ore Extractor has white patches
-  between its legs.
+- **Check for leftovers:** gaps inside a building must be see-through too.
 - Send the files in any way you like. File names go in `core-ui/src/main/res/drawable-nodpi/`.
 
-## 1. Most wanted
+## 1. Done
 
-These two borrow a picture that belongs to another building.
+The Earth Hull Shipyard, Fuel Refinery and Ore Extractor are in the game. Add this to the end of every building prompt,
+it worked well for them:
 
-| File | Prompt |
-|---|---|
-| `bld_earth_hull_shipyard.png` |Isometric 3D game asset, clean rounded shapes, soft studio light from the upper left, friendly industrial design, cream-white panels, slate-blue metal, small glowing orange details, no text, no logos, no people. A shipyard: an open gantry with a half-built rocket hull lying in it, a crane arm, welding sparks |
-| `bld_earth_fuel_refinery.png` |Isometric 3D game asset, clean rounded shapes, soft studio light from the upper left, friendly industrial design, cream-white panels, slate-blue metal, small glowing orange details, no text, no logos, no people. A fuel refinery: two round tanks, a slim distillation column, curved pipes, a small orange flame |
-| `bld_earth_ore_extractor.png` |Isometric 3D game asset, clean rounded shapes, soft studio light from the upper left, friendly industrial design, cream-white panels, slate-blue metal, small glowing orange details, no text, no logos, no people. A mining drill rig over a dark shaft, sturdy legs, an ore hopper at the side (replaces the one with white patches) |
+> One building on an eight-sided slate-blue base, whole building in view, centered, square image, transparent background
+> including gaps inside the building, no ground, no shadow outside the base.
 
 ## 2. Backgrounds without pads
 
@@ -84,5 +81,6 @@ two should be easy to tell apart by their outline.
 
 ## Shelved
 
-`art/shelved/` holds the pictures for Mars, the Belt and Europa and the older backgrounds. They are not part of the app.
+`art/shelved/` holds the pictures for Mars, the Belt and Europa, the older backgrounds, and two Earth buildings from
+before version 3. They are not part of the app.
 The buildings return with their worlds.
