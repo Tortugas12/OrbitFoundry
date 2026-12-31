@@ -118,7 +118,7 @@ private fun SiloUpgrade(
     val price = Price(ActionProcessor.costOf(state, action), body.stockpiles, state.settings.numberFormatMode)
     val effect = remember(state) { ActionPreview.of(state, body.id, action) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        effect?.let { EffectSummary(effectLines(it, state.settings)) }
+        effect?.let { EffectSummary(it, state.settings) }
         PriceButton(
             label = stringResource(R.string.action_upgrade, body.silo.level + 1),
             price = price,

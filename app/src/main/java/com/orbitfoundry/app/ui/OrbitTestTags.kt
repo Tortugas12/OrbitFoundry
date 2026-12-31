@@ -20,6 +20,7 @@ object OrbitTestTags {
     const val SILO_CANCEL_BTN = "silo_cancel_btn"
     const val SILO_LOSS_CONFIRM_BTN = "silo_loss_confirm_btn"
     const val PAD_PANEL = "pad_panel"
+    const val BUILDING_NOW = "building_now"
     const val DISTRICT_PANEL = "district_panel"
     const val PANEL_CLOSE_BTN = "panel_close_btn"
     const val OPEN_DISTRICT_BTN = "open_district_btn"

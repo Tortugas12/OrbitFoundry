@@ -22,6 +22,7 @@ import com.orbitfoundry.app.R
 import com.orbitfoundry.sim.ActionPreview
 import com.orbitfoundry.sim.ActionProcessor
 import com.orbitfoundry.sim.BodyState
+import com.orbitfoundry.sim.BuildingReport
 import com.orbitfoundry.sim.EvolutionOption
 import com.orbitfoundry.sim.EvolutionTier
 import com.orbitfoundry.sim.Evolutions
@@ -134,6 +135,7 @@ internal fun OptionCard(
 ) {
     val tokens = LocalOrbitColors.current
     val price = Price(ActionProcessor.costOf(state, action), body.stockpiles, state.settings.numberFormatMode)
+    val padIndex = (action as? SimInputEvent.ChooseEvolution)?.padIndex
     val effect = remember(state, action) { ActionPreview.of(state, body.id, action) }
     Column(
         modifier =
@@ -144,7 +146,16 @@ internal fun OptionCard(
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         OptionText(text)
-        effect?.let { EffectSummary(effectLines(it, state.settings)) }
+        val now = padIndex?.let { pad -> remember(state, pad) { BuildingReport.of(state, body.id, pad) } }
+        effect?.let {
+            val next = it.building
+            if (now != null && next != null) {
+                BuildingStats(now, next, state.settings, onlyChanges = true)
+                SpeedChanges(it)
+            } else {
+                EffectSummary(it, state.settings)
+            }
+        }
         PriceButton(
             label = stringResource(R.string.action_choose),
             price = price,

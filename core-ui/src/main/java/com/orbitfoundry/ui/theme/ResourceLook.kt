@@ -15,6 +15,9 @@ private val violet = Color(0xFFA06BFF)
 /** The color of power, wherever it shows. */
 val PowerYellow = Color(0xFFFFD23F)
 
+/** The fixed color of the heat symbol. */
+val HeatRed = Color(0xFFE53935)
+
 /** The same in every theme and everywhere in the game, so that a glance is enough. The pictures differ in shape too. */
 fun resourceColor(resource: ResourceType): Color =
     when (resource) {

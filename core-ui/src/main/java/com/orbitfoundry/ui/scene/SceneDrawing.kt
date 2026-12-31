@@ -168,10 +168,10 @@ fun DrawScope.drawSceneLife(
         drawDistrictFrame(plot, view.districts.first { it.id == plot.id }, view.selectedDistrict == plot.id, tokens)
     }
     val behind = layout.plotsBehindSilo
-    drawBelts(tools, isInFront = false, view.selectedPad)
+    drawBelts(tools, isInFront = false)
     drawPads(behind, layout, view, motion, tools)
     drawSilo(layout, view, motion, tools)
-    drawBelts(tools, isInFront = true, view.selectedPad) { drawSiloGates(layout, view, motion, tools) }
+    drawBelts(tools, isInFront = true) { drawSiloGates(layout, view, motion, tools) }
     drawPads(layout.plots - behind.toSet(), layout, view, motion, tools)
     drawBuildersAtWork(layout, motion.growth, tools.art)
     // Last, so that nothing stands in front of a name.

@@ -143,7 +143,9 @@ Factories leave enough stock in place to afford the next level of whatever makes
 - The build list shows what belongs in the district first, under its own heading with the bonus. Everything else follows
   and can be built just the same. "Helps your goal" marks what the goal pill asks for.
 - Each open district has a thermometer on its sign and in the panel, in °F or °C. One warning per hot district.
-- Buildings move only while they work, and so do the conveyors. The way of the selected building's goods stands out.
+- Buildings move only while they work, and so do the conveyors.
+- The panel of a building says what it makes and uses right now, and how much it heats or cools its district.
+  An upgrade, a version or a swap shows the old number in grey and the new one in green if it is better, red if not.
 - Drones fly in to weld when something is built or upgraded.
 - Every resource has one color everywhere, and its own shape.
 - A supply shuttle flies by every 4 to 7 minutes while the game is open. Catching it gives a small extra. Missing it

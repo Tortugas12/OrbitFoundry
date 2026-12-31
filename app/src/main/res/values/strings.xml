@@ -131,8 +131,6 @@
   <string name="cost_short">%1$s %2$s (need %3$s more)</string>
   <string name="action_build">Build</string>
   <string name="effect_storage">space</string>
-  <string name="effect_planet_speed">Whole planet: %1$s → %2$s speed</string>
-  <string name="effect_district_speed">%1$s: %2$s → %3$s speed</string>
   <string name="build_best_here">Best here, +%1$s</string>
   <string name="build_others">Also possible here</string>
   <string name="tag_suggested">Helps your goal</string>
@@ -141,6 +139,17 @@
   <string name="speed_full">Running at full speed</string>
   <string name="speed_hot">Running at %1$s: this district is too hot</string>
   <string name="speed_low_power">Running at %1$s: not enough power</string>
+  <string name="speed_no_materials">Slowed down: not enough materials</string>
+  <string name="speed_no_space">Slowed down: no space left for its product</string>
+  <string name="now_title">Right now</string>
+  <string name="now_and_next">Right now → level %1$d</string>
+  <string name="now_makes">Makes</string>
+  <string name="now_uses">Uses</string>
+  <string name="now_heat">Heat in this district</string>
+  <string name="now_planet_speed">Speed of the whole planet</string>
+  <string name="now_district_speed">Speed of %1$s</string>
+  <string name="now_arrow">\u0020→\u0020</string>
+  <string name="now_rate">%1$s/s</string>
   <string name="max_level">Highest level reached</string>
   <string name="action_upgrade">Upgrade to level %1$d</string>
   <string name="action_move">Move</string>

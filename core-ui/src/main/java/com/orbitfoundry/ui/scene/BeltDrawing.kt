@@ -3,12 +3,9 @@ package com.orbitfoundry.ui.scene
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PointMode
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import com.orbitfoundry.ui.scene.SceneArranger.GROUND_SLOPE
-import com.orbitfoundry.ui.theme.OrbitColorTokens
 import kotlin.math.PI
 import kotlin.math.atan2
 
@@ -16,7 +13,6 @@ import kotlin.math.atan2
 internal const val BELT_WIDTH = 0.48f
 private const val NARROWING = 0.9f
 private const val CARGO = 0.32f
-private const val CHOSEN_WIDTH = 0.74f
 
 /** Goods stand on the belt instead of lying in it, so they are drawn a little higher than where they are. */
 private const val CARGO_LIFT = 0.10f
@@ -34,7 +30,6 @@ private val divider = Color(0xFF2A313B)
 internal fun DrawScope.drawBelts(
     tools: SceneTools,
     isInFront: Boolean,
-    selectedPad: Int?,
     whileOpen: DrawScope.() -> Unit = {}
 ) {
     val art = tools.art ?: return
@@ -42,7 +37,6 @@ internal fun DrawScope.drawBelts(
     val lines = tools.plan.lines.filter { it.isInFront == isInFront }
     // Seen from straight above while drawing, then flattened. That way belts have the right width in every direction.
     withTransform({ scale(1f, GROUND_SLOPE, Offset.Zero) }) {
-        if (selectedPad != null) drawChosenWay(lines, selectedPad, radius, tools.tokens)
         for (line in lines) {
             for (belt in line.belts) {
                 for (part in belt.parts) drawPart(part, art, tools.traffic.moved(line.number), BELT_WIDTH * radius)
@@ -52,18 +46,6 @@ internal fun DrawScope.drawBelts(
     drawGoods(tools.traffic, lines.map { it.number }, art, radius)
     whileOpen()
     for (sorter in lines.flatMap { it.sorters }) drawSorter(tools, art, lines, sorter)
-}
-
-/** A bright rim along the way from the selected building to the silo. */
-private fun DrawScope.drawChosenWay(
-    lines: List<BeltLine>,
-    pad: Int,
-    radius: Float,
-    tokens: OrbitColorTokens
-) {
-    val parts = lines.firstOrNull { pad in it.pads }?.way(pad, null)?.path?.parts ?: return
-    val points = parts.map { it.from } + parts.last().to
-    drawPoints(points, PointMode.Polygon, tokens.primaryAccent, CHOSEN_WIDTH * radius, StrokeCap.Round)
 }
 
 /** A belt always has two lanes. Everything keeps to the right of its own direction. */

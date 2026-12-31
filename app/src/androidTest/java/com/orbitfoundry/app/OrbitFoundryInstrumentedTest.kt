@@ -91,6 +91,7 @@ class OrbitFoundryInstrumentedTest {
         clearPad(FIRST_PAD)
         tapInPanel(OrbitTestTags.buildButton(ModuleType.ORE_EXTRACTOR.name))
         composeRule.onNodeWithTag(OrbitTestTags.pad(FIRST_PAD)).assertContentDescriptionContains(extractor, true)
+        composeRule.onNodeWithTag(OrbitTestTags.BUILDING_NOW).assertExists()
 
         tapInPanel(OrbitTestTags.MOVE_BTN)
         composeRule.onNodeWithTag(OrbitTestTags.MOVE_BANNER).assertIsDisplayed()

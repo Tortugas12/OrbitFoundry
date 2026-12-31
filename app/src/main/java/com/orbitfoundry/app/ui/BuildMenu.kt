@@ -31,6 +31,7 @@ import com.orbitfoundry.app.R
 import com.orbitfoundry.sim.ActionProcessor
 import com.orbitfoundry.sim.BodyBudget
 import com.orbitfoundry.sim.BodyId
+import com.orbitfoundry.sim.BuildingReport
 import com.orbitfoundry.sim.Districts
 import com.orbitfoundry.sim.GameState
 import com.orbitfoundry.sim.ModuleType
@@ -55,6 +56,8 @@ internal fun BuildMenu(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val (fitting, others) = options.partition { it.fits }
         val budget = remember(state, bodyId) { ThrottleCalculator.computeBodyBudget(state.body(bodyId), state) }
+        // Only a building that would be replaced has numbers to compare with.
+        val now = remember(state, padIndex) { BuildingReport.of(state, bodyId, padIndex) }
         for ((group, title) in listOf(fitting to R.string.build_best_here, others to R.string.build_others)) {
             if (group.isEmpty()) continue
             val share = NumberFormatter.formatPercent(Districts.FIT_BONUS)
@@ -64,7 +67,7 @@ internal fun BuildMenu(
                 color = LocalOrbitColors.current.onSurfaceMuted,
                 modifier = Modifier.semantics { heading() }
             )
-            for (option in group) BuildRow(option, pool, state, budget, onPick)
+            for (option in group) BuildRow(option, pool, state, budget, now, onPick)
         }
     }
 }
@@ -76,6 +79,7 @@ private fun BuildRow(
     pool: Map<ResourceType, Double>,
     state: GameState,
     budget: BodyBudget,
+    now: BuildingReport?,
     onPick: (ModuleType) -> Unit
 ) {
     val tokens = LocalOrbitColors.current
@@ -118,7 +122,13 @@ private fun BuildRow(
                 color = tokens.onSurfaceMuted
             )
             option.effect?.let { effect ->
-                EffectSummary(effectLines(effect, state.settings))
+                val next = effect.building
+                if (now != null && next != null) {
+                    BuildingStats(now, next, state.settings, onlyChanges = true)
+                    SpeedChanges(effect)
+                } else {
+                    EffectSummary(effect, state.settings)
+                }
                 PowerPreview(budget, effect)
                 for (change in effect.temperature.values) {
                     if (shownDegrees(change, state.settings.temperatureUnit) == 0L) continue

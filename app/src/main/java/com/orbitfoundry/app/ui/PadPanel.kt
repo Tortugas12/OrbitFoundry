@@ -1,11 +1,14 @@
 package com.orbitfoundry.app.ui
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -18,6 +21,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.orbitfoundry.app.R
 import com.orbitfoundry.sim.ActionEffect
@@ -25,6 +30,7 @@ import com.orbitfoundry.sim.ActionPreview
 import com.orbitfoundry.sim.ActionProcessor
 import com.orbitfoundry.sim.BodyBudget
 import com.orbitfoundry.sim.BodyState
+import com.orbitfoundry.sim.BuildingReport
 import com.orbitfoundry.sim.Catalog
 import com.orbitfoundry.sim.CommonSilo
 import com.orbitfoundry.sim.DistrictLinks
@@ -37,6 +43,7 @@ import com.orbitfoundry.sim.Pad
 import com.orbitfoundry.sim.ResourceType
 import com.orbitfoundry.sim.SimInputEvent
 import com.orbitfoundry.sim.ThrottleCalculator
+import com.orbitfoundry.sim.WaitReason
 import com.orbitfoundry.ui.theme.LocalOrbitColors
 
 /**
@@ -85,12 +92,60 @@ internal fun PadPanel(
                     onAction(SimInputEvent.BuildModule(body.id, pad.index, it))
                 }
             } else {
-                WorkSummary(body, pad, type, budget)
+                val report = remember(state, pad.index) { BuildingReport.of(state, body.id, pad.index) }
+                WorkSummary(body, pad, type, budget, report)
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .testTag(OrbitTestTags.BUILDING_NOW)
+                            .background(LocalOrbitColors.current.surfaceElevated, RoundedCornerShape(12.dp))
+                            .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    BuildingNow(state, pad, report, effect)
+                    UpgradeSection(state, body, pad, budget, effect, onAction)
+                }
                 EvolutionSection(state, body, pad, onAction)
-                UpgradeSection(state, body, pad, budget, effect, onAction)
                 Rearrange(state, body, pad, onAction, onMove)
             }
         }
+    }
+}
+
+/** The numbers of the building as it is, each with what the next level turns it into. */
+@Composable
+private fun BuildingNow(
+    state: GameState,
+    pad: Pad,
+    report: BuildingReport?,
+    effect: ActionEffect?
+) {
+    if (report == null) return
+    val title =
+        if (effect == null) stringResource(R.string.now_title) else stringResource(R.string.now_and_next, pad.level + 1)
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleMedium,
+        color = LocalOrbitColors.current.onSurface,
+        modifier = Modifier.semantics { heading() }
+    )
+    BuildingStats(report, effect?.building, state.settings)
+}
+
+@Composable
+private fun speedText(
+    speed: Double,
+    isHot: Boolean,
+    waitsFor: WaitReason?
+): String {
+    val percent = NumberFormatter.formatPercent(speed)
+    return when {
+        waitsFor == WaitReason.MATERIALS -> stringResource(R.string.speed_no_materials)
+        waitsFor == WaitReason.SPACE -> stringResource(R.string.speed_no_space)
+        speed >= 1.0 -> stringResource(R.string.speed_full)
+        isHot -> stringResource(R.string.speed_hot, percent)
+        else -> stringResource(R.string.speed_low_power, percent)
     }
 }
 
@@ -100,25 +155,20 @@ private fun WorkSummary(
     body: BodyState,
     pad: Pad,
     type: ModuleType,
-    budget: BodyBudget
+    budget: BodyBudget,
+    report: BuildingReport?
 ) {
     val tokens = LocalOrbitColors.current
     val district = Districts.districtOf(body.id, pad.index)
     val speed = district?.let { budget.throttleFor(it) } ?: 1.0
     val isHot = district != null && (budget.districts[district]?.thermalThrottle ?: 1.0) <= speed
-    val percent = NumberFormatter.formatPercent(speed)
     val makesThings = !pad.isRefitting && Catalog.moduleDef(type).outputsPerSec.isNotEmpty()
     if (pad.isRefitting) RefitNote(pad.refitSec)
     if (makesThings) {
         Text(
-            text =
-                when {
-                    speed >= 1.0 -> stringResource(R.string.speed_full)
-                    isHot -> stringResource(R.string.speed_hot, percent)
-                    else -> stringResource(R.string.speed_low_power, percent)
-                },
+            text = speedText(speed, isHot, report?.waitsFor),
             style = MaterialTheme.typography.bodyMedium,
-            color = if (speed >= 1.0) tokens.onSurface else tokens.warningAmber
+            color = if (speed >= 1.0 && report?.waitsFor == null) tokens.onSurface else tokens.warningAmber
         )
     }
     val suppliers = DistrictLinks.linksFor(body, pad.index).mapNotNull { body.pads[it.supplierIndex].activeType }
@@ -158,7 +208,7 @@ private fun UpgradeSection(
     val choice = remember(state, pad.index) { ActionPreview.growthChoice(state, body.id, pad.index) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         effect?.let {
-            EffectSummary(effectLines(it, state.settings))
+            SpeedChanges(it)
             PowerPreview(budget, it)
         }
         PriceButton(
