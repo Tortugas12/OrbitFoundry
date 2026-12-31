@@ -41,6 +41,7 @@ fun SettingsPanel(
     onExportJson: () -> Unit,
     onImportJson: () -> Unit,
     onCloudSync: () -> Unit,
+    onOpenCrewLog: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -60,6 +61,7 @@ fun SettingsPanel(
         OverlayHeader(title = stringResource(R.string.settings_title), onClose = onClose)
         DisplaySections(settings = settings, onUpdateSettings = onUpdateSettings)
         AudioHapticsSection(settings = settings, onUpdateSettings = onUpdateSettings)
+        CrewSection(settings, onUpdateSettings, onOpenCrewLog)
         BackupSection(onExportJson = onExportJson, onImportJson = onImportJson)
         CloudSyncSection(signInState = signInState, onCloudSync = onCloudSync)
     }
@@ -180,6 +182,38 @@ private fun AudioHapticsSection(
                 checked = settings.hapticsMuted,
                 onCheckedChange = { onUpdateSettings(settings.copy(hapticsMuted = it)) }
             )
+        }
+    }
+}
+
+@Composable
+private fun CrewSection(
+    settings: SettingsState,
+    onUpdateSettings: (SettingsState) -> Unit,
+    onOpenLog: () -> Unit
+) {
+    val tokens = LocalOrbitColors.current
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(stringResource(R.string.settings_crew), style = MaterialTheme.typography.titleMedium)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(R.string.settings_crew_speaks),
+                style = MaterialTheme.typography.bodyMedium,
+                color = tokens.onSurface
+            )
+            Switch(
+                checked = settings.crewSpeaks,
+                onCheckedChange = { onUpdateSettings(settings.copy(crewSpeaks = it)) },
+                modifier = Modifier.testTag(OrbitTestTags.CREW_SWITCH)
+            )
+        }
+        val button = Modifier.fillMaxWidth().testTag(OrbitTestTags.CREW_LOG_BTN)
+        OutlinedButton(onClick = onOpenLog, modifier = button) {
+            Text(stringResource(R.string.action_crew_log), style = MaterialTheme.typography.labelSmall)
         }
     }
 }

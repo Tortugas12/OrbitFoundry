@@ -113,20 +113,24 @@ fun supplyKindRes(kind: SupplyKind): Int =
         SupplyKind.GOLDEN -> R.string.supply_golden
     }
 
+private val statusMessages: Map<StatusMessage, Int> =
+    mapOf(
+        StatusMessage.SAVE_EXPORTED to R.string.msg_saved_exported,
+        StatusMessage.SAVE_IMPORTED to R.string.msg_saved_imported,
+        StatusMessage.IMPORT_FAILED to R.string.msg_import_failed,
+        StatusMessage.EXPORT_FAILED to R.string.msg_export_failed,
+        StatusMessage.RECOVERED_FROM_BACKUP to R.string.msg_recovered_backup,
+        StatusMessage.CLOUD_SYNCED to R.string.msg_cloud_synced,
+        StatusMessage.CLOUD_LOCAL_ONLY to R.string.msg_cloud_local_only,
+        StatusMessage.CLOUD_SYNC_FAILED to R.string.msg_cloud_sync_failed,
+        StatusMessage.SAVE_FAILED to R.string.msg_save_failed,
+        StatusMessage.SAVE_UNREADABLE to R.string.msg_save_unreadable,
+        StatusMessage.NOT_ENOUGH to R.string.msg_rejected_insufficient,
+        StatusMessage.ACTION_REJECTED to R.string.msg_rejected_generic,
+        StatusMessage.SUPPLY_CAPPED to R.string.msg_supply_capped,
+        StatusMessage.LAUNCH_REACHED to R.string.msg_launch_reached,
+        StatusMessage.LAUNCH_FELL_SHORT to R.string.msg_launch_short
+    )
+
 @StringRes
-fun statusMessageRes(message: StatusMessage): Int =
-    when (message) {
-        StatusMessage.SAVE_EXPORTED -> R.string.msg_saved_exported
-        StatusMessage.SAVE_IMPORTED -> R.string.msg_saved_imported
-        StatusMessage.IMPORT_FAILED -> R.string.msg_import_failed
-        StatusMessage.EXPORT_FAILED -> R.string.msg_export_failed
-        StatusMessage.RECOVERED_FROM_BACKUP -> R.string.msg_recovered_backup
-        StatusMessage.CLOUD_SYNCED -> R.string.msg_cloud_synced
-        StatusMessage.CLOUD_LOCAL_ONLY -> R.string.msg_cloud_local_only
-        StatusMessage.CLOUD_SYNC_FAILED -> R.string.msg_cloud_sync_failed
-        StatusMessage.SAVE_FAILED -> R.string.msg_save_failed
-        StatusMessage.SAVE_UNREADABLE -> R.string.msg_save_unreadable
-        StatusMessage.NOT_ENOUGH -> R.string.msg_rejected_insufficient
-        StatusMessage.ACTION_REJECTED -> R.string.msg_rejected_generic
-        StatusMessage.SUPPLY_CAPPED -> R.string.msg_supply_capped
-    }
+fun statusMessageRes(message: StatusMessage): Int = statusMessages.getValue(message)

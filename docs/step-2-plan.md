@@ -55,6 +55,8 @@ Two parts, each its own pull request, so there is something new to play sooner. 
 
 ## Part B: the road to orbit
 
+**Done.** The Launch Pad gets its versions in step 3, when there is somewhere to ship to.
+
 ### Sparks and projects
 Doing things gives your crew ideas. An idea becomes a project with 2 to 4 deliveries, and the project takes shape in the
 scene. Ideas you have not had yet show as a silhouette with a clue. Everything on the way to the Moon is sure to turn

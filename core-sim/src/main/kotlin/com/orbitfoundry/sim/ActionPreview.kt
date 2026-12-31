@@ -37,7 +37,17 @@ object ActionPreview {
         val events = mutableListOf<SimEmittedEvent>()
         val after = ActionProcessor.processEvent(funded, event, events)
         if (events.any { it is SimEmittedEvent.ActionRejected }) return null
-        return compare(before, state, after.body(bodyId), after)
+        val changed = after.body(bodyId)
+        // A change of version is judged by how the building runs once it is open again.
+        val settled =
+            if (event is SimInputEvent.ChooseEvolution) {
+                changed.copy(
+                    pads = changed.pads.map { if (it.index == event.padIndex) it.copy(refitSec = 0.0) else it }
+                )
+            } else {
+                changed
+            }
+        return compare(before, state, settled, after.withBody(settled))
     }
 
     /**

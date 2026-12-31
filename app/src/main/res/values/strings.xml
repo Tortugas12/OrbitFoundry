@@ -134,6 +134,157 @@
   <string name="heat_hot">Too hot. Everything here runs at %1$s speed. Add a Radiator Fin or move something out.</string>
   <string name="list_separator">,\u0020</string>
 
+  <!-- Tabs -->
+  <string name="tab_factory">Factory</string>
+  <string name="tab_solar_system">Solar System</string>
+  <string name="tab_research">Research</string>
+  <string name="tab_with_news">%1$s, something is ready</string>
+
+  <!-- Projects -->
+  <string name="research_title">Research</string>
+  <string name="project_unknown">An idea nobody has had yet</string>
+  <string name="project_done">Done: %1$s</string>
+  <string name="project_reward">You get: %1$s</string>
+  <string name="project_site">%1$s, %2$d of %3$d deliveries made</string>
+  <string name="action_deliver">Make delivery %1$d of %2$d</string>
+  <string name="action_launch">Launch</string>
+  <string name="action_start_engine">Start the engine</string>
+  <string name="note_launch_free">Costs nothing, however it goes.</string>
+  <string name="note_launch_again">It fell short, and the crew knows why. This time it will get there.</string>
+  <string name="goal_deliver">%1$s: %2$s / %3$s %4$s</string>
+  <string name="goal_deliver_ready">%1$s: the next delivery is ready</string>
+  <string name="goal_launch">%1$s: everything is ready</string>
+  <string name="project_better_drilling">Better drilling</string>
+  <string name="project_better_drilling_desc">Two of the crew argue about how to drill deeper. Give them a rig and let them try.</string>
+  <string name="project_better_drilling_reward">versions to pick from for Ore Extractors at level 5.</string>
+  <string name="project_better_drilling_clue">Something about a warm district, or about power left over.</string>
+  <string name="project_engine_test_stand">Engine test stand</string>
+  <string name="project_engine_test_stand_desc">A big engine, bolted down so it can\'t go anywhere. Yet.</string>
+  <string name="project_engine_test_stand_reward">the first engine test.</string>
+  <string name="project_engine_test_stand_clue">All that Fuel in the Spaceport has to be good for something.</string>
+  <string name="project_test_rocket">Test rocket</string>
+  <string name="project_test_rocket_desc">Small, stubby and very brave. Nobody knows how high it will get.</string>
+  <string name="project_test_rocket_reward">your first launch.</string>
+  <string name="project_test_rocket_clue">An engine like that should not stay bolted down.</string>
+  <string name="project_satellite">Satellite</string>
+  <string name="project_satellite_desc">An eye above the clouds, carried up by a proper rocket.</string>
+  <string name="project_satellite_reward">a look at the Solar System.</string>
+  <string name="project_satellite_clue">If a rocket can go up, something could stay up there.</string>
+  <string name="project_moon_landing">Moon landing</string>
+  <string name="project_moon_landing_desc">Four legs, a ladder and room for a small crew.</string>
+  <string name="project_moon_landing_reward">the first footprints on the Moon.</string>
+  <string name="project_moon_landing_clue">It has been hanging in the sky the whole time.</string>
+
+  <!-- Solar System -->
+  <string name="solar_title">Solar System</string>
+  <string name="world_earth">Earth</string>
+  <string name="world_moon">Moon</string>
+  <string name="world_unknown">Too far to tell</string>
+  <string name="solar_map_description">Map: the Sun, Earth with your satellite, the Moon, and three far worlds</string>
+  <string name="moon_next">Your crew has landed. A base on the Moon is the next chapter, and it isn\'t in this version yet. Your factory keeps growing until then.</string>
+
+  <!-- Versions and specialties -->
+  <string name="evolution_version">Pick a version</string>
+  <string name="evolution_specialty">Pick a specialty</string>
+  <string name="evolution_needs_drilling">Better drilling, a project in Research, lets this building pick a version.</string>
+  <string name="action_choose">Choose</string>
+  <string name="action_change">Change</string>
+  <string name="note_evolution_fee">This price is never refunded. You can wait: upgrading works without a choice.</string>
+  <string name="note_evolution_change">Costs the full price again, never refunded. The building stands still for 10 minutes while it is changed.</string>
+  <string name="refit_note">Being changed. Works again in %1$s</string>
+  <string name="evo_thermal_drill">Thermal Drill</string>
+  <string name="evo_thermal_drill_desc">Melts its way down. Little power, a lot of heat.</string>
+  <string name="evo_electric_bore">Electric Bore</string>
+  <string name="evo_electric_bore_desc">Cuts cleanly. A lot of power, hardly any heat.</string>
+  <string name="evo_deep_vein">Deep Vein</string>
+  <string name="evo_deep_vein_desc">Digs deeper for more Ore, and gets warmer.</string>
+  <string name="evo_sorter">Sorter</string>
+  <string name="evo_sorter_desc">Picks usable metal out of the rubble: some Alloys on the side.</string>
+  <string name="evo_blast_furnace">Blast Furnace</string>
+  <string name="evo_blast_furnace_desc">Fire does the work. Little power, a lot of heat.</string>
+  <string name="evo_induction_smelter">Induction Smelter</string>
+  <string name="evo_induction_smelter_desc">Magnets do the work. A lot of power, hardly any heat.</string>
+  <string name="evo_bulk_pour">Bulk Pour</string>
+  <string name="evo_bulk_pour_desc">More Alloys, but it takes extra Ore.</string>
+  <string name="evo_recycler">Recycler</string>
+  <string name="evo_recycler_desc">The same Alloys from much less Ore.</string>
+  <string name="evo_stamping_press">Stamping Press</string>
+  <string name="evo_stamping_press_desc">Heavy and hot. Little power, a lot of heat.</string>
+  <string name="evo_laser_fab">Laser Fab</string>
+  <string name="evo_laser_fab_desc">Precise and cool. A lot of power, hardly any heat.</string>
+  <string name="evo_mass_line">Mass Line</string>
+  <string name="evo_mass_line_desc">More Components, but it takes extra Alloys.</string>
+  <string name="evo_precision_line">Precision Line</string>
+  <string name="evo_precision_line_desc">The same Components from far fewer Alloys.</string>
+  <string name="evo_welding_yard">Welding Yard</string>
+  <string name="evo_welding_yard_desc">Sparks everywhere. Little power, a lot of heat.</string>
+  <string name="evo_magnetic_dock">Magnetic Dock</string>
+  <string name="evo_magnetic_dock_desc">Hulls float into place. A lot of power, hardly any heat.</string>
+  <string name="evo_freighter_yard">Freighter Yard</string>
+  <string name="evo_freighter_yard_desc">More Hulls, but it takes extra Components.</string>
+  <string name="evo_prototype_yard">Prototype Yard</string>
+  <string name="evo_prototype_yard_desc">Every project delivery costs 20% less. A second one adds nothing.</string>
+  <string name="evo_cracking_tower">Cracking Tower</string>
+  <string name="evo_cracking_tower_desc">Boils it out. Little power, a lot of heat.</string>
+  <string name="evo_electrolyzer">Electrolyzer</string>
+  <string name="evo_electrolyzer_desc">Splits it with current. A lot of power, hardly any heat.</string>
+  <string name="evo_booster_fuel">Booster Fuel</string>
+  <string name="evo_booster_fuel_desc">Half as much Fuel again.</string>
+  <string name="evo_generator_fuel">Generator Fuel</string>
+  <string name="evo_generator_fuel_desc">Burns half of its Fuel to make power.</string>
+  <string name="evo_concentrator">Concentrator</string>
+  <string name="evo_concentrator_desc">Mirrors gather the light. The most power, but hot.</string>
+  <string name="evo_wide_array">Wide Array</string>
+  <string name="evo_wide_array_desc">Spreads out. A little more power and hardly any heat.</string>
+  <string name="evo_baseload">Baseload</string>
+  <string name="evo_baseload_desc">A quarter more power, all the time.</string>
+  <string name="evo_reserve">Reserve</string>
+  <string name="evo_reserve_desc">Keeps power back for a push: Overdrive lasts half as long again. A second one adds nothing.</string>
+  <string name="evo_radiator_bank">Radiator Bank</string>
+  <string name="evo_radiator_bank_desc">More fins. Cools better and needs no power.</string>
+  <string name="evo_cryo_loop">Cryo Loop</string>
+  <string name="evo_cryo_loop_desc">Pumps cold through the ground. The strongest cooling, but it needs a lot of power.</string>
+  <string name="evo_focused">Focused</string>
+  <string name="evo_focused_desc">Cools its own district much better.</string>
+  <string name="evo_heat_pipe">Heat Pipe</string>
+  <string name="evo_heat_pipe_desc">A third of its cooling also reaches every other open district.</string>
+  <string name="evo_deep_vault">Deep Vault</string>
+  <string name="evo_deep_vault_desc">Stores far more.</string>
+  <string name="evo_quick_depot">Quick Depot</string>
+  <string name="evo_quick_depot_desc">Stores a little more, and supply shuttles bring half as much again. A second one adds nothing.</string>
+
+  <!-- Overdrive on a district -->
+  <string name="action_overdrive_here">Overdrive here</string>
+  <string name="note_overdrive">For a short time everything here makes twice as much, and gives off %1$s more heat.</string>
+
+  <!-- Crew -->
+  <string name="crew_dot">Dot, engineer</string>
+  <string name="crew_ellis">Ellis, scientist</string>
+  <string name="crew_juno">Juno, pilot</string>
+  <string name="action_crew_log">Crew messages</string>
+  <string name="crew_log_empty">Nobody has said anything yet.</string>
+  <string name="settings_crew">Crew</string>
+  <string name="settings_crew_speaks">Show messages from the crew</string>
+  <string name="crew_line_welcome">Dot here, chief engineer. Let\'s start with a hole in the ground and see where it takes us.</string>
+  <string name="crew_line_first_alloys">There it goes, glowing nicely. Alloys are what everything else is made of.</string>
+  <string name="crew_line_foundry_row">Proper heavy floors! My tools won\'t fall through these.</string>
+  <string name="crew_line_first_heat">Ellis, science. That district is too warm, so it works more slowly. Nothing breaks, it just sweats.</string>
+  <string name="crew_line_low_power">The lights are flickering. We draw more power than we make.</string>
+  <string name="crew_line_drilling_idea">I have been watching the drills. I think we can do better. I left a note in Research.</string>
+  <string name="crew_line_drilling_done">Ellis says heat, I say electricity. Good news: every drill can pick its own.</string>
+  <string name="crew_line_first_choice">One of our buildings has grown up. Look for the plus sign and decide what it becomes.</string>
+  <string name="crew_line_power_ridge">What a view. On a clear night I can count the craters from here.</string>
+  <string name="crew_line_first_hull">Juno. I fly things. You just built the outside of something I could fly!</string>
+  <string name="crew_line_spaceport">So much flat, empty ground. Best runway I have ever seen.</string>
+  <string name="crew_line_engine_idea">The Fuel tanks are filling up. I would like to set some of it on fire. For science.</string>
+  <string name="crew_line_engine_done">Did you feel that? My coffee walked off the table!</string>
+  <string name="crew_line_rocket_idea">If you put a nose on that engine, I know somebody who would love to see it fly.</string>
+  <string name="crew_line_rocket_short">Well, it went up! Then it had second thoughts. We know what to fix, let\'s go again.</string>
+  <string name="crew_line_rocket_done">Straight up and out of sight. I didn\'t blink once.</string>
+  <string name="crew_line_satellite_done">It is sending pictures. There is so much out there. Have a look at the Solar System.</string>
+  <string name="crew_line_moon_idea">I\'ve been looking at the Moon all my life. How about a closer look?</string>
+  <string name="crew_line_moon_done">I\'m standing on it. I can see our factory from here. It looks tiny, and it\'s wonderful.</string>
+
   <!-- While you were away -->
   <string name="offline_title">While you were away</string>
   <string name="offline_duration">Your factory worked for %1$s.</string>
@@ -195,5 +346,7 @@
   <string name="msg_save_unreadable">Save file was unreadable. Started a new game and kept the old file.</string>
   <string name="msg_rejected_insufficient">Not enough for that yet.</string>
   <string name="msg_rejected_generic">That isn\'t possible right now.</string>
+  <string name="msg_launch_reached">It worked!</string>
+  <string name="msg_launch_short">It fell short. The next one will get there.</string>
   <string name="msg_supply_capped">Your storage was too full for all of it. A Cargo Silo makes room.</string>
 </resources>

@@ -9,11 +9,13 @@ import com.orbitfoundry.platform.gpgs.GamesServicesAdapter
 import com.orbitfoundry.platform.persistence.SaveLoadResult
 import com.orbitfoundry.platform.persistence.SaveStore
 import com.orbitfoundry.platform.persistence.SaveWriteResult
+import com.orbitfoundry.sim.CrewLine
 import com.orbitfoundry.sim.GameState
 import com.orbitfoundry.sim.OfflineCatchUpEngine
 import com.orbitfoundry.sim.SimEmittedEvent
 import com.orbitfoundry.sim.SimInputEvent
 import com.orbitfoundry.sim.SimulationEngine
+import com.orbitfoundry.sim.StepResult
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -84,7 +86,11 @@ class OrbitViewModel(
                     val step = SimulationEngine.step(_uiState.value.gameState, 1.0)
                     val message = feedback.handle(step.emittedEvents, step.state)
                     _uiState.update {
-                        it.copy(gameState = step.state, statusMessage = message ?: it.statusMessage)
+                        it.copy(
+                            gameState = step.state,
+                            statusMessage = message ?: it.statusMessage,
+                            crewLines = it.crewLines + newLines(step)
+                        )
                     }
                 }
             }
@@ -107,17 +113,41 @@ class OrbitViewModel(
         val current = _uiState.value.gameState
         val result = SimulationEngine.step(current, 0.0, listOf(event))
         val message = feedback.handle(result.emittedEvents, result.state)
+        val launched = result.emittedEvents.filterIsInstance<SimEmittedEvent.ProjectLaunched>().lastOrNull()
         val caught = result.emittedEvents.filterIsInstance<SimEmittedEvent.SupplyCaught>().lastOrNull()
         _uiState.update {
             it.copy(
                 gameState = result.state,
                 statusMessage = message ?: it.statusMessage,
-                lastCatch = caught?.let { SupplyCatch(result.state.supply.flightsSeen, it.rewards) } ?: it.lastCatch
+                lastCatch = caught?.let { SupplyCatch(result.state.supply.flightsSeen, it.rewards) } ?: it.lastCatch,
+                launch = launched?.let { LaunchInProgress(it.projectId, it.reachedGoal) } ?: it.launch,
+                crewLines = it.crewLines + newLines(result)
             )
         }
+        if (launched != null) navigation.watchLaunch()
         if (_uiState.value.activeOverlay != ActiveOverlay.CLOUD_CONFLICT) {
             persist(result.state.copy(lastSavedEpochSec = clockProvider.nowEpochSeconds()))
         }
+    }
+
+    /** A factory from an older version has a lot to be told about at once. All but the latest go straight to the log. */
+    private fun newLines(step: StepResult): List<CrewLine> {
+        val spoken = step.emittedEvents.filterIsInstance<SimEmittedEvent.CrewSpoke>().map { it.line }
+        return if (step.state.settings.crewSpeaks) spoken.takeLast(MOST_LINES_AT_ONCE) else emptyList()
+    }
+
+    /** The first waiting message has been read, or had its time. */
+    fun crewLineShown() {
+        _uiState.update { it.copy(crewLines = it.crewLines.drop(1)) }
+    }
+
+    /** With the crew switched off, a short message says how the launch went. */
+    fun launchShown() {
+        val state = _uiState.value
+        val launch = state.launch ?: return
+        val result = if (launch.reachedGoal) StatusMessage.LAUNCH_REACHED else StatusMessage.LAUNCH_FELL_SHORT
+        val message = if (state.gameState.settings.crewSpeaks) state.statusMessage else result
+        _uiState.update { it.copy(launch = null, statusMessage = message) }
     }
 
     /** Finishes the write even if the activity is closing and the ViewModel scope is about to be cancelled. */
@@ -246,7 +276,7 @@ class OrbitViewModel(
 
     private fun replaceGameState(state: GameState) {
         navigation.clearSelection()
-        _uiState.update { it.copy(gameState = state) }
+        _uiState.update { it.copy(gameState = state, launch = null, crewLines = emptyList()) }
     }
 
     private fun applyOfflineCatchUp(savedEpochSec: Long) {
@@ -272,6 +302,7 @@ class OrbitViewModel(
     companion object {
         const val KEY_OVERLAY = "orbit_overlay"
         private val saveOverlays = setOf(ActiveOverlay.CLOUD_CONFLICT, ActiveOverlay.SAVE_NOTICE)
+        private const val MOST_LINES_AT_ONCE = 2
         private const val TICK_INTERVAL_MS = 1_000L
         private const val MIN_OFFLINE_CARD_SEC = 60L
     }

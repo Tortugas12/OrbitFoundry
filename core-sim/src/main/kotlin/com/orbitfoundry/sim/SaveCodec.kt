@@ -54,6 +54,7 @@ object SaveCodec {
         return findBodiesProblem(state.bodies) ?: parked ?: when {
             !cargo.all { isValidAmount(it) } -> "cargo amount out of range"
             !isValidAmount(state.simTimeSec) -> "simTimeSec out of range"
+            state.journey.projects.any { (id, project) -> !isValidProject(id, project) } -> "bad project"
             else -> null
         }
     }
@@ -82,8 +83,16 @@ object SaveCodec {
     ): Boolean {
         val contentOk =
             if (pad.moduleType == null) pad.level == 0 else pad.level in 1..Catalog.MAX_LEVEL && body.isPadOpen(index)
-        return pad.index == index && contentOk && pad.investedCost.values.all { isValidAmount(it) }
+        val choicesOk = pad.moduleType != null || (pad.version == null && pad.specialty == null)
+        val refitOk = pad.refitSec in 0.0..Evolutions.REFIT_SEC
+        return pad.index == index && contentOk && choicesOk && refitOk &&
+            pad.investedCost.values.all { isValidAmount(it) }
     }
+
+    private fun isValidProject(
+        id: ProjectId,
+        project: ProjectState
+    ): Boolean = project.delivered in 0..Projects.def(id).deliveries.size && project.shortFlights >= 0
 
     private fun isValidAmount(value: Double): Boolean = value.isFinite() && value >= 0.0
 
@@ -112,7 +121,12 @@ object SaveCodec {
         val worlds = BodyId.entries.map { if (state.body(it).unlocked) 1.0 else 0.0 }
         val districts = DistrictId.entries.map { if (it in state.body(it.bodyId).openDistricts) 1.0 else 0.0 }
         val knowledge = TechId.entries.map { if (it in state.knowledge) 1.0 else 0.0 }
-        return listOf(state.simTimeSec, levels) + worlds + districts + knowledge
+        val projects =
+            ProjectId.entries.map { id ->
+                val project = state.journey.projects[id]
+                if (project == null) 0.0 else 1.0 + project.delivered + if (project.isDone) 1.0 else 0.0
+            }
+        return listOf(state.simTimeSec, levels) + worlds + districts + knowledge + projects
     }
 
     private fun isAheadAnywhere(

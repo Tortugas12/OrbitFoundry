@@ -17,6 +17,19 @@ sealed interface Goal {
         override val progress: Double
     ) : Goal
 
+    /** [resource] is the one furthest from done. */
+    data class Deliver(
+        val project: ProjectId,
+        val resource: ResourceType,
+        val have: Double,
+        val needed: Double,
+        override val progress: Double
+    ) : Goal
+
+    data class Launch(val project: ProjectId) : Goal {
+        override val progress: Double = 1.0
+    }
+
     data class ReachLevel(
         val padIndex: Int,
         val type: ModuleType,
@@ -55,7 +68,20 @@ object GoalTracker {
                     Goal.BuildFirst(step.type).takeIf { earth.pads.none { pad -> pad.activeType == step.type } }
                 is Step.Open -> openGoal(earth, step.district)
             }
-        } ?: nextLevelGoal(earth)
+        } ?: Projects.current(state)?.let { projectGoal(state, earth, it) } ?: nextLevelGoal(earth)
+    }
+
+    private fun projectGoal(
+        state: GameState,
+        body: BodyState,
+        id: ProjectId
+    ): Goal {
+        val shares =
+            Projects.nextDelivery(state, id).orEmpty().map { (resource, needed) ->
+                val have = body.stock(resource)
+                Goal.Deliver(id, resource, have, needed, (have / needed).coerceIn(0.0, 1.0))
+            }
+        return shares.minByOrNull { it.progress } ?: Goal.Launch(id)
     }
 
     private fun openGoal(

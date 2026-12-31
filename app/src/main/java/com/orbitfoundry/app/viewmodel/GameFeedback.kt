@@ -36,11 +36,15 @@ internal class GameFeedback(
         when (event) {
             is SimEmittedEvent.ModuleBuilt,
             is SimEmittedEvent.ModuleSwapped,
-            is SimEmittedEvent.ModuleMoved -> playFeedback(SoundCue.BUILD, HapticCue.CONFIRM, settings)
+            is SimEmittedEvent.ModuleMoved,
+            is SimEmittedEvent.ProjectDelivered -> playFeedback(SoundCue.BUILD, HapticCue.CONFIRM, settings)
             is SimEmittedEvent.ModuleUpgraded,
-            is SimEmittedEvent.DistrictOpened -> playFeedback(SoundCue.UPGRADE, HapticCue.MILESTONE, settings)
+            is SimEmittedEvent.DistrictOpened,
+            is SimEmittedEvent.EvolutionChosen,
+            is SimEmittedEvent.ProjectDone -> playFeedback(SoundCue.UPGRADE, HapticCue.MILESTONE, settings)
             is SimEmittedEvent.ModuleDismantled -> playFeedback(SoundCue.DISMANTLE, HapticCue.TAP, settings)
-            SimEmittedEvent.OverdriveActivated,
+            is SimEmittedEvent.OverdriveActivated,
+            is SimEmittedEvent.ProjectLaunched,
             is SimEmittedEvent.SupplyCaught -> playFeedback(SoundCue.OVERDRIVE, HapticCue.MILESTONE, settings)
             is SimEmittedEvent.AchievementUnlocked -> onAchievement(event.achievementId)
             is SimEmittedEvent.ActionRejected ->

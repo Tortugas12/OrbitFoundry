@@ -136,13 +136,13 @@ object DistrictLinks {
         body: BodyState,
         padIndex: Int
     ): List<SupplyLink> {
-        val type = body.pads.getOrNull(padIndex)?.activeType
+        val def = body.pads.getOrNull(padIndex)?.let { Evolutions.workingDef(it) }
         val district = Districts.districtOf(body.id, padIndex)
-        if (type == null || district == null) return emptyList()
-        val inputs = Catalog.moduleDef(type).inputsPerSec.keys
+        if (def == null || district == null) return emptyList()
+        val inputs = def.inputsPerSec.keys
         if (inputs.isEmpty()) return emptyList()
         return Districts.padIndices(district).filter { it != padIndex }.flatMap { neighbor ->
-            val made = body.pads[neighbor].activeType?.let { Catalog.moduleDef(it).outputsPerSec.keys }.orEmpty()
+            val made = Evolutions.workingDef(body.pads[neighbor])?.outputsPerSec?.keys.orEmpty()
             inputs.filter { it in made }.map { SupplyLink(padIndex, neighbor, it) }
         }
     }

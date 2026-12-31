@@ -28,7 +28,7 @@ class CasualPlayer(
     /** Minutes with a record level, one more building than ever, or one more building past a milestone. */
     val growthMinutes = mutableListOf<Int>()
 
-    private var best = listOf(0, 0, 0)
+    private var best = listOf(0, 0, 0, 0)
     private var clockSec = 0.0
     private var minutesPlayed = 0
 
@@ -53,13 +53,15 @@ class CasualPlayer(
         val top = earth.pads.maxOf { it.level }
         val built = earth.builtPads()
         val milestones = built.sumOf { pad -> Catalog.milestoneLevels.count { pad.level >= it } }
-        val now = listOf(top, built.size, milestones)
+        val now = listOf(top, built.size, milestones, state.journey.projects.values.sumOf { it.delivered })
         if (now.indices.any { now[it] > best[it] }) growthMinutes.add(minutesPlayed)
         best = now.indices.map { maxOf(now[it], best[it]) }
         val events =
             earth.openDistricts.map { it.name } +
                 earth.builtPads().mapNotNull { it.activeType?.name } +
-                Catalog.milestoneLevels.filter { top >= it }.map { "LEVEL_$it" }
+                Catalog.milestoneLevels.filter { top >= it }.map { "LEVEL_$it" } +
+                ProjectId.entries.filter { state.journey.isKnown(it) }.map { "IDEA_$it" } +
+                ProjectId.entries.filter { state.journey.isDone(it) }.map { "DONE_$it" }
         for (event in events) {
             playMinuteOf.getOrPut(event) { minutesPlayed }
             dayOf.getOrPut(event) { clockSec / DAY_SEC }
@@ -75,7 +77,25 @@ class CasualPlayer(
     private fun act() {
         if (state.supply.flight != null) send(SimInputEvent.CatchSupplyShuttle)
         Districts.nextToOpen(state.body(BodyId.EARTH))?.let { send(SimInputEvent.OpenDistrict(it.id)) }
+        for (id in ProjectId.entries) {
+            if (Projects.isReadyToLaunch(state, id)) send(SimInputEvent.LaunchProject(id))
+            if (Projects.nextDelivery(state, id) != null) send(SimInputEvent.DeliverToProject(id))
+        }
+        choose()
         repeat(ACTIONS_PER_MINUTE) { if (!actOnce()) return }
+    }
+
+    /** A guided player weighs heat against power, a careless one takes the first card, and a wide one never picks. */
+    private fun choose() {
+        if (style == PlayStyle.WIDE) return
+        val earth = state.body(BodyId.EARTH)
+        val pad = earth.builtPads().firstOrNull { Evolutions.openChoice(state, it) != null } ?: return
+        val tier = checkNotNull(Evolutions.openChoice(state, pad))
+        val budget = ThrottleCalculator.computeBodyBudget(earth, state)
+        val heat = Districts.districtOf(BodyId.EARTH, pad.index)?.let { budget.districts[it]?.thermalRatio } ?: 1.0
+        val second = style == PlayStyle.GUIDED && heat < budget.powerRatio
+        val option = if (second) EvolutionOption.SECOND else EvolutionOption.FIRST
+        send(SimInputEvent.ChooseEvolution(BodyId.EARTH, pad.index, tier, option))
     }
 
     private fun actOnce(): Boolean {
@@ -127,7 +147,8 @@ class CasualPlayer(
         earth: BodyState,
         pad: Pad
     ): Boolean {
-        val goal = Districts.nextToOpen(earth)?.openCost.orEmpty()
+        val project = Projects.current(state)?.let { Projects.nextDelivery(state, it) }
+        val goal = Districts.nextToOpen(earth)?.openCost ?: project.orEmpty()
         val cost = ActionProcessor.costOf(state, SimInputEvent.UpgradeModule(BodyId.EARTH, pad.index))
         return cost.none { (resource, amount) -> amount > (goal[resource] ?: Double.MAX_VALUE) * SAVING_SHARE }
     }

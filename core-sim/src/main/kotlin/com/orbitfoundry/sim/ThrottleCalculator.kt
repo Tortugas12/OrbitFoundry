@@ -58,7 +58,7 @@ object ThrottleCalculator {
     fun effectiveStorageCap(body: BodyState): Double =
         Catalog.BASE_STORAGE_CAP +
             body.builtPads().sumOf { pad ->
-                val bonus = pad.activeType?.let { Catalog.moduleDef(it).storageBonus } ?: 0.0
+                val bonus = Evolutions.workingDef(pad)?.storageBonus ?: 0.0
                 if (bonus > 0.0) {
                     bonus * Catalog.outputScale(pad.level) * DistrictLinks.outputMultiplier(body, pad.index)
                 } else {
@@ -70,26 +70,17 @@ object ThrottleCalculator {
         body: BodyState,
         state: GameState
     ): BodyBudget {
-        val bodyDef = Catalog.bodyDef(body.id)
-        var produced = 0.0
-        var demand = 0.0
+        val loads = Districts.forBody(body.id).filter { it.id in body.openDistricts }.map { loadOf(body, state, it.id) }
+        val produced = loads.sumOf { it.produced }
+        val demand = loads.sumOf { it.demand }
+        val piped = loads.sumOf { it.shared }
         val districts =
-            Districts.forBody(body.id).filter { it.id in body.openDistricts }.associate { district ->
-                var heat = 0.0
-                var cooling = FREE_DISTRICT_COOLING * bodyDef.coolingMultiplier
-                for (pad in Districts.openPads(body, district.id)) {
-                    val def = pad.activeType?.let { Catalog.moduleDef(it) } ?: continue
-                    val made = Catalog.outputScale(pad.level) * DistrictLinks.outputMultiplier(body, pad.index)
-                    val used = Catalog.demandScale(pad.level)
-                    produced += def.powerProduced * made * bodyDef.solarMultiplier
-                    demand += def.powerDemand * used
-                    heat += def.heatGenerated * used
-                    cooling += def.coolingProvided * made
-                }
-                val ratio = computeRatio(cooling, heat)
+            loads.associate { load ->
+                val cooling = load.cooling + piped - load.shared
+                val ratio = computeRatio(cooling, load.heat)
                 val throttle = computeSoftThrottleFromRatio(ratio)
-                val temperature = Temperature.of(body.id, heat, cooling)
-                district.id to DistrictBudget(district.id, heat, cooling, ratio, throttle, temperature)
+                val temperature = Temperature.of(body.id, load.heat, cooling)
+                load.id to DistrictBudget(load.id, load.heat, cooling, ratio, throttle, temperature)
             }
         val powerRatio = computeRatio(produced, demand)
         return BodyBudget(
@@ -107,6 +98,40 @@ object ThrottleCalculator {
                     holdingCargo = state.routes.any { it.holding && it.sourceBody == body.id }
                 )
         )
+    }
+
+    private class Load(val id: DistrictId) {
+        var produced = 0.0
+        var demand = 0.0
+        var heat = 0.0
+        var cooling = 0.0
+
+        /** Cooling that also reaches the other districts. */
+        var shared = 0.0
+    }
+
+    private fun loadOf(
+        body: BodyState,
+        state: GameState,
+        district: DistrictId
+    ): Load {
+        val bodyDef = Catalog.bodyDef(body.id)
+        val load = Load(district)
+        load.cooling = FREE_DISTRICT_COOLING * bodyDef.coolingMultiplier
+        for (pad in Districts.openPads(body, district)) {
+            val def = Evolutions.workingDef(pad) ?: continue
+            val made = Catalog.outputScale(pad.level) * DistrictLinks.outputMultiplier(body, pad.index)
+            val used = Catalog.demandScale(pad.level)
+            val cooling = def.coolingProvided * made
+            load.produced += def.powerProduced * made * bodyDef.solarMultiplier
+            load.demand += def.powerDemand * used
+            load.heat += def.heatGenerated * used
+            load.cooling += cooling
+            load.shared += cooling * def.sharedCooling
+        }
+        load.produced *= Overdrive.outputFactor(state, district)
+        load.heat *= Overdrive.heatFactor(state, district)
+        return load
     }
 
     private fun resolveStatusHealth(

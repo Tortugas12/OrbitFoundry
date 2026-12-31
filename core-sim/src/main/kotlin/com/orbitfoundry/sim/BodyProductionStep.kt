@@ -4,8 +4,6 @@ import kotlin.math.max
 import kotlin.math.min
 
 object BodyProductionStep {
-    const val OVERDRIVE_MULTIPLIER = 1.5
-
     /** Raw materials first, so one tick can carry ore all the way to hulls. */
     val stageOrder: List<ModuleType> =
         listOf(
@@ -23,7 +21,9 @@ object BodyProductionStep {
         if (deltaSec <= 0.0) {
             state.bodies
         } else {
-            state.bodies.mapValues { (_, body) -> if (body.unlocked) advanceBody(body, state, deltaSec) else body }
+            state.bodies.mapValues { (_, body) ->
+                if (body.unlocked) Evolutions.advanceRefits(advanceBody(body, state, deltaSec), deltaSec) else body
+            }
         }
 
     /** What the planet makes and uses at this moment if no building runs out of input. */
@@ -35,8 +35,8 @@ object BodyProductionStep {
         val budget = ThrottleCalculator.computeBodyBudget(body, state)
         val rates = mutableMapOf<ResourceType, Double>()
         for (pad in body.builtPads()) {
-            val def = pad.activeType?.let { Catalog.moduleDef(it) } ?: continue
-            val work = workRate(body, pad, budget) * globalMultiplier(state)
+            val def = Evolutions.workingDef(pad) ?: continue
+            val work = workRate(body, pad, budget, state)
             val boost = DistrictLinks.outputMultiplier(body, pad.index)
             for ((resource, amount) in def.inputsPerSec) {
                 rates[resource] = (rates[resource] ?: 0.0) - amount * work
@@ -68,7 +68,7 @@ object BodyProductionStep {
         val fed = mutableMapOf<Int, Double>()
         advanceBody(body, state, deltaSec = 1.0) { pad, share -> fed[pad] = share }
         return body.builtPads().associate { pad ->
-            val def = Catalog.moduleDef(checkNotNull(pad.activeType))
+            val def = Evolutions.workingDef(pad) ?: return@associate pad.index to 0.0
             val district = Districts.districtOf(body.id, pad.index)
             val speed = district?.let { budget.throttleFor(it) } ?: 1.0
             val hasNoRoom =
@@ -86,15 +86,15 @@ object BodyProductionStep {
     private fun coolingShare(district: DistrictBudget?): Double =
         if (district == null || district.cooling <= 0.0) 0.0 else (district.heat / district.cooling).coerceIn(0.0, 1.0)
 
-    fun globalMultiplier(state: GameState): Double = if (state.overdrive.isActive) OVERDRIVE_MULTIPLIER else 1.0
-
     private fun workRate(
         body: BodyState,
         pad: Pad,
-        budget: BodyBudget
+        budget: BodyBudget,
+        state: GameState
     ): Double {
-        val throttle = Districts.districtOf(body.id, pad.index)?.let { budget.throttleFor(it) } ?: 1.0
-        return Catalog.outputScale(pad.level) * throttle
+        val district = Districts.districtOf(body.id, pad.index)
+        val throttle = district?.let { budget.throttleFor(it) } ?: 1.0
+        return Catalog.outputScale(pad.level) * throttle * Overdrive.outputFactor(state, district)
     }
 
     private fun advanceBody(
@@ -104,7 +104,6 @@ object BodyProductionStep {
         onRun: (padIndex: Int, fedShare: Double) -> Unit = { _, _ -> }
     ): BodyState {
         val budget = ThrottleCalculator.computeBodyBudget(body, state)
-        val tickScale = globalMultiplier(state) * deltaSec
         val pool = body.stockpiles.toMutableMap()
         val held = mutableMapOf<ResourceType, Double>()
         for (stage in stageOrder) {
@@ -117,7 +116,7 @@ object BodyProductionStep {
                 }
             }
             for (pad in body.pads.filter { it.activeType == stage }) {
-                onRun(pad.index, runPad(body, pad, pool, held, workRate(body, pad, budget) * tickScale))
+                onRun(pad.index, runPad(body, pad, pool, held, workRate(body, pad, budget, state) * deltaSec))
             }
         }
         // Production never fills past the cap, but stock already above it (refunds, a dismantled silo) is kept.
@@ -137,7 +136,7 @@ object BodyProductionStep {
         held: Map<ResourceType, Double>,
         work: Double
     ): Double {
-        val def = pad.activeType?.let { Catalog.moduleDef(it) } ?: return 0.0
+        val def = Evolutions.workingDef(pad) ?: return 0.0
         val fed =
             def.inputsPerSec.entries.minOfOrNull { (resource, rate) ->
                 val needed = rate * work

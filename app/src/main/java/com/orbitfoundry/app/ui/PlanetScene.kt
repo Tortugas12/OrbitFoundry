@@ -2,6 +2,7 @@ package com.orbitfoundry.app.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -53,10 +54,13 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
+import com.orbitfoundry.app.viewmodel.LaunchInProgress
 import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.DistrictId
 import com.orbitfoundry.ui.canvas.rememberSceneClock
 import com.orbitfoundry.ui.components.HoverTooltipCard
+import com.orbitfoundry.ui.scene.LaunchFlight
+import com.orbitfoundry.ui.scene.LaunchMoment
 import com.orbitfoundry.ui.scene.SceneCamera
 import com.orbitfoundry.ui.scene.SceneGeometry
 import com.orbitfoundry.ui.scene.SceneLayout
@@ -79,6 +83,8 @@ internal class SceneActions(
     val onDistrict: (DistrictId) -> Unit,
     val onQuickUpgrade: (Int) -> Unit,
     val onSky: () -> Unit,
+    val onProject: () -> Unit,
+    val onLaunchShown: () -> Unit,
     val onZoomedIn: (Boolean) -> Unit
 )
 
@@ -129,6 +135,7 @@ internal fun PlanetScene(
     focus: SceneFocus,
     covered: Offset,
     displayScale: Float,
+    launch: LaunchInProgress?,
     actions: SceneActions,
     modifier: Modifier = Modifier
 ) {
@@ -170,6 +177,7 @@ internal fun PlanetScene(
             layout = layout,
             camera = camera,
             textScale = displayScale,
+            launch = rememberLaunch(launch, latestActions.onLaunchShown),
             modifier =
                 Modifier.fillMaxSize().pointerInput(camera) {
                     val toDp = 1f / this.density
@@ -177,7 +185,7 @@ internal fun PlanetScene(
                     fun scenePoint(px: Offset) = camera.shown.toScene(px * toDp)
                     detectCanvasGestures(
                         CanvasGestureHandlers(
-                            onTap = { latestActions.hit(latestLayout, scenePoint(it), camera.shown.scale) },
+                            onTap = { latestActions.hit(latestLayout, latestView, scenePoint(it), camera.shown.scale) },
                             onSecondaryTap = { at ->
                                 val pad = SceneGeometry.padAt(latestLayout, scenePoint(at), camera.shown.scale)
                                 val isBuilt = pad != null && latestView.buildings[pad] != null
@@ -204,6 +212,7 @@ internal fun PlanetScene(
 
 private fun SceneActions.hit(
     layout: SceneLayout,
+    view: SceneView,
     point: Offset,
     scale: Float
 ) {
@@ -212,6 +221,7 @@ private fun SceneActions.hit(
     when {
         pad != null -> onPad(pad)
         district != null -> onDistrict(district)
+        view.site != null && layout.site.contains(point) -> onProject()
         point.y < layout.horizonY -> onSky()
     }
 }
@@ -248,6 +258,7 @@ private fun SceneLifeCanvas(
     layout: SceneLayout,
     camera: SceneCameraState,
     textScale: Float,
+    launch: State<LaunchMoment?>,
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalOrbitColors.current
@@ -265,7 +276,7 @@ private fun SceneLifeCanvas(
             scale(shown.scale * pxPerDp, shown.scale * pxPerDp, Offset.Zero)
         }) {
             val (pad, progress) = burst.value
-            drawSceneLife(layout, view, SceneMotion(clock, pad, progress), text, tokens)
+            drawSceneLife(layout, view, SceneMotion(clock, pad, progress, launch.value), text, tokens)
         }
     }
 }
@@ -287,6 +298,26 @@ private fun rememberGrowthBurst(view: SceneView): State<Pair<Int?, Float>> {
     return burst
 }
 
+/** Plays the launch once from beginning to end, then says that it has been seen. */
+@Composable
+private fun rememberLaunch(
+    launch: LaunchInProgress?,
+    onShown: () -> Unit
+): State<LaunchMoment?> {
+    val moment = remember { mutableStateOf<LaunchMoment?>(null) }
+    val latestShown by rememberUpdatedState(onShown)
+    LaunchedEffect(launch) {
+        if (launch != null) {
+            Animatable(0f).animateTo(1f, tween(LaunchFlight.DURATION_MS, easing = LinearEasing)) {
+                moment.value = LaunchMoment(launch.project, launch.reachedGoal, value)
+            }
+            latestShown()
+        }
+        moment.value = null
+    }
+    return moment
+}
+
 /** What Tab, Enter and screen readers use. Fingers and the mouse go through to the scene below. */
 @Composable
 private fun SceneTargets(
@@ -296,6 +327,9 @@ private fun SceneTargets(
     labels: SceneLabels,
     actions: SceneActions
 ) {
+    labels.site?.let { site ->
+        SceneTarget(OrbitTestTags.PROJECT_SITE, layout.site, site, camera) { actions.onProject() }
+    }
     for (plot in layout.plots.reversed()) {
         val district = view.districts.first { it.id == plot.id }
         val sign = if (district.isOpen) Rect(plot.sign, SceneGeometry.MIN_TOUCH_RADIUS / 2f) else plot.bounds

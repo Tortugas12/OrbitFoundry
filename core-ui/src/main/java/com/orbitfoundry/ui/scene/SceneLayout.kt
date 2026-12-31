@@ -26,8 +26,19 @@ data class SceneLayout(
     val padCenters: List<Offset>,
     val padRadius: Float
 ) {
+    /** Where projects take shape: on the horizon, beside the goal at the top. */
+    val site: Rect
+        get() {
+            val height = horizonY * SITE_HEIGHT
+            val left = (size.width * SITE_X - height / 2f).coerceAtLeast(0f)
+            return Rect(left, horizonY - height, left + height, horizonY)
+        }
+
     fun plot(id: DistrictId): DistrictPlot = plots.first { it.id == id }
 }
+
+private const val SITE_HEIGHT = 0.52f
+private const val SITE_X = 0.18f
 
 object SceneGeometry {
     /** A building's picture reaches this many pad radii above and below the middle of its pad. */

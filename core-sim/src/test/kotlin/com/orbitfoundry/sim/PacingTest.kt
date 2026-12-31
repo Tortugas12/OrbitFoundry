@@ -51,6 +51,35 @@ class PacingTest {
     }
 
     @Test
+    fun `the satellite flies around the end of the first day`() {
+        for (run in runs) {
+            val day = run.player.dayOf["DONE_${ProjectId.SATELLITE}"]
+            // Staying at level 6 on purpose takes longer, but gets there.
+            val latest = if (run.style == PlayStyle.WIDE) 4.0 else 1.6
+            assertTrue("${run.name}: satellite on day $day", day != null && day in 0.4..latest)
+        }
+    }
+
+    @Test
+    fun `growing players find something new at least every 45 minutes until the satellite`() {
+        for (run in runs.filter { it.style != PlayStyle.WIDE }) {
+            val satellite = checkNotNull(run.player.playMinuteOf["DONE_${ProjectId.SATELLITE}"])
+            val moments = (run.player.growthMinutes + run.player.playMinuteOf.values).filter { it <= satellite }
+            val gap = moments.sorted().zipWithNext { a, b -> b - a }.max()
+            assertTrue("${run.name}: a gap of $gap minutes", gap <= 45)
+        }
+    }
+
+    @Test
+    fun `every idea comes to every play style and leads to the Moon`() {
+        for (style in PlayStyle.entries) {
+            val player = CasualPlayer(style, sessionsPerDay = 1).also { it.play(PATIENT_DAYS) }
+            val journey = player.state.journey
+            assertTrue("$style: ${journey.projects}", ProjectId.entries.all { journey.isDone(it) })
+        }
+    }
+
+    @Test
     fun `nobody maxes out Earth within days and nobody stops growing`() {
         for (run in runs) {
             val pads = run.player.state.body(BodyId.EARTH).builtPads()
@@ -81,6 +110,7 @@ class PacingTest {
 
     private companion object {
         const val DAYS = 5
+        const val PATIENT_DAYS = 9
         val chain =
             listOf(
                 ModuleType.ORE_EXTRACTOR,

@@ -23,6 +23,8 @@ data class ModuleDefinition(
     val powerDemand: Double = 0.0,
     val heatGenerated: Double = 0.0,
     val coolingProvided: Double = 0.0,
+    /** This share of its cooling also reaches every other open district. */
+    val sharedCooling: Double = 0.0,
     val storageBonus: Double = 0.0,
     val inputsPerSec: Map<ResourceType, Double> = emptyMap(),
     val outputsPerSec: Map<ResourceType, Double> = emptyMap(),

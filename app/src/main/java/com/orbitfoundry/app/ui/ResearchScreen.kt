@@ -1,0 +1,167 @@
+package com.orbitfoundry.app.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.orbitfoundry.app.R
+import com.orbitfoundry.sim.GameState
+import com.orbitfoundry.sim.ProjectId
+import com.orbitfoundry.sim.ProjectState
+import com.orbitfoundry.sim.Projects
+import com.orbitfoundry.sim.SimInputEvent
+import com.orbitfoundry.ui.scene.drawProjectPicture
+import com.orbitfoundry.ui.scene.drawProjectSilhouette
+import com.orbitfoundry.ui.theme.LocalOrbitColors
+
+private const val MAX_COLUMNS = 3
+private val columnWidth = 340.dp
+
+/** Every idea on the way to the Moon. The ones nobody has had yet are shadows with a clue. */
+@Composable
+internal fun ResearchScreen(
+    state: GameState,
+    onAction: (SimInputEvent) -> Unit,
+    onOpenCrewLog: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalOrbitColors.current
+    BoxWithConstraints(modifier = modifier.background(tokens.background).testTag(OrbitTestTags.RESEARCH_SCREEN)) {
+        val columns = (maxWidth / columnWidth).toInt().coerceIn(1, MAX_COLUMNS)
+        Column(
+            modifier = Modifier.verticalScroll(rememberScrollState()).padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.research_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = tokens.onBackground
+                )
+                OutlinedButton(onClick = onOpenCrewLog, modifier = Modifier.testTag(OrbitTestTags.CREW_LOG_BTN)) {
+                    Text(stringResource(R.string.action_crew_log), style = MaterialTheme.typography.labelMedium)
+                }
+            }
+            for (row in ProjectId.entries.chunked(columns)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    for (id in row) ProjectCard(state, id, onAction, Modifier.weight(1f))
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ProjectCard(
+    state: GameState,
+    id: ProjectId,
+    onAction: (SimInputEvent) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalOrbitColors.current
+    val project = state.journey.projects[id]
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        modifier =
+            modifier
+                .background(tokens.surface, shape)
+                .border(1.dp, tokens.border, shape)
+                .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Canvas(modifier = Modifier.size(84.dp)) {
+                val frame = Rect(Offset.Zero, size)
+                if (project == null) {
+                    drawProjectSilhouette(id, frame, tokens.ringLine)
+                } else {
+                    drawProjectPicture(id, project.delivered, frame, tokens.onSurfaceMuted)
+                }
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    text = stringResource(if (project == null) R.string.project_unknown else projectNameRes(id)),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = tokens.onSurface
+                )
+                Text(
+                    text = stringResource(if (project == null) projectClueRes(id) else projectDescRes(id)),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (project == null) tokens.onSurfaceMuted else tokens.onSurface
+                )
+            }
+        }
+        if (project != null) ProjectProgress(state, id, project, onAction)
+    }
+}
+
+@Composable
+private fun ProjectProgress(
+    state: GameState,
+    id: ProjectId,
+    project: ProjectState,
+    onAction: (SimInputEvent) -> Unit
+) {
+    val tokens = LocalOrbitColors.current
+    val total = Projects.def(id).deliveries.size
+    val price = Projects.nextDelivery(state, id)
+    val stock = state.body(Projects.def(id).district.bodyId).stockpiles
+    val reward = stringResource(projectRewardRes(id))
+    Text(
+        text = stringResource(if (project.isDone) R.string.project_done else R.string.project_reward, reward),
+        style = MaterialTheme.typography.labelMedium,
+        color = if (project.isDone) tokens.balanced else tokens.onSurfaceMuted
+    )
+    if (price != null) {
+        val offer = Price(price, stock, state.settings.numberFormatMode)
+        PriceButton(
+            label = stringResource(R.string.action_deliver, project.delivered + 1, total),
+            price = offer,
+            enabled = offer.isAffordable,
+            tag = OrbitTestTags.deliverButton(id.name),
+            onClick = { onAction(SimInputEvent.DeliverToProject(id)) }
+        )
+    } else if (!project.isDone) {
+        val isEngine = id == ProjectId.ENGINE_TEST_STAND
+        val label = if (isEngine) R.string.action_start_engine else R.string.action_launch
+        Button(
+            onClick = { onAction(SimInputEvent.LaunchProject(id)) },
+            shape = RoundedCornerShape(14.dp),
+            colors =
+                ButtonDefaults.buttonColors(containerColor = tokens.warningAmber, contentColor = tokens.onWarm),
+            modifier = Modifier.fillMaxWidth().testTag(OrbitTestTags.launchButton(id.name))
+        ) {
+            Text(stringResource(label), style = MaterialTheme.typography.titleMedium)
+        }
+        val note = if (project.shortFlights > 0) R.string.note_launch_again else R.string.note_launch_free
+        Text(stringResource(note), style = MaterialTheme.typography.labelSmall, color = tokens.onSurfaceMuted)
+    }
+}

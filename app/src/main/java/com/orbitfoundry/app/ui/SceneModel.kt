@@ -13,14 +13,20 @@ import com.orbitfoundry.sim.BodyState
 import com.orbitfoundry.sim.Catalog
 import com.orbitfoundry.sim.DistrictId
 import com.orbitfoundry.sim.Districts
+import com.orbitfoundry.sim.Evolutions
+import com.orbitfoundry.sim.GameState
 import com.orbitfoundry.sim.GoodsFlows
 import com.orbitfoundry.sim.ModuleType
+import com.orbitfoundry.sim.Overdrive
 import com.orbitfoundry.sim.Pad
+import com.orbitfoundry.sim.ProjectId
+import com.orbitfoundry.sim.Projects
 import com.orbitfoundry.sim.StatusHealth
 import com.orbitfoundry.sim.ThrottleCalculator
 import com.orbitfoundry.ui.components.ThermometerReading
 import com.orbitfoundry.ui.scene.BuildingView
 import com.orbitfoundry.ui.scene.DistrictView
+import com.orbitfoundry.ui.scene.ProjectSite
 import com.orbitfoundry.ui.scene.SceneView
 import com.orbitfoundry.ui.scene.SignTemperature
 
@@ -33,7 +39,9 @@ internal data class PadLabel(
 
 internal data class SceneLabels(
     val pads: List<PadLabel>,
-    val districts: Map<DistrictId, String>
+    val districts: Map<DistrictId, String>,
+    /** Null while nothing is being built on the horizon. */
+    val site: String?
 )
 
 /** The names are passed in, so this stays free of Android and can be tested. */
@@ -49,7 +57,15 @@ internal fun buildSceneView(
     return SceneView(
         buildings =
             body.pads.map { pad ->
-                pad.activeType?.let { buildingView(body, pad, sprites[it], activity[pad.index] ?: 0.0) }
+                pad.activeType?.let {
+                    buildingView(
+                        uiState.gameState,
+                        body,
+                        pad,
+                        sprites[it],
+                        activity[pad.index] ?: 0.0
+                    )
+                }
             },
         districts =
             Districts.forBody(body.id).map { def ->
@@ -64,17 +80,27 @@ internal fun buildSceneView(
                         district?.let {
                             val text = temperatures[def.id].orEmpty()
                             SignTemperature(text, ThermometerReading.of(body.id, it.temperature))
-                        }
+                        },
+                    isPushed = Overdrive.isOn(uiState.gameState, def.id)
                 )
             },
         selectedPad = uiState.selectedPad ?: uiState.movingFromPad,
         selectedDistrict = uiState.selectedDistrict,
         flows = GoodsFlows.of(body),
-        isMoving = uiState.movingFromPad != null
+        isMoving = uiState.movingFromPad != null,
+        site = projectSite(uiState.gameState).takeIf { body.id == BodyId.EARTH }
     )
 }
 
+/** The road to the Moon comes first. A side project stands there while the road waits for an idea. */
+internal fun projectSite(state: GameState): ProjectSite? {
+    val open = ProjectId.entries.filter { state.journey.isKnown(it) && !state.journey.isDone(it) }
+    val shown = Projects.current(state) ?: open.firstOrNull() ?: return null
+    return ProjectSite(shown, state.journey.projects.getValue(shown).delivered)
+}
+
 private fun buildingView(
+    state: GameState,
     body: BodyState,
     pad: Pad,
     sprite: ImageBitmap?,
@@ -90,7 +116,10 @@ private fun buildingView(
             !isMax && ActionProcessor.canAfford(body.stockpiles, Catalog.moduleCostForLevel(type, pad.level + 1)),
         activity = activity.toFloat(),
         sprite = sprite,
-        isAnimated = body.id == BodyId.EARTH
+        isAnimated = body.id == BodyId.EARTH,
+        version = pad.version,
+        hasOpenChoice = Evolutions.openChoice(state, pad) != null,
+        isRefitting = pad.isRefitting
     )
 }
 
@@ -109,7 +138,10 @@ internal fun rememberSceneView(
 }
 
 @Composable
-internal fun sceneLabels(body: BodyState): SceneLabels {
+internal fun sceneLabels(
+    state: GameState,
+    body: BodyState
+): SceneLabels {
     val pads =
         body.pads.map { pad ->
             val type = pad.activeType
@@ -117,7 +149,7 @@ internal fun sceneLabels(body: BodyState): SceneLabels {
             if (type == null) {
                 PadLabel(stringResource(R.string.pad_empty), place, stringResource(R.string.tooltip_empty_pad))
             } else {
-                val title = stringResource(R.string.building_level, stringResource(moduleNameRes(type)), pad.level)
+                val title = stringResource(R.string.building_level, buildingName(pad), pad.level)
                 PadLabel(title, place, stringResource(R.string.tooltip_building))
             }
         }
@@ -126,5 +158,10 @@ internal fun sceneLabels(body: BodyState): SceneLabels {
             val name = stringResource(districtNameRes(def.id))
             def.id to if (def.id in body.openDistricts) name else stringResource(R.string.district_closed_label, name)
         }
-    return SceneLabels(pads, districts)
+    val site =
+        projectSite(state)?.takeIf { body.id == BodyId.EARTH }?.let {
+            val name = stringResource(projectNameRes(it.project))
+            stringResource(R.string.project_site, name, it.delivered, Projects.def(it.project).deliveries.size)
+        }
+    return SceneLabels(pads, districts, site)
 }

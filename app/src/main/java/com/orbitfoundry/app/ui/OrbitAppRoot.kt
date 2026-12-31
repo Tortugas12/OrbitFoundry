@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.orbitfoundry.app.R
 import com.orbitfoundry.app.viewmodel.ActiveOverlay
+import com.orbitfoundry.app.viewmodel.GameTab
 import com.orbitfoundry.app.viewmodel.OrbitUiState
 import com.orbitfoundry.app.viewmodel.OrbitViewModel
 import com.orbitfoundry.app.viewmodel.StatusMessage
@@ -157,7 +158,9 @@ private fun AdaptiveGameScaffold(
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .onPreviewKeyEvent { handleGameShortcut(it.nativeKeyEvent, viewModel) }
     ) {
-        val canStepBack = hasOverlay || uiState.hasSelection || uiState.movingFromPad != null || uiState.isZoomedIn
+        val canStepBack =
+            hasOverlay || uiState.hasSelection || uiState.movingFromPad != null || uiState.isZoomedIn ||
+                uiState.tab != GameTab.FACTORY
         BackHandler(enabled = canStepBack) { stepBack(viewModel) }
         val scale = DisplayScale.forWindow(maxWidth, maxHeight, uiState.gameState.settings.displaySize)
         val isNarrow = WindowLayout.forWidth(maxWidth / scale) == WindowLayout.BOTTOM_SHEET
@@ -169,10 +172,26 @@ private fun AdaptiveGameScaffold(
                     bodyId = uiState.selectedBody,
                     isNarrow = isNarrow,
                     stage = stage,
-                    onTriggerOverdrive = { viewModel.dispatch(SimInputEvent.TriggerOverdrive) },
-                    onOpenSettings = { viewModel.openOverlay(ActiveOverlay.SETTINGS) }
+                    onTriggerOverdrive = { pushSelectedDistrict(viewModel) },
+                    onOpenSettings = { viewModel.openOverlay(ActiveOverlay.SETTINGS) },
+                    tabs = { GameTabs(uiState.gameState, uiState.tab, viewModel.navigation::selectTab) }
                 )
-                GameArea(uiState, viewModel, scale, stage, Modifier.weight(1f).fillMaxWidth())
+                val area = Modifier.weight(1f).fillMaxWidth()
+                when (uiState.tab) {
+                    GameTab.FACTORY -> GameArea(uiState, viewModel, scale, stage, area)
+                    GameTab.SOLAR_SYSTEM -> SolarSystemScreen(uiState.gameState, viewModel::dispatch, area)
+                    GameTab.RESEARCH ->
+                        ResearchScreen(
+                            state = uiState.gameState,
+                            onAction = viewModel::dispatch,
+                            onOpenCrewLog = { viewModel.openOverlay(ActiveOverlay.CREW_LOG) },
+                            modifier = area
+                        )
+                }
+                if (isNarrow) {
+                    val bar = Modifier.fillMaxWidth()
+                    GameTabs(uiState.gameState, uiState.tab, viewModel.navigation::selectTab, bar)
+                }
             }
             SupplyGains(uiState.lastCatch, stage, uiState.gameState.settings.numberFormatMode)
             if (hasOverlay) ActiveOverlayHost(uiState, viewModel, onExportJson, onImportJson)
@@ -213,10 +232,11 @@ private fun GameArea(
             PlanetScene(
                 bodyId = bodyId,
                 view = rememberSceneView(uiState, sprites),
-                labels = sceneLabels(state.body(bodyId)),
+                labels = sceneLabels(state, state.body(bodyId)),
                 focus = SceneFocus(uiState.focusDistrict(), uiState.overviewRequests, TOP_STRIP * scale),
                 covered = covered,
                 displayScale = scale,
+                launch = uiState.launch,
                 actions = remember(viewModel, bodyId) { sceneActions(viewModel, bodyId) }
             )
             state.supply.flight?.takeIf { bodyId == BodyId.EARTH }?.let { flight ->
@@ -226,7 +246,18 @@ private fun GameArea(
             }
         }
         val sidePanelWidth = if (uiState.hasSelection && isSide) WindowLayout.sidePanelWidth(maxWidth) else 0.dp
-        SceneOverlays(uiState, topic, viewModel, Modifier.fillMaxSize().padding(end = sidePanelWidth))
+        Column(modifier = Modifier.fillMaxSize().padding(end = sidePanelWidth)) {
+            SceneOverlays(uiState, topic, viewModel, Modifier.fillMaxWidth())
+            // How a launch ends is for the player to see first.
+            uiState.crewLines.firstOrNull()?.takeIf { uiState.launch == null }?.let { line ->
+                CrewMessage(
+                    line = line,
+                    onShown = viewModel::crewLineShown,
+                    onOpenLog = { viewModel.openOverlay(ActiveOverlay.CREW_LOG) },
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                )
+            }
+        }
         if (uiState.hasSelection) {
             val place =
                 if (isSide) {
@@ -256,6 +287,8 @@ private fun sceneActions(
         viewModel.navigation.clearSelection()
         viewModel.navigation.showOverview()
     },
+    onProject = { viewModel.navigation.selectTab(GameTab.RESEARCH) },
+    onLaunchShown = viewModel::launchShown,
     onZoomedIn = viewModel.navigation::setZoomedIn
 )
 
@@ -303,6 +336,7 @@ private fun SceneOverlays(
                     when (val target = PillLogic.target(body, topic)) {
                         is PillTarget.AtPad -> viewModel.navigation.selectPad(target.padIndex)
                         is PillTarget.AtDistrict -> viewModel.navigation.selectDistrict(target.district)
+                        PillTarget.InResearch -> viewModel.navigation.selectTab(GameTab.RESEARCH)
                         null -> Unit
                     }
                 }
@@ -381,6 +415,7 @@ private fun SelectionPanel(
                 body = body,
                 districtId = district,
                 onOpen = { viewModel.dispatch(SimInputEvent.OpenDistrict(district)) },
+                onOverdrive = { viewModel.dispatch(SimInputEvent.TriggerOverdrive(district)) },
                 onClose = viewModel.navigation::clearSelection
             )
         }
@@ -405,8 +440,10 @@ private fun ActiveOverlayHost(
                     onExportJson = onExportJson,
                     onImportJson = onImportJson,
                     onCloudSync = { viewModel.syncCloudSave() },
+                    onOpenCrewLog = { viewModel.openOverlay(ActiveOverlay.CREW_LOG) },
                     onClose = dismiss
                 )
+            ActiveOverlay.CREW_LOG -> CrewLogPanel(uiState.gameState.crew, onClose = dismiss)
             ActiveOverlay.OFFLINE_SUMMARY ->
                 uiState.offlineSummary?.let { summary ->
                     OfflineSummaryCard(

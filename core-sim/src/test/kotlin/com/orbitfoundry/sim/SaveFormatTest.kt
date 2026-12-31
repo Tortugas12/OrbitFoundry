@@ -32,6 +32,20 @@ class SaveFormatTest {
     }
 
     @Test
+    fun `a save from before the projects loads with everything in place`() {
+        val now = Json.parseToJsonElement(SaveCodec.encode(state)).jsonObject
+        val settings = now.getValue("settings").jsonObject - "crewSpeaks"
+        val overdrive = now.getValue("overdrive").jsonObject - "district"
+        val old =
+            now - setOf("journey", "crew") +
+                mapOf("settings" to JsonObject(settings), "overdrive" to JsonObject(overdrive))
+        assertEquals(
+            state.copy(journey = JourneyState(), crew = CrewLog()),
+            SaveCodec.decode(JsonObject(old).toString())
+        )
+    }
+
+    @Test
     fun `older and newer saves are told apart`() {
         fun version(number: Int) =
             SaveCodec.encode(state).replaceFirst("\"schemaVersion\":3", "\"schemaVersion\":$number")
