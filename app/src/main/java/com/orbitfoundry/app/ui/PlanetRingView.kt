@@ -1,5 +1,7 @@
 package com.orbitfoundry.app.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -17,7 +19,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -27,48 +32,45 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextMeasurer
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import com.orbitfoundry.app.R
 import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.BodyRules
 import com.orbitfoundry.sim.BodyState
+import com.orbitfoundry.sim.Catalog
 import com.orbitfoundry.sim.GameState
 import com.orbitfoundry.sim.ModuleType
 import com.orbitfoundry.sim.NumberFormatter
+import com.orbitfoundry.sim.RetroRingSupport
 import com.orbitfoundry.sim.RingAdjacency
 import com.orbitfoundry.sim.StatusHealth
 import com.orbitfoundry.sim.ThrottleCalculator
-import com.orbitfoundry.ui.canvas.PlanetRingGeometry
-import com.orbitfoundry.ui.canvas.PlanetRingLayout
 import com.orbitfoundry.ui.canvas.drawDustStorm
-import com.orbitfoundry.ui.canvas.drawGlowingRingArcs
-import com.orbitfoundry.ui.canvas.drawModuleSilhouette
-import com.orbitfoundry.ui.canvas.drawSlotLink
-import com.orbitfoundry.ui.canvas.drawStarfield
-import com.orbitfoundry.ui.canvas.drawStatusShapeOnCanvas
-import com.orbitfoundry.ui.canvas.drawStylizedBody
 import com.orbitfoundry.ui.canvas.drawVeinGauge
 import com.orbitfoundry.ui.canvas.rememberAmbientPhase
+import com.orbitfoundry.ui.canvas.rememberMotionEnabled
 import com.orbitfoundry.ui.components.HoverTooltipCard
-import com.orbitfoundry.ui.components.colorForStatus
+import com.orbitfoundry.ui.diorama.BuildingTier
+import com.orbitfoundry.ui.diorama.DioramaGeometry
+import com.orbitfoundry.ui.diorama.DioramaLayout
+import com.orbitfoundry.ui.diorama.drawAutonomousRovers
+import com.orbitfoundry.ui.diorama.drawDioramaStatusBadge
+import com.orbitfoundry.ui.diorama.drawEmptyBuildPad
+import com.orbitfoundry.ui.diorama.drawHoveringDrones
+import com.orbitfoundry.ui.diorama.drawPlanetHorizonBackdrop
+import com.orbitfoundry.ui.diorama.drawRocketLaunchChoreography
+import com.orbitfoundry.ui.diorama.drawTieredBuilding
+import com.orbitfoundry.ui.diorama.drawUpgradeSparkBurst
 import com.orbitfoundry.ui.theme.LocalOrbitColors
 import com.orbitfoundry.ui.theme.OrbitColorTokens
 
-private const val SLOT_LABEL_RATIO = 0.42f
-private const val SLOT_LABEL_DROP = 0.32f
-private const val BADGE_LIFT = 0.34f
-private const val BADGE_RATIO = 0.28f
+private const val LAUNCH_ANIM_MS = 2_400
+private const val UPGRADE_ANIM_MS = 520
 
 @Composable
 fun PlanetRingView(
@@ -87,64 +89,68 @@ fun PlanetRingView(
     var hoveredSlot by remember { mutableStateOf<Int?>(null) }
     var hoverPos by remember { mutableStateOf(Offset.Zero) }
 
-    Column(
+    Box(
         modifier =
             modifier
                 .fillMaxSize()
                 .testTag(OrbitTestTags.PLANET_RING_VIEW)
-                .padding(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        RingAdvisory(
+        PlanetDioramaCanvas(
             body = body,
             gameState = gameState,
-            movingType = movingFromSlot?.let { body.slots.getOrNull(it)?.moduleType },
-            onCancelMove = onCancelMove,
-            modifier = Modifier.align(Alignment.CenterHorizontally)
+            selectedSlotIndex = movingFromSlot ?: selectedSlotIndex,
+            status = budget.statusHealth,
+            tokens = tokens,
+            onPointerHover = { slot, pos ->
+                hoveredSlot = slot
+                hoverPos = pos
+            },
+            onTapSlot = onSelectSlot,
+            onSecondarySlot = { idx ->
+                val occupied = body.slots.getOrNull(idx)?.moduleType != null
+                if (occupied) onQuickUpgradeSlot(idx) else onSelectSlot(idx)
+            },
+            onZoomOutGesture = onZoomOut
         )
-        Box(
+        Column(
             modifier =
                 Modifier
-                    .weight(1f)
+                    .align(Alignment.TopCenter)
                     .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            PlanetRingCanvas(
+            RingAdvisory(
                 body = body,
                 gameState = gameState,
-                selectedSlotIndex = movingFromSlot ?: selectedSlotIndex,
-                status = budget.statusHealth,
-                tokens = tokens,
-                onPointerHover = { slot, pos ->
-                    hoveredSlot = slot
-                    hoverPos = pos
-                },
-                onTapSlot = onSelectSlot,
-                onSecondarySlot = { idx ->
-                    // Quick upgrade for a module; an empty slot has nothing to upgrade, so inspect it instead.
-                    val occupied = body.slots.getOrNull(idx)?.moduleType != null
-                    if (occupied) onQuickUpgradeSlot(idx) else onSelectSlot(idx)
-                },
-                onZoomOutGesture = onZoomOut
+                movingType = movingFromSlot?.let { body.slots.getOrNull(it)?.moduleType },
+                onCancelMove = onCancelMove
             )
-            RingBudgetCornerBadge(
-                powerRatio = budget.powerRatio,
-                thermalRatio = budget.thermalRatio,
-                throttle = budget.throttleFactor,
-                slotCount = body.slotCount,
-                maxSlots = com.orbitfoundry.sim.RetroRingSupport.maxSlotsForBody(body.id, gameState),
-                modifier = Modifier.align(Alignment.TopStart)
-            )
-            val hoverIdx = hoveredSlot
-            if (hoverIdx != null) {
-                SlotHoverOverlay(body = body, slotIndex = hoverIdx, hoverPos = hoverPos)
-            }
         }
-        KeyboardSlotStrip(body = body, selectedSlotIndex = selectedSlotIndex, onSelectSlot = onSelectSlot)
+        RingBudgetCornerBadge(
+            powerRatio = budget.powerRatio,
+            thermalRatio = budget.thermalRatio,
+            throttle = budget.throttleFactor,
+            slotCount = body.slotCount,
+            maxSlots = RetroRingSupport.maxSlotsForBody(body.id, gameState),
+            modifier = Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 44.dp)
+        )
+        val hoverIdx = hoveredSlot
+        if (hoverIdx != null) {
+            SlotHoverOverlay(body = body, slotIndex = hoverIdx, hoverPos = hoverPos)
+        }
+        KeyboardSlotStrip(
+            body = body,
+            selectedSlotIndex = selectedSlotIndex,
+            onSelectSlot = onSelectSlot,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 8.dp, vertical = 4.dp)
+        )
     }
 }
 
 @Composable
-private fun PlanetRingCanvas(
+private fun PlanetDioramaCanvas(
     body: BodyState,
     gameState: GameState,
     selectedSlotIndex: Int?,
@@ -160,17 +166,18 @@ private fun PlanetRingCanvas(
     val latestHover by rememberUpdatedState(onPointerHover)
     val latestZoomOut by rememberUpdatedState(onZoomOutGesture)
     val latestCount by rememberUpdatedState(body.slotCount)
-    val animPhase = rememberAmbientPhase()
+    val anim = rememberDioramaAnimationState(body, gameState, selectedSlotIndex)
     var pan by remember { mutableStateOf(Offset.Zero) }
-    val textMeasurer = rememberTextMeasurer()
-    val labels = body.slots.map { slot -> slot.moduleType?.let { stringResource(moduleShortNameRes(it)) } }
+    val maxLevel = body.slots.maxOfOrNull { it.level } ?: 1
     val scene =
-        RingScene(
+        DioramaSceneState(
             selectedSlotIndex = selectedSlotIndex,
             status = status,
+            campusTier = BuildingTier.forLevel(maxLevel),
+            dysonProgress = gameState.dyson.progressFraction.toFloat(),
             holdingCargo = gameState.routes.any { it.sourceBody == body.id && it.holding },
             storming = body.id == BodyId.MARS && BodyRules.marsForecast(gameState).active,
-            animPhase = animPhase,
+            anim = anim,
             veinFractions =
                 if (body.id == BodyId.ASTEROID_BELT) {
                     body.slots.map { BodyRules.veinRemainingFraction(body, gameState, it.index).toFloat() }
@@ -187,8 +194,8 @@ private fun PlanetRingCanvas(
                 .testTag(OrbitTestTags.PLANET_RING_CANVAS)
                 .pointerInput(Unit) {
                     fun slotAt(position: Offset): Int? =
-                        PlanetRingGeometry.hitTestSlot(
-                            PlanetRingGeometry.computeLayout(size.toSize(), latestCount),
+                        DioramaGeometry.hitTestSlot(
+                            DioramaGeometry.computeLayout(size.toSize(), latestCount),
                             position - pan
                         )
                     detectCanvasGestures(
@@ -203,151 +210,183 @@ private fun PlanetRingCanvas(
                     )
                 }
     ) {
-        drawStarfield(tokens)
-        val layout = PlanetRingGeometry.computeLayout(size, body.slotCount)
+        val layout = DioramaGeometry.computeLayout(size, body.slotCount)
         translate(pan.x, pan.y) {
-            drawRingScene(layout, body, scene, tokens)
-            drawSlotLabels(layout, labels, textMeasurer, tokens)
+            drawDioramaScene(layout, body, scene, tokens)
         }
     }
 }
 
-private class RingScene(
+private class DioramaAnimationState(
+    val animPhase: Float,
+    val launchProgress: Float,
+    val upgradedSlotIndex: Int?,
+    val upgradeBurstProgress: Float
+)
+
+@Composable
+private fun rememberDioramaAnimationState(
+    body: BodyState,
+    gameState: GameState,
+    selectedSlotIndex: Int?
+): DioramaAnimationState {
+    val motionEnabled = rememberMotionEnabled()
+    val animPhase = rememberAmbientPhase(motionEnabled)
+    val latestMotion by rememberUpdatedState(motionEnabled)
+
+    val launchProgress = remember { Animatable(0f) }
+    var lastShuttleSeq by remember { mutableLongStateOf(gameState.nextShuttleSeq) }
+    LaunchedEffect(gameState.nextShuttleSeq) {
+        if (gameState.nextShuttleSeq > lastShuttleSeq) {
+            lastShuttleSeq = gameState.nextShuttleSeq
+            if (latestMotion) {
+                launchProgress.snapTo(0.01f)
+                launchProgress.animateTo(1f, animationSpec = tween(durationMillis = LAUNCH_ANIM_MS))
+                launchProgress.snapTo(0f)
+            }
+        }
+    }
+
+    val upgradeProgress = remember { Animatable(0f) }
+    val totalLevelSum = body.slots.sumOf { it.level }
+    var lastLevelSum by remember(body.id) { mutableIntStateOf(totalLevelSum) }
+    var upgradedSlotIdx by remember(body.id) { mutableStateOf<Int?>(null) }
+    val latestSelected by rememberUpdatedState(selectedSlotIndex)
+    LaunchedEffect(totalLevelSum) {
+        if (totalLevelSum > lastLevelSum) {
+            upgradedSlotIdx = latestSelected ?: body.slots.indexOfLast { it.level > 0 }.takeIf { it >= 0 }
+            if (latestMotion) {
+                upgradeProgress.snapTo(0.01f)
+                upgradeProgress.animateTo(1f, animationSpec = tween(durationMillis = UPGRADE_ANIM_MS))
+                upgradeProgress.snapTo(0f)
+            }
+        }
+        lastLevelSum = totalLevelSum
+    }
+
+    return DioramaAnimationState(
+        animPhase = animPhase,
+        launchProgress = launchProgress.value,
+        upgradedSlotIndex = upgradedSlotIdx,
+        upgradeBurstProgress = upgradeProgress.value
+    )
+}
+
+private class DioramaSceneState(
     val selectedSlotIndex: Int?,
     val status: StatusHealth,
+    val campusTier: BuildingTier,
+    val dysonProgress: Float,
     val holdingCargo: Boolean,
     val storming: Boolean,
-    val animPhase: Float,
+    val anim: DioramaAnimationState,
     val veinFractions: List<Float>
 )
 
-private fun DrawScope.drawSlotLabels(
-    layout: PlanetRingLayout,
-    labels: List<String?>,
-    textMeasurer: TextMeasurer,
-    tokens: OrbitColorTokens
-) {
-    val style =
-        TextStyle(
-            color = tokens.onSurface,
-            fontSize = (layout.slotRadius * SLOT_LABEL_RATIO).toSp(),
-            fontWeight = FontWeight.SemiBold
-        )
-    for ((idx, label) in labels.withIndex()) {
-        val center = layout.slotCenters.getOrNull(idx)
-        if (label != null && center != null) {
-            val text = textMeasurer.measure(label, style)
-            val top = center.y + layout.slotRadius * SLOT_LABEL_DROP - text.size.height / 2f
-            drawText(textLayoutResult = text, topLeft = Offset(center.x - text.size.width / 2f, top))
-        }
-    }
-}
-
-private fun DrawScope.drawRingScene(
-    layout: PlanetRingLayout,
+private fun DrawScope.drawDioramaScene(
+    layout: DioramaLayout,
     body: BodyState,
-    scene: RingScene,
+    scene: DioramaSceneState,
     tokens: OrbitColorTokens
 ) {
-    val status = scene.status
-    val throttled = status != StatusHealth.BALANCED && status != StatusHealth.HOLDING_CARGO
-    val ringColor = if (throttled) tokens.warningAmber.copy(alpha = 0.72f) else tokens.ringLine
-    drawCircle(
-        color = ringColor,
-        radius = layout.ringRadius,
-        center = layout.center,
-        style = Stroke(width = if (throttled) 5f else 3f)
-    )
-    drawGlowingRingArcs(
-        center = layout.center,
-        ringRadius = layout.ringRadius,
-        throttled = throttled,
-        tokens = tokens,
-        animPhase = scene.animPhase
-    )
-    drawStylizedBody(
+    drawPlanetHorizonBackdrop(
         bodyId = body.id,
-        center = layout.center,
-        radius = layout.planetRadius,
-        unlocked = body.unlocked,
+        layout = layout,
+        campusTier = scene.campusTier,
+        dysonProgress = scene.dysonProgress,
         tokens = tokens,
-        animPhase = scene.animPhase
+        animPhase = scene.anim.animPhase
     )
+    drawAutonomousRovers(layout, scene.campusTier, tokens, scene.anim.animPhase)
+    drawHoveringDrones(layout, scene.campusTier, tokens, scene.anim.animPhase)
     if (scene.storming) {
-        drawDustStorm(layout.center, layout.planetRadius, tokens)
+        val stormCenter = Offset(size.width * 0.5f, layout.horizonTopY + size.height * 0.25f)
+        val stormRadius = size.width * 0.36f
+        drawDustStorm(stormCenter, stormRadius, tokens)
     }
-    // Matching neighbours link both ways, but one line between them is enough.
-    for (link in RingAdjacency.allLinks(body).distinctBy { setOf(it.slotIndex, it.neighborIndex) }) {
-        drawSlotLink(
-            kind = link.kind,
-            from = layout.slotCenters[link.neighborIndex],
-            to = layout.slotCenters[link.slotIndex],
-            slotRadius = layout.slotRadius,
-            tokens = tokens
-        )
-    }
+    drawCampusBuildings(layout, body, scene, tokens)
+}
+
+private fun DrawScope.drawCampusBuildings(
+    layout: DioramaLayout,
+    body: BodyState,
+    scene: DioramaSceneState,
+    tokens: OrbitColorTokens
+) {
+    val throttled = scene.status != StatusHealth.BALANCED && scene.status != StatusHealth.HOLDING_CARGO
     for (idx in layout.slotCenters.indices) {
-        val moduleType = body.slots.getOrNull(idx)?.moduleType
-        val badgeStatus =
-            when {
-                scene.holdingCargo && moduleType == ModuleType.LAUNCH_PAD -> StatusHealth.HOLDING_CARGO
-                throttled -> status
-                else -> StatusHealth.BALANCED
-            }
-        drawSlotNode(
-            center = layout.slotCenters[idx],
-            radius = layout.slotRadius,
-            isSelected = scene.selectedSlotIndex == idx,
-            moduleType = moduleType,
-            badgeStatus = badgeStatus,
-            throttled = throttled,
-            tokens = tokens
-        )
-        scene.veinFractions.getOrNull(idx)?.let { fraction ->
-            drawVeinGauge(layout.slotCenters[idx], layout.slotRadius, fraction, tokens)
-        }
+        drawSingleCampusSlot(idx, layout, body, scene, throttled, tokens)
     }
 }
 
-private fun DrawScope.drawSlotNode(
-    center: Offset,
-    radius: Float,
-    isSelected: Boolean,
-    moduleType: ModuleType?,
-    badgeStatus: StatusHealth,
+private fun DrawScope.drawSingleCampusSlot(
+    idx: Int,
+    layout: DioramaLayout,
+    body: BodyState,
+    scene: DioramaSceneState,
     throttled: Boolean,
     tokens: OrbitColorTokens
 ) {
-    val occupied = moduleType != null
-    val fill = if (occupied) tokens.surfaceElevated else tokens.surface.copy(alpha = 0.85f)
-    val stroke =
-        when {
-            isSelected -> tokens.primaryAccent
-            occupied && throttled -> tokens.warningAmber
-            occupied -> tokens.balanced
-            else -> tokens.border
-        }
-    drawCircle(color = fill, radius = radius, center = center)
-    drawCircle(color = stroke, radius = radius, center = center, style = Stroke(width = if (isSelected) 4f else 2f))
-    if (moduleType != null) {
-        val silhouetteLift = radius * BADGE_LIFT * 0.5f
-        val silhouetteRadius = radius * BADGE_RATIO * 1.4f
-        val silhouetteAlpha = 0.55f
-        val badgeOffset = radius * 0.55f
-        val badgeRadius = radius * BADGE_RATIO * 0.85f
-        drawModuleSilhouette(
-            moduleType = moduleType,
-            center = Offset(center.x, center.y - silhouetteLift),
-            radius = silhouetteRadius,
-            color = tokens.primaryAccent.copy(alpha = silhouetteAlpha)
-        )
-        drawStatusShapeOnCanvas(
-            status = badgeStatus,
-            center = Offset(center.x + badgeOffset, center.y - badgeOffset),
-            radius = badgeRadius,
-            color = colorForStatus(badgeStatus, tokens)
-        )
+    val center = layout.slotCenters[idx]
+    val slot = body.slots.getOrNull(idx)
+    val moduleType = slot?.moduleType
+    val isSelected = scene.selectedSlotIndex == idx
+    if (moduleType == null || slot.level <= 0) {
+        drawEmptyBuildPad(center, layout.slotRadius, isSelected, tokens, scene.anim.animPhase)
+        return
     }
+    val tier = BuildingTier.forLevel(slot.level)
+    val isUpgrading = scene.anim.upgradedSlotIndex == idx && scene.anim.upgradeBurstProgress > 0f
+    val bounceAmp = 0.16f
+    val bounceScale =
+        if (isUpgrading) {
+            1f + kotlin.math.sin(scene.anim.upgradeBurstProgress * kotlin.math.PI).toFloat() * bounceAmp
+        } else {
+            1f
+        }
+    drawTieredBuilding(
+        moduleType = moduleType,
+        tier = tier,
+        center = center,
+        radius = layout.slotRadius,
+        isSelected = isSelected,
+        tokens = tokens,
+        animPhase = scene.anim.animPhase,
+        scaleFactor = bounceScale
+    )
+    if (moduleType == ModuleType.LAUNCH_PAD && scene.anim.launchProgress > 0f) {
+        drawRocketLaunchChoreography(center, layout.slotRadius, tier, scene.anim.launchProgress, tokens)
+    }
+    if (isUpgrading) {
+        drawUpgradeSparkBurst(center, layout.slotRadius, scene.anim.upgradeBurstProgress, tokens)
+    }
+    val badgeStatus =
+        when {
+            scene.holdingCargo && moduleType == ModuleType.LAUNCH_PAD -> StatusHealth.HOLDING_CARGO
+            throttled -> scene.status
+            else -> StatusHealth.BALANCED
+        }
+    val upgradeReady = canAffordNextLevel(body, moduleType, slot.level)
+    drawDioramaStatusBadge(
+        center = center,
+        radius = layout.slotRadius,
+        status = badgeStatus,
+        upgradeReady = upgradeReady,
+        tokens = tokens
+    )
+    scene.veinFractions.getOrNull(idx)?.let { fraction ->
+        drawVeinGauge(center, layout.slotRadius, fraction, tokens)
+    }
+}
+
+private fun canAffordNextLevel(
+    body: BodyState,
+    type: ModuleType,
+    level: Int
+): Boolean {
+    if (level >= Catalog.moduleDef(type).maxLevel) return false
+    val cost = Catalog.moduleCostForLevel(type, level + 1)
+    return cost.all { (res, needed) -> (body.stockpiles[res] ?: 0.0) >= needed }
 }
 
 @Composable
@@ -362,7 +401,9 @@ private fun SlotHoverOverlay(
             ?: stringResource(R.string.inspector_empty)
     val subtitle =
         if (slot.moduleType != null) {
-            stringResource(R.string.inspector_level, slot.level)
+            val tier = BuildingTier.forLevel(slot.level).tierNumber
+            stringResource(R.string.inspector_level, slot.level) + " • " +
+                stringResource(R.string.diorama_tier_label, tier)
         } else {
             stringResource(R.string.inspector_title, slotIndex + 1)
         }
@@ -396,23 +437,20 @@ private fun RingBudgetCornerBadge(
     Column(
         modifier =
             modifier
-                .background(tokens.surface.copy(alpha = 0.88f), RoundedCornerShape(8.dp))
+                .background(tokens.surface.copy(alpha = 0.82f), RoundedCornerShape(8.dp))
                 .border(1.dp, tokens.border, RoundedCornerShape(8.dp))
-                .padding(horizontal = 10.dp, vertical = 6.dp),
+                .padding(horizontal = 8.dp, vertical = 5.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Text(
             text = stringResource(R.string.hud_throttle_label, NumberFormatter.formatPercent(throttle)),
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelSmall,
             color = if (throttle < 1.0) tokens.warningAmber else tokens.balanced
         )
         Text(
-            text = stringResource(R.string.hud_power_value, NumberFormatter.formatPercent(powerRatio)),
-            style = MaterialTheme.typography.labelSmall,
-            color = tokens.onSurfaceMuted
-        )
-        Text(
-            text = stringResource(R.string.hud_heat_value, NumberFormatter.formatPercent(thermalRatio)),
+            text =
+                stringResource(R.string.hud_power_value, NumberFormatter.formatPercent(powerRatio)) + " • " +
+                    stringResource(R.string.hud_heat_value, NumberFormatter.formatPercent(thermalRatio)),
             style = MaterialTheme.typography.labelSmall,
             color = tokens.onSurfaceMuted
         )
@@ -428,12 +466,13 @@ private fun RingBudgetCornerBadge(
 private fun KeyboardSlotStrip(
     body: BodyState,
     selectedSlotIndex: Int?,
-    onSelectSlot: (Int) -> Unit
+    onSelectSlot: (Int) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val tokens = LocalOrbitColors.current
     Row(
         modifier =
-            Modifier
+            modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -457,7 +496,12 @@ private fun KeyboardSlotStrip(
                     Modifier
                         .testTag(OrbitTestTags.slotChip(slot.index))
                         .background(
-                            color = if (isSelected) tokens.primaryAccent else tokens.surfaceElevated,
+                            color =
+                                if (isSelected) {
+                                    tokens.primaryAccent
+                                } else {
+                                    tokens.surfaceElevated.copy(alpha = 0.84f)
+                                },
                             shape = RoundedCornerShape(8.dp)
                         )
                         .border(
@@ -466,7 +510,7 @@ private fun KeyboardSlotStrip(
                             shape = RoundedCornerShape(8.dp)
                         )
                         .clickable { onSelectSlot(slot.index) }
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
             )
         }
     }

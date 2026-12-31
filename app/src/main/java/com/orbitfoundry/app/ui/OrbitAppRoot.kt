@@ -150,36 +150,13 @@ private fun AdaptiveGameScaffold(
                 uiState.movingFromSlot != null
         BackHandler(enabled = canStepBack) { stepBack(viewModel) }
 
-        Column(modifier = Modifier.fillMaxSize()) {
-            TopHudBar(
-                uiState = uiState,
-                onToggleZoom = {
-                    val next =
-                        if (uiState.zoomLevel == ZoomLevel.PLANET_RING) {
-                            ZoomLevel.SOLAR_SYSTEM
-                        } else {
-                            ZoomLevel.PLANET_RING
-                        }
-                    viewModel.setZoomLevel(next)
-                },
-                onTriggerOverdrive = { viewModel.dispatch(SimInputEvent.TriggerOverdrive) },
-                onClaimBoost = { viewModel.dispatch(SimInputEvent.ClaimBoostShuttle) }
-            )
-            Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                if (useNavRail && showNavigation) {
-                    SideNavRail(onOpenOverlay = { viewModel.openOverlay(it) })
-                }
-                MainWorkspacePane(
-                    uiState = uiState,
-                    isExpanded = isExpanded,
-                    viewModel = viewModel,
-                    modifier = Modifier.weight(1f).fillMaxHeight()
-                )
-            }
-            if (!useNavRail && showNavigation) {
-                BottomHudDock(onOpenOverlay = { viewModel.openOverlay(it) })
-            }
-        }
+        ScaffoldBody(
+            uiState = uiState,
+            isExpanded = isExpanded,
+            useNavRail = useNavRail,
+            showNavigation = showNavigation,
+            viewModel = viewModel
+        )
 
         ModalOverlaysLayer(
             uiState = uiState,
@@ -191,6 +168,61 @@ private fun AdaptiveGameScaffold(
         )
         uiState.statusMessage?.let { msg ->
             StatusToastPill(message = msg, modifier = Modifier.align(Alignment.TopCenter).padding(top = 84.dp))
+        }
+    }
+}
+
+@Composable
+private fun ScaffoldBody(
+    uiState: OrbitUiState,
+    isExpanded: Boolean,
+    useNavRail: Boolean,
+    showNavigation: Boolean,
+    viewModel: OrbitViewModel
+) {
+    val toggleZoom = {
+        val next =
+            if (uiState.zoomLevel == ZoomLevel.PLANET_RING) {
+                ZoomLevel.SOLAR_SYSTEM
+            } else {
+                ZoomLevel.PLANET_RING
+            }
+        viewModel.setZoomLevel(next)
+    }
+    val openBuild = {
+        val body = uiState.gameState.bodies.getValue(uiState.selectedBody)
+        val targetSlot = body.slots.firstOrNull { it.moduleType == null }?.index ?: 0
+        viewModel.selectSlot(targetSlot)
+    }
+    Column(modifier = Modifier.fillMaxSize()) {
+        TopHudBar(
+            uiState = uiState,
+            onToggleZoom = toggleZoom,
+            onOpenDyson = { viewModel.openOverlay(ActiveOverlay.DYSON_FTL) },
+            onTriggerOverdrive = { viewModel.dispatch(SimInputEvent.TriggerOverdrive) },
+            onClaimBoost = { viewModel.dispatch(SimInputEvent.ClaimBoostShuttle) }
+        )
+        Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            if (useNavRail && showNavigation) {
+                SideNavRail(
+                    onOpenBuild = openBuild,
+                    onOpenOverlay = { viewModel.openOverlay(it) },
+                    onToggleSolarMap = toggleZoom
+                )
+            }
+            MainWorkspacePane(
+                uiState = uiState,
+                isExpanded = isExpanded,
+                viewModel = viewModel,
+                modifier = Modifier.weight(1f).fillMaxHeight()
+            )
+        }
+        if (!useNavRail && showNavigation) {
+            BottomHudDock(
+                onOpenBuild = openBuild,
+                onOpenOverlay = { viewModel.openOverlay(it) },
+                onToggleSolarMap = toggleZoom
+            )
         }
     }
 }
