@@ -39,6 +39,7 @@ import com.orbitfoundry.sim.ModuleType
 import com.orbitfoundry.sim.NumberFormatMode
 import com.orbitfoundry.sim.NumberFormatter
 import com.orbitfoundry.sim.Problem
+import com.orbitfoundry.sim.SiloInputEvent
 import com.orbitfoundry.sim.SimInputEvent
 import com.orbitfoundry.sim.StatusHealth
 import com.orbitfoundry.ui.components.StatusBadgeDot
@@ -57,6 +58,8 @@ internal sealed interface PillTarget {
 
     data class AtDistrict(val district: DistrictId) : PillTarget
 
+    data object InSilo : PillTarget
+
     data object InResearch : PillTarget
 }
 
@@ -67,7 +70,8 @@ internal object PillLogic {
         bodyId: BodyId
     ): PillTopic? {
         val advice = BottleneckAdvisor.advise(state.body(bodyId), state)
-        return if (advice != null && advice.affordable) {
+        // Without space nothing comes of saving up either, so that is always worth a word.
+        return if (advice != null && (advice.affordable || advice.problem is Problem.NoSpace)) {
             PillTopic.Fix(advice)
         } else {
             GoalTracker.current(state)?.let { PillTopic.Next(it) }
@@ -79,7 +83,12 @@ internal object PillLogic {
         topic: PillTopic
     ): PillTarget? =
         when (topic) {
-            is PillTopic.Fix -> topic.advice.action?.let { padOf(it) }?.let { PillTarget.AtPad(it) }
+            is PillTopic.Fix ->
+                if (topic.advice.action is SiloInputEvent || topic.advice.problem is Problem.NoSpace) {
+                    PillTarget.InSilo
+                } else {
+                    topic.advice.action?.let { padOf(it) }?.let { PillTarget.AtPad(it) }
+                }
             is PillTopic.Next ->
                 when (val goal = topic.goal) {
                     is Goal.BuildFirst -> bestFreePad(body, goal.type)?.let { PillTarget.AtPad(it) }
@@ -149,8 +158,9 @@ internal fun GoalPill(
             when (topic) {
                 is PillTopic.Fix -> {
                     Text(problemText(topic.advice.problem), style = MaterialTheme.typography.labelMedium)
+                    val fix = topic.advice.action?.let { actionText(it, body) }
                     Text(
-                        text = topic.advice.action?.let { actionText(it, body) }.orEmpty(),
+                        text = fix ?: stringResource(R.string.advice_space),
                         style = MaterialTheme.typography.labelSmall,
                         color = tokens.onSurfaceMuted
                     )
@@ -195,11 +205,9 @@ private fun problemText(problem: Problem): String =
                 stringResource(resourceNameRes(problem.resource))
             )
         is Problem.StorageTooSmall ->
-            stringResource(
-                R.string.problem_storage,
-                stringResource(resourceNameRes(problem.resource)),
-                stringResource(moduleNameRes(problem.type))
-            )
+            stringResource(R.string.problem_storage, stringResource(resourceNameRes(problem.resource)))
+        is Problem.NoSpace ->
+            stringResource(R.string.problem_no_space, stringResource(resourceNameRes(problem.resource)))
     }
 
 @Composable
@@ -228,6 +236,8 @@ private fun actionText(
             val place = district?.let { stringResource(districtNameRes(it)) }.orEmpty()
             stringResource(R.string.advice_move, nameAt(body, action.fromPad), place)
         }
+        is SiloInputEvent.Upgrade -> stringResource(R.string.advice_upgrade, stringResource(R.string.silo_name))
+        is SiloInputEvent.AssignSpace -> stringResource(R.string.advice_space)
         else -> ""
     }
 

@@ -58,26 +58,22 @@ class ReadableFactoryTest {
         val dark = earth(4 to ModuleType.ALLOY_SMELTER, stock = plenty)
         assertEquals(ThrottleCalculator.THROTTLE_MIN_FLOOR, activity(dark).getValue(4), delta)
         val full = earth(0 to ModuleType.SOLAR_ARRAY, 1 to ModuleType.ORE_EXTRACTOR)
-        val cap = ThrottleCalculator.effectiveStorageCap(full)
+        val cap = CommonSilo.spaceFor(full.silo, ResourceType.ORE)
         assertEquals(1.0, activity(full).getValue(1), delta)
         assertEquals(0.0, activity(full.copy(stockpiles = mapOf(ResourceType.ORE to cap))).getValue(1), delta)
     }
 
     @Test
-    fun `every building that needs goods is supplied from somewhere that makes them`() {
+    fun `everything that is made or used travels by way of the silo`() {
         val body = TestStates.populated().body(BodyId.EARTH)
         val flows = GoodsFlows.of(body)
-        for (flow in flows) {
-            val maker = Catalog.moduleDef(checkNotNull(body.pads[flow.fromPad].activeType))
-            val user = Catalog.moduleDef(checkNotNull(body.pads[flow.toPad].activeType))
-            assertTrue(flow.resource in maker.outputsPerSec && flow.resource in user.inputsPerSec)
+        for (pad in body.builtPads()) {
+            val def = Catalog.moduleDef(checkNotNull(pad.activeType))
+            val mine = flows.filter { it.padIndex == pad.index }
+            assertEquals(def.outputsPerSec.keys, mine.filter { it.toSilo }.map { it.resource }.toSet())
+            assertEquals(def.inputsPerSec.keys, mine.filterNot { it.toSilo }.map { it.resource }.toSet())
         }
-        val users = body.builtPads().filter { Catalog.moduleDef(checkNotNull(it.activeType)).inputsPerSec.isNotEmpty() }
-        assertEquals(users.map { it.index }.toSet(), flows.map { it.toPad }.toSet())
-        val linked = DistrictLinks.linksFor(body, 5).map { it.supplierIndex }
-        assertEquals(linked, flows.filter { it.toPad == 5 }.map { it.fromPad })
-        val low = GoodsFlows.of(TestStates.populated(level = 1).body(BodyId.EARTH)).sumOf { it.volume }
-        val high = GoodsFlows.of(TestStates.populated(level = 20).body(BodyId.EARTH)).sumOf { it.volume }
-        assertTrue(high > low)
+        val closed = body.copy(pads = body.pads.map { if (it.index == 5) it.copy(refitSec = 60.0) else it })
+        assertTrue(GoodsFlows.of(closed).none { it.padIndex == 5 })
     }
 }

@@ -25,10 +25,10 @@ class CasualPlayer(
     val playMinuteOf = linkedMapOf<String, Int>()
     val dayOf = linkedMapOf<String, Double>()
 
-    /** Minutes with a record level, one more building than ever, or one more building past a milestone. */
+    /** Minutes with a record level, one more building than ever, one more building past a milestone or a bigger silo. */
     val growthMinutes = mutableListOf<Int>()
 
-    private var best = listOf(0, 0, 0, 0)
+    private var best = listOf(0, 0, 0, 0, 0)
     private var clockSec = 0.0
     private var minutesPlayed = 0
 
@@ -53,7 +53,8 @@ class CasualPlayer(
         val top = earth.pads.maxOf { it.level }
         val built = earth.builtPads()
         val milestones = built.sumOf { pad -> Catalog.milestoneLevels.count { pad.level >= it } }
-        val now = listOf(top, built.size, milestones, state.journey.projects.values.sumOf { it.delivered })
+        val delivered = state.journey.projects.values.sumOf { it.delivered }
+        val now = listOf(top, built.size, milestones, delivered, earth.silo.level)
         if (now.indices.any { now[it] > best[it] }) growthMinutes.add(minutesPlayed)
         best = now.indices.map { maxOf(now[it], best[it]) }
         val events =
@@ -103,15 +104,20 @@ class CasualPlayer(
         val budget = ThrottleCalculator.computeBodyBudget(earth, state)
         val worst = earth.openDistricts.minOf { budget.throttleFor(it) }
         val advice = BottleneckAdvisor.advise(earth, state)
-        val listens = style != PlayStyle.CARELESS || worst < CARELESS_LIMIT
+        // Splitting the space anew costs nothing, so even a careless player taps that away.
+        val listens =
+            style != PlayStyle.CARELESS || worst < CARELESS_LIMIT || advice?.action is SiloInputEvent.AssignSpace
         val fix = advice?.takeIf { listens && it.affordable }?.action
         if (fix != null) return send(fix)
         nextBuilding(earth)?.let { return send(it) }
         val limit = if (style == PlayStyle.WIDE) WIDE_LEVEL_LIMIT else Catalog.MAX_LEVEL
         val target =
-            earth.builtPads().filter { it.level < limit && isSpare(earth, it) && isAffordable(earth, it) }
+            earth.builtPads().filter { it.level < limit && isWorthRaising(earth, it) }
                 .minByOrNull { it.level }
-        return target != null && send(SimInputEvent.UpgradeModule(BodyId.EARTH, target.index))
+        if (target != null) return send(SimInputEvent.UpgradeModule(BodyId.EARTH, target.index))
+        val silo = SiloInputEvent.Upgrade(BodyId.EARTH)
+        // There is only one silo, so even those who would rather build a second of everything have to raise it.
+        return earth.silo.level < Catalog.MAX_LEVEL && isSpare(earth, silo) && isAffordable(earth, silo) && send(silo)
     }
 
     /** The next building the chain is missing, on a pad that suits it. */
@@ -134,22 +140,27 @@ class CasualPlayer(
         return build.takeIf { ActionProcessor.canAfford(earth.stockpiles, ActionProcessor.costOf(state, it)) }
     }
 
-    private fun isAffordable(
+    private fun isWorthRaising(
         earth: BodyState,
         pad: Pad
     ): Boolean {
         val upgrade = SimInputEvent.UpgradeModule(BodyId.EARTH, pad.index)
-        return ActionProcessor.canAfford(earth.stockpiles, ActionProcessor.costOf(state, upgrade))
+        return isSpare(earth, upgrade) && isAffordable(earth, upgrade)
     }
+
+    private fun isAffordable(
+        earth: BodyState,
+        upgrade: SimInputEvent
+    ): Boolean = ActionProcessor.canAfford(earth.stockpiles, ActionProcessor.costOf(state, upgrade))
 
     /** Saves for the next district instead of spending its price on upgrades. */
     private fun isSpare(
         earth: BodyState,
-        pad: Pad
+        upgrade: SimInputEvent
     ): Boolean {
         val project = Projects.current(state)?.let { Projects.nextDelivery(state, it) }
         val goal = Districts.nextToOpen(earth)?.openCost ?: project.orEmpty()
-        val cost = ActionProcessor.costOf(state, SimInputEvent.UpgradeModule(BodyId.EARTH, pad.index))
+        val cost = ActionProcessor.costOf(state, upgrade)
         return cost.none { (resource, amount) -> amount > (goal[resource] ?: Double.MAX_VALUE) * SAVING_SHARE }
     }
 
@@ -171,7 +182,7 @@ class CasualPlayer(
                 ModuleType.ORE_EXTRACTOR,
                 ModuleType.FUEL_REFINERY,
                 ModuleType.ALLOY_SMELTER,
-                ModuleType.CARGO_SILO
+                ModuleType.COMPONENT_FAB
             )
     }
 }

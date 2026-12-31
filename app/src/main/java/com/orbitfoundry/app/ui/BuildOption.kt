@@ -20,7 +20,7 @@ internal data class BuildOption(
     val effect: ActionEffect?
 )
 
-/** Everything that can stand on this pad. The suggestion comes first, then what belongs in the district. */
+/** Everything that can stand on this pad. What belongs in the district comes first, and in each group the suggestion. */
 internal fun buildOptions(
     state: GameState,
     bodyId: BodyId,
@@ -47,5 +47,5 @@ internal fun buildOptions(
             isSuggested = type == suggested,
             effect = ActionPreview.of(state, bodyId, action)
         )
-    }.sortedWith(compareByDescending<BuildOption> { it.isSuggested }.thenByDescending { it.fits })
+    }.sortedWith(compareByDescending<BuildOption> { it.fits }.thenByDescending { it.isSuggested })
 }

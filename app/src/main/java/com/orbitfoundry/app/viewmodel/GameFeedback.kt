@@ -37,10 +37,13 @@ internal class GameFeedback(
             is SimEmittedEvent.ModuleBuilt,
             is SimEmittedEvent.ModuleSwapped,
             is SimEmittedEvent.ModuleMoved,
+            is SimEmittedEvent.SpaceAssigned,
             is SimEmittedEvent.ProjectDelivered -> playFeedback(SoundCue.BUILD, HapticCue.CONFIRM, settings)
             is SimEmittedEvent.ModuleUpgraded,
             is SimEmittedEvent.DistrictOpened,
             is SimEmittedEvent.EvolutionChosen,
+            is SimEmittedEvent.SiloUpgraded,
+            is SimEmittedEvent.SiloVersionChosen,
             is SimEmittedEvent.ProjectDone -> playFeedback(SoundCue.UPGRADE, HapticCue.MILESTONE, settings)
             is SimEmittedEvent.ModuleDismantled -> playFeedback(SoundCue.DISMANTLE, HapticCue.TAP, settings)
             is SimEmittedEvent.OverdriveActivated,

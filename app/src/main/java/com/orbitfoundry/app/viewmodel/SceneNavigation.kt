@@ -39,17 +39,25 @@ class SceneNavigation internal constructor(
         if (uiState.value.movingFromPad == null) select(pad = null, district = districtId)
     }
 
+    fun selectSilo() {
+        if (uiState.value.movingFromPad == null) select(pad = null, district = null, silo = true)
+    }
+
     /** Closes the side panel but leaves the view where it is. */
     fun clearSelection() = select(pad = null, district = null)
 
     private fun select(
         pad: Int?,
-        district: DistrictId?
+        district: DistrictId?,
+        silo: Boolean = false
     ) {
         savedStateHandle[KEY_PAD] = pad
         savedStateHandle[KEY_DISTRICT] = district?.name
-        uiState.update { it.copy(selectedPad = pad, selectedDistrict = district, movingFromPad = null) }
-        if (pad != null || district != null) {
+        savedStateHandle[KEY_SILO] = silo
+        uiState.update {
+            it.copy(selectedPad = pad, selectedDistrict = district, isSiloSelected = silo, movingFromPad = null)
+        }
+        if (uiState.value.hasSelection) {
             hapticsPlayer.perform(HapticCue.TAP, uiState.value.gameState.settings.hapticsMuted)
         }
     }
@@ -91,6 +99,7 @@ class SceneNavigation internal constructor(
         private const val KEY_TAB = "orbit_tab"
         private const val KEY_PAD = "orbit_pad"
         private const val KEY_DISTRICT = "orbit_district"
+        private const val KEY_SILO = "orbit_silo"
 
         fun restore(
             handle: SavedStateHandle,
@@ -100,6 +109,7 @@ class SceneNavigation internal constructor(
                 selectedTab =
                     GameTab.entries.firstOrNull { it.name == handle.get<String>(KEY_TAB) } ?: GameTab.FACTORY,
                 selectedPad = handle.get<Int>(KEY_PAD),
+                isSiloSelected = handle.get<Boolean>(KEY_SILO) == true,
                 selectedDistrict =
                     handle.get<String>(KEY_DISTRICT)?.let { name -> DistrictId.entries.firstOrNull { it.name == name } }
             )

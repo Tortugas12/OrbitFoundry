@@ -4,6 +4,7 @@ import com.orbitfoundry.sim.DistrictId
 
 object OrbitTestTags {
     const val TOP_HUD = "top_hud"
+    const val POWER_METER = "power_meter"
     const val OVERDRIVE_BTN = "overdrive_btn"
     const val SUPPLY_SHUTTLE = "supply_shuttle"
     const val SUPPLY_GAIN = "supply_gain"
@@ -12,6 +13,10 @@ object OrbitTestTags {
     const val GOAL_PILL = "goal_pill"
     const val OVERVIEW_BTN = "overview_btn"
     const val THERMOMETER = "thermometer"
+    const val SILO = "silo"
+    const val SILO_PANEL = "silo_panel"
+    const val SILO_EVEN_BTN = "silo_even_btn"
+    const val SILO_LOSS_CONFIRM_BTN = "silo_loss_confirm_btn"
     const val PAD_PANEL = "pad_panel"
     const val DISTRICT_PANEL = "district_panel"
     const val PANEL_CLOSE_BTN = "panel_close_btn"
@@ -50,6 +55,10 @@ object OrbitTestTags {
     fun pad(index: Int): String = "pad_$index"
 
     fun district(id: DistrictId): String = "district_${id.name}"
+
+    fun stockChip(resourceName: String): String = "stock_$resourceName"
+
+    fun spaceSlider(resourceName: String): String = "space_$resourceName"
 
     fun buildButton(moduleName: String): String = "build_$moduleName"
 

@@ -9,8 +9,11 @@ data class Change(
 data class ActionEffect(
     val rates: Map<ResourceType, Double>,
     val powerProduced: Double,
+    val powerNeeded: Double,
     val sparePower: Change,
+    /** All the space of the common silo together. */
     val storage: Double,
+    val space: Map<ResourceType, Double>,
     val power: Change,
     val heat: Map<DistrictId, Change>,
     /** In °F, for every district the action warms or cools. */
@@ -40,12 +43,13 @@ object ActionPreview {
         val changed = after.body(bodyId)
         // A change of version is judged by how the building runs once it is open again.
         val settled =
-            if (event is SimInputEvent.ChooseEvolution) {
-                changed.copy(
-                    pads = changed.pads.map { if (it.index == event.padIndex) it.copy(refitSec = 0.0) else it }
-                )
-            } else {
-                changed
+            when (event) {
+                is SimInputEvent.ChooseEvolution ->
+                    changed.copy(
+                        pads = changed.pads.map { if (it.index == event.padIndex) it.copy(refitSec = 0.0) else it }
+                    )
+                is SiloInputEvent.ChooseVersion -> changed.copy(silo = changed.silo.copy(refitSec = 0.0))
+                else -> changed
             }
         return compare(before, state, settled, after.withBody(settled))
     }
@@ -104,7 +108,7 @@ object ActionPreview {
             product != null -> effect.rates[product] ?: 0.0
             def.powerProduced > 0.0 -> effect.powerProduced
             def.coolingProvided > 0.0 -> effect.heat[district]?.let { it.after - it.before } ?: 0.0
-            else -> effect.storage
+            else -> 0.0
         }
     }
 
@@ -135,8 +139,14 @@ object ActionPreview {
         return ActionEffect(
             rates = rates,
             powerProduced = now.powerProduced - was.powerProduced,
+            powerNeeded = now.powerDemand - was.powerDemand,
             sparePower = Change(was.sparePower, now.sparePower),
-            storage = now.storageCap - was.storageCap,
+            storage = CommonSilo.capacity(after.silo) - CommonSilo.capacity(before.silo),
+            space =
+                after.silo.known
+                    .associateWith {
+                        CommonSilo.spaceFor(after.silo, it) - CommonSilo.spaceFor(before.silo, it)
+                    }.filterValues { kotlin.math.abs(it) > EPSILON },
             power = Change(was.powerRatio, now.powerRatio),
             heat = heat,
             temperature = temperature

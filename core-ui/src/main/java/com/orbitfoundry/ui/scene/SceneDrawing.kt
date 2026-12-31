@@ -33,7 +33,8 @@ import kotlin.math.sin
 
 /** One building as it has to be drawn. */
 data class BuildingView(
-    val type: ModuleType,
+    /** Null for the common silo. */
+    val type: ModuleType?,
     val level: Int,
     val milestones: Int,
     /** The next level can be paid right now. */
@@ -68,6 +69,8 @@ data class SignTemperature(
 data class SceneView(
     /** Null marks an empty pad. */
     val buildings: List<BuildingView?>,
+    val silo: BuildingView,
+    val isSiloSelected: Boolean = false,
     val districts: List<DistrictView>,
     val selectedPad: Int? = null,
     val selectedDistrict: DistrictId? = null,
@@ -80,9 +83,17 @@ data class SceneView(
 /** Values that change from frame to frame. */
 data class SceneMotion(
     val clock: SceneClock,
-    val burstPad: Int?,
-    val burst: Float,
+    val growth: GrowthMoment? = null,
     val launch: LaunchMoment? = null
+)
+
+/** What the scene is drawn with, apart from what is in it. */
+class SceneTools(
+    /** Null until the pictures are ready. */
+    val art: SceneArt?,
+    val plan: BeltPlan,
+    val text: SceneText,
+    val tokens: OrbitColorTokens
 )
 
 class SceneText(
@@ -105,30 +116,94 @@ private const val LINE = 1.5f
 private const val STRONG_LINE = 3f
 private const val HALO_LINE = 6f
 private const val HALO_ALPHA = 0.5f
+private const val REFIT_ALPHA = 0.45f
+private const val BRIGHTEST = 0.65f
+
+/** In shares of the silo's picture: where its ring starts, and how far the ring and the badge reach. */
+private const val SILO_FOOT = 0.50f
+private const val SILO_RING = 0.47f
+private const val SILO_BADGE = 0.46f
+private const val DRONE_SIZE = 0.72f
+private const val SMALLEST_DRONE = 26f
 
 fun DrawScope.drawSceneLife(
     layout: SceneLayout,
     view: SceneView,
     motion: SceneMotion,
-    text: SceneText,
-    tokens: OrbitColorTokens
+    tools: SceneTools
 ) {
+    val tokens = tools.tokens
     if (motion.launch != null) {
         drawLaunch(motion.launch, layout, motion.clock.seconds, tokens)
     } else if (view.site != null) {
         drawSite(view.site, layout, tokens)
     }
     for (plot in layout.plots) {
-        val district = view.districts.first { it.id == plot.id }
-        drawDistrictFrame(plot, district, view.selectedDistrict == plot.id, tokens)
-        if (district.isOpen) {
-            for (pad in plot.padIndices) drawPad(pad, layout, view, motion, text, tokens)
+        drawDistrictFrame(plot, view.districts.first { it.id == plot.id }, view.selectedDistrict == plot.id, tokens)
+    }
+    tools.art?.let { drawBelts(tools.plan, layout, it, motion.clock, view.selectedPad, tokens) }
+    val behind = layout.plotsBehindSilo
+    drawPads(behind, layout, view, motion, tools)
+    drawSilo(layout, view, motion, tools)
+    drawPads(layout.plots - behind.toSet(), layout, view, motion, tools)
+    drawBuildersAtWork(layout, motion.growth, tools.art)
+    // Last, so that nothing stands in front of a name.
+    for (plot in layout.plots) drawSign(plot, view.districts.first { it.id == plot.id }, tools.text, tokens)
+}
+
+private fun DrawScope.drawPads(
+    plots: List<DistrictPlot>,
+    layout: SceneLayout,
+    view: SceneView,
+    motion: SceneMotion,
+    tools: SceneTools
+) {
+    for (plot in plots) {
+        if (view.districts.first { it.id == plot.id }.isOpen) {
+            for (pad in plot.padIndices) drawPad(pad, layout, view, motion, tools)
         }
     }
-    drawGoods(layout, view, motion.clock, tokens)
-    // Last, so that nothing flies in front of a name.
-    for (plot in layout.plots) drawSign(plot, view.districts.first { it.id == plot.id }, text, tokens)
 }
+
+private fun DrawScope.drawSilo(
+    layout: SceneLayout,
+    view: SceneView,
+    motion: SceneMotion,
+    tools: SceneTools
+) {
+    val growth = motion.growth?.takeIf { it.pad == null }
+    val area = layout.silo
+    val swelling = 1f + 0.08f * sin((growth?.burst ?: 0f) * PI).toFloat()
+    val side = area.width * swelling
+    val frame = Rect(Offset(area.center.x - side / 2f, area.bottom - side), Size(side, side))
+    val foot = Offset(area.center.x, area.bottom - area.height * SILO_FOOT)
+    if (view.isSiloSelected) drawSelection(foot, area.width * SILO_RING, tools.tokens)
+    drawSprite(tools.art?.silo, frame, growth.flash(), if (view.silo.isRefitting) REFIT_ALPHA else 1f)
+    val badgeReach = area.width * SILO_BADGE
+    drawLevelPlate(area.bottomCenter, view.silo, tools.text, tools.tokens)
+    drawVersionBadge(foot, badgeReach, view.silo, motion.clock.seconds, tools.tokens)
+}
+
+private fun DrawScope.drawBuildersAtWork(
+    layout: SceneLayout,
+    growth: GrowthMoment?,
+    art: SceneArt?
+) {
+    if (growth == null || art == null) return
+    val radius = layout.padRadius
+    val frame =
+        if (growth.pad == null) {
+            layout.silo
+        } else {
+            val side = radius * SPRITE_SIDE
+            val center = layout.padCenters[growth.pad]
+            Rect(Offset(center.x - side / 2f, center.y + radius * SceneGeometry.DROP - side), Size(side, side))
+        }
+    drawBuilders(art.drone, frame, maxOf(radius * DRONE_SIZE, SMALLEST_DRONE), growth.seconds)
+}
+
+/** Lights a building up for a moment after it has grown. */
+private fun GrowthMoment?.flash(): Float = if (this == null) 0f else BRIGHTEST * (1f - burst)
 
 private fun DrawScope.drawDistrictFrame(
     plot: DistrictPlot,
@@ -164,8 +239,9 @@ private fun DrawScope.drawSign(
     val gap = 6f
     val gauge = if (degrees == null) 0f else barWidth + degrees.size.width + gap * 2f
     val height = label.size.height + 4f
-    val origin = Offset(plot.sign.x, plot.sign.y - height / 2f)
     val board = Size(label.size.width + padding * 2f + markSpace + gauge, height)
+    val left = if (plot.signEndsHere) plot.sign.x - board.width else plot.sign.x
+    val origin = Offset(left, plot.sign.y - height / 2f)
     val alert = district.isOpen && hasMark
     val rim = if (alert) colorForStatus(district.status, tokens) else tokens.border
     val corner = CornerRadius(height / 2f)
@@ -181,10 +257,10 @@ private fun DrawScope.drawSign(
     val color = if (district.isOpen) tokens.onSurface else tokens.onSurfaceMuted
     val name = Offset(origin.x + padding + markSpace, origin.y + 2f)
     drawText(label, color, name)
-    if (degrees != null && district.temperature != null) {
-        val left = name.x + label.size.width + gap
+    if (degrees != null) {
+        val start = name.x + label.size.width + gap
         val inset = height * 0.32f
-        val bar = Rect(left, origin.y + inset, left + barWidth, origin.y + height - inset)
+        val bar = Rect(start, origin.y + inset, start + barWidth, origin.y + height - inset)
         drawSignGauge(bar, district.temperature.reading, tokens)
         drawText(degrees, color, Offset(bar.right + gap, name.y))
     }
@@ -222,9 +298,9 @@ private fun DrawScope.drawPad(
     layout: SceneLayout,
     view: SceneView,
     motion: SceneMotion,
-    text: SceneText,
-    tokens: OrbitColorTokens
+    tools: SceneTools
 ) {
+    val tokens = tools.tokens
     val center = layout.padCenters[index]
     val radius = layout.padRadius
     val building = view.buildings.getOrNull(index)
@@ -237,19 +313,18 @@ private fun DrawScope.drawPad(
     val shadowAlpha = 0.28f
     val ground = center + Offset(-base.width / 2f, radius * 0.02f)
     drawOval(Color.Black.copy(alpha = shadowAlpha), ground, base)
-    val burst = if (motion.burstPad == index) motion.burst else 0f
+    val growing = motion.growth?.takeIf { it.pad == index }
+    val burst = growing?.burst ?: 0f
     // Three clear steps in size on the way to the top.
     val growth = 0.88f + 0.04f * building.milestones + 0.12f * sin(burst * PI).toFloat()
     // Under the building, so it stands inside the ring.
     if (selected) drawSelection(center, radius, tokens)
     val side = radius * SPRITE_SIDE * growth
     val frame = Rect(Offset(center.x - side / 2f, center.y + radius * SceneGeometry.DROP - side), Size(side, side))
-    val flash = if (burst > 0f) 0.65f * (1f - burst) else 0f
-    val strength = if (building.isRefitting) 0.45f else 1f
-    building.sprite?.let { drawSprite(it, frame, flash, strength) }
+    drawSprite(building.sprite, frame, growing.flash(), if (building.isRefitting) REFIT_ALPHA else 1f)
     if (building.isAnimated && motion.clock.isMoving) drawWork(building, WorkMoment(index, motion.clock), frame)
     if (burst > 0f && burst < 1f) drawSparks(center, radius, burst, tokens)
-    drawLevelPlate(center, radius, building, text, tokens)
+    drawLevelPlate(center + Offset(0f, radius * SceneGeometry.DROP), building, tools.text, tokens)
     drawVersionBadge(center, radius, building, motion.clock.seconds, tokens)
 }
 
@@ -276,11 +351,12 @@ private fun DrawScope.drawEmptyPad(
 
 /** [flash] lights the building up for a moment after it has grown. */
 private fun DrawScope.drawSprite(
-    sprite: ImageBitmap,
+    sprite: ImageBitmap?,
     frame: Rect,
     flash: Float,
     strength: Float
 ) {
+    if (sprite == null) return
     val fit = frame.width / maxOf(sprite.width, sprite.height)
     withTransform({
         translate(frame.left, frame.top)
@@ -304,8 +380,7 @@ private fun DrawScope.drawSelection(
 
 /** The level, with one dot for each milestone passed. The plate lights up when the next level can be paid. */
 private fun DrawScope.drawLevelPlate(
-    center: Offset,
-    radius: Float,
+    foot: Offset,
     building: BuildingView,
     text: SceneText,
     tokens: OrbitColorTokens
@@ -315,7 +390,7 @@ private fun DrawScope.drawLevelPlate(
     val sidePadding = 6f
     val dots = building.milestones * dot * 3f
     val plate = Size(label.size.width + dots + 12f, label.size.height + 1f)
-    val origin = Offset(center.x - plate.width / 2f, center.y + radius * SceneGeometry.DROP - plate.height)
+    val origin = Offset(foot.x - plate.width / 2f, foot.y - plate.height)
     val corner = CornerRadius(plate.height / 2f)
     val rim = if (building.affordable) tokens.primaryAccent else tokens.border
     drawRoundRect(tokens.surface.copy(alpha = 0.92f), origin, plate, corner)

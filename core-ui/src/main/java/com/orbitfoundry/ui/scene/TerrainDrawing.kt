@@ -9,7 +9,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
@@ -36,7 +35,8 @@ private class Palette(
     val groundBottom: Color,
     val plantDark: Color,
     val plantLight: Color,
-    val road: Color
+    /** Trodden ground around the silo. */
+    val floor: Color
 )
 
 private val EARTH_PALETTE =
@@ -48,7 +48,7 @@ private val EARTH_PALETTE =
         groundBottom = Color(0xFF4E8A4C),
         plantDark = Color(0xFF2F6B43),
         plantLight = Color(0xFF5FA85A),
-        road = Color(0xFFD9C9A3)
+        floor = Color(0xFFD9C9A3)
     )
 
 private val MOON_PALETTE =
@@ -60,7 +60,7 @@ private val MOON_PALETTE =
         groundBottom = Color(0xFF7E889C),
         plantDark = Color(0xFF5C6579),
         plantLight = Color(0xFF9CA6B8),
-        road = Color(0xFFD5DAE4)
+        floor = Color(0xFFD5DAE4)
     )
 
 /** Each district has its own ground, so it can be recognized without reading its sign. */
@@ -98,6 +98,7 @@ private const val PLANT_SEED = 40127L
 private const val PLANTS_BETWEEN = 34
 private const val PLANTS_PER_CLOSED_PLOT = 14
 private const val TERRACES = 3
+private const val SILO_FOOT = 0.35f
 
 /** Everything that stands still: sky, hills, roads and the ground of each district. */
 fun DrawScope.drawTerrain(
@@ -122,8 +123,9 @@ fun DrawScope.drawTerrain(
         topLeft = ground.topLeft,
         size = ground.size
     )
-    drawRoads(layout, tone.of(palette.road))
     drawPlants(ground, PLANTS_BETWEEN, PLANT_SEED, palette, tone, layout)
+    val silo = layout.silo
+    drawFloor(Offset(silo.center.x, silo.bottom - silo.height * SILO_FOOT), silo.width / 2f, tone.of(palette.floor))
     for (plot in layout.plots) {
         val open = plot.id in openDistricts
         drawPlot(plot, open, palette, tone, layout)
@@ -197,22 +199,6 @@ private fun DrawScope.drawRidge(
             close()
         }
     drawPath(path, color)
-}
-
-/** One road from front to back that passes every district. */
-private fun DrawScope.drawRoads(
-    layout: SceneLayout,
-    color: Color
-) {
-    val stops = layout.plots.map { it.bounds.center }
-    val path =
-        Path().apply {
-            moveTo(layout.size.width / 2f, layout.size.height)
-            for (stop in stops.reversed()) lineTo(stop.x, stop.y)
-        }
-    val width = layout.padRadius * 0.5f
-    val alpha = 0.55f
-    drawPath(path, color.copy(alpha = alpha), style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round))
 }
 
 /**

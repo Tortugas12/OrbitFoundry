@@ -40,6 +40,17 @@ class PacingTest {
     }
 
     @Test
+    fun `whatever the shuttles bring, everybody sees the third district in a first long evening`() {
+        for (style in PlayStyle.entries) {
+            for (seed in 1L..12L) {
+                val player = CasualPlayer(style, sessionsPerDay = 1, seed = seed).also { it.play(days = 1) }
+                val minute = player.playMinuteOf[DistrictId.EARTH_POWER_RIDGE.name]
+                assertTrue("$style with seed $seed: $minute", minute != null && minute in 25..120)
+            }
+        }
+    }
+
+    @Test
     fun `something new happens at least every 45 minutes of play until the spaceport`() {
         for (run in runs) {
             val spaceport = checkNotNull(run.player.playMinuteOf[DistrictId.EARTH_SPACEPORT.name])

@@ -44,6 +44,18 @@ sealed interface SimInputEvent {
     data class UpdateSettings(val settings: SettingsState) : SimInputEvent
 }
 
+/** Everything the player can do with the common silo. */
+sealed interface SiloInputEvent : SimInputEvent {
+    val bodyId: BodyId
+
+    data class Upgrade(override val bodyId: BodyId) : SiloInputEvent
+
+    data class ChooseVersion(override val bodyId: BodyId, val option: EvolutionOption) : SiloInputEvent
+
+    /** Splits the space anew. Has to name every resource the silo knows, and may leave some space unused. */
+    data class AssignSpace(override val bodyId: BodyId, val shares: Map<ResourceType, Double>) : SiloInputEvent
+}
+
 sealed interface SimEmittedEvent {
     data class ActionRejected(val reason: RejectionReason) : SimEmittedEvent
 
@@ -65,6 +77,13 @@ sealed interface SimEmittedEvent {
     data class ModuleSwapped(val bodyId: BodyId, val padIndex: Int, val newModuleType: ModuleType) : SimEmittedEvent
 
     data class ModuleMoved(val bodyId: BodyId, val fromPad: Int, val toPad: Int) : SimEmittedEvent
+
+    data class SiloUpgraded(val bodyId: BodyId, val newLevel: Int) : SimEmittedEvent
+
+    data class SiloVersionChosen(val bodyId: BodyId, val option: EvolutionOption) : SimEmittedEvent
+
+    /** [lost] is what no longer fitted. */
+    data class SpaceAssigned(val bodyId: BodyId, val lost: Map<ResourceType, Double>) : SimEmittedEvent
 
     data class DistrictOpened(val districtId: DistrictId) : SimEmittedEvent
 

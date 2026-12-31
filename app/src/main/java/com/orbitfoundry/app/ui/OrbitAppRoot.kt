@@ -66,6 +66,7 @@ import com.orbitfoundry.platform.persistence.SaveWriteResult
 import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.DistrictId
 import com.orbitfoundry.sim.Districts
+import com.orbitfoundry.sim.SiloInputEvent
 import com.orbitfoundry.sim.SimInputEvent
 import com.orbitfoundry.ui.scene.rememberBuildingSprites
 import com.orbitfoundry.ui.theme.LocalOrbitColors
@@ -174,6 +175,7 @@ private fun AdaptiveGameScaffold(
                     stage = stage,
                     onTriggerOverdrive = { pushSelectedDistrict(viewModel) },
                     onOpenSettings = { viewModel.openOverlay(ActiveOverlay.SETTINGS) },
+                    onOpenSilo = { openSilo(viewModel) },
                     tabs = { GameTabs(uiState.gameState, uiState.tab, viewModel.navigation::selectTab) }
                 )
                 val area = Modifier.weight(1f).fillMaxWidth()
@@ -233,7 +235,13 @@ private fun GameArea(
                 bodyId = bodyId,
                 view = rememberSceneView(uiState, sprites),
                 labels = sceneLabels(state, state.body(bodyId)),
-                focus = SceneFocus(uiState.focusDistrict(), uiState.overviewRequests, TOP_STRIP * scale),
+                focus =
+                    SceneFocus(
+                        uiState.focusDistrict(),
+                        uiState.isSiloSelected,
+                        uiState.overviewRequests,
+                        TOP_STRIP * scale
+                    ),
                 covered = covered,
                 displayScale = scale,
                 launch = uiState.launch,
@@ -276,13 +284,22 @@ private fun GameArea(
 private fun OrbitUiState.focusDistrict(): DistrictId? =
     selectedDistrict ?: selectedPad?.let { Districts.districtOf(selectedBody, it) }
 
+private fun openSilo(viewModel: OrbitViewModel) {
+    viewModel.navigation.selectTab(GameTab.FACTORY)
+    viewModel.navigation.selectSilo()
+}
+
 private fun sceneActions(
     viewModel: OrbitViewModel,
     bodyId: BodyId
 ) = SceneActions(
     onPad = viewModel.navigation::selectPad,
     onDistrict = viewModel.navigation::selectDistrict,
-    onQuickUpgrade = { viewModel.dispatch(SimInputEvent.UpgradeModule(bodyId, it)) },
+    onSilo = viewModel.navigation::selectSilo,
+    onQuickUpgrade = { pad ->
+        val upgrade = if (pad == null) SiloInputEvent.Upgrade(bodyId) else SimInputEvent.UpgradeModule(bodyId, pad)
+        viewModel.dispatch(upgrade)
+    },
     onSky = {
         viewModel.navigation.clearSelection()
         viewModel.navigation.showOverview()
@@ -336,6 +353,7 @@ private fun SceneOverlays(
                     when (val target = PillLogic.target(body, topic)) {
                         is PillTarget.AtPad -> viewModel.navigation.selectPad(target.padIndex)
                         is PillTarget.AtDistrict -> viewModel.navigation.selectDistrict(target.district)
+                        PillTarget.InSilo -> viewModel.navigation.selectSilo()
                         PillTarget.InResearch -> viewModel.navigation.selectTab(GameTab.RESEARCH)
                         null -> Unit
                     }
@@ -418,6 +436,8 @@ private fun SelectionPanel(
                 onOverdrive = { viewModel.dispatch(SimInputEvent.TriggerOverdrive(district)) },
                 onClose = viewModel.navigation::clearSelection
             )
+        } else {
+            SiloPanel(state, body, viewModel::dispatch, viewModel.navigation::clearSelection)
         }
     }
 }

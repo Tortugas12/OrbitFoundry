@@ -8,8 +8,11 @@ sealed interface Problem {
 
     data class MissingInput(val consumer: ModuleType, val resource: ResourceType) : Problem
 
-    /** The next upgrade costs more than the storage can hold. */
-    data class StorageTooSmall(val type: ModuleType, val resource: ResourceType) : Problem
+    /** Something makes it, but the common silo has no space for it. */
+    data class NoSpace(val resource: ResourceType) : Problem
+
+    /** Something the player could buy next takes more of it than there is space for. */
+    data class StorageTooSmall(val resource: ResourceType, val needed: Double) : Problem
 }
 
 /** A problem with a fix that the rules allow right now. The player may still have to save up for it. */
@@ -22,6 +25,7 @@ data class Advice(
 object BottleneckAdvisor {
     private const val SHORTAGE_BUFFER_SEC = 30.0
     private const val MIN_IMPROVEMENT = 1e-6
+    private const val LATER_SPACE = 0.001
 
     fun advise(
         body: BodyState,
@@ -39,13 +43,15 @@ object BottleneckAdvisor {
         state: GameState
     ): Problem? {
         if (!body.unlocked) return null
+        // Quick and free to fix, and everything further down the chain waits for it.
+        noSpace(body)?.let { return it }
         val calm = withoutPush(state)
         val budget = ThrottleCalculator.computeBodyBudget(body, calm)
         val hottest = budget.districts.values.filter { it.isHot }.minByOrNull { it.thermalRatio }
         return when {
             budget.powerRatio < 1.0 && budget.powerRatio <= (hottest?.thermalRatio ?: 1.0) -> Problem.LowPower
             hottest != null -> Problem.Overheating(hottest.id)
-            else -> missingInput(body, calm, budget) ?: storageTooSmall(body, budget)
+            else -> missingInput(body, calm) ?: storageTooSmall(body, calm)
         }
     }
 
@@ -68,7 +74,7 @@ object BottleneckAdvisor {
         problem: Problem
     ): SimInputEvent? {
         val fixes =
-            candidates(body, problem).mapNotNull { action ->
+            candidates(body, state, problem).mapNotNull { action ->
                 val gain = ActionPreview.of(state, body.id, action)?.let { improvement(it, problem) } ?: 0.0
                 if (gain <= MIN_IMPROVEMENT) {
                     null
@@ -88,6 +94,7 @@ object BottleneckAdvisor {
 
     private fun candidates(
         body: BodyState,
+        state: GameState,
         problem: Problem
     ): List<SimInputEvent> =
         when (problem) {
@@ -99,9 +106,20 @@ object BottleneckAdvisor {
             }
             is Problem.MissingInput ->
                 Catalog.producerOf(problem.resource)?.let { addOrRaise(body, it, body.freePads(), false) }.orEmpty()
-            is Problem.StorageTooSmall ->
-                addOrRaise(body, ModuleType.CARGO_SILO, body.freePads(), swaps = false)
+            is Problem.NoSpace -> {
+                val fairShare = CommonSilo.capacity(body.silo) / body.silo.shares.size
+                roomier(body, state, problem.resource, fairShare)
+            }
+            is Problem.StorageTooSmall -> roomier(body, state, problem.resource, problem.needed)
         }
+
+    private fun roomier(
+        body: BodyState,
+        state: GameState,
+        resource: ResourceType,
+        wanted: Double
+    ): List<SimInputEvent> =
+        listOfNotNull(StoragePlanner.makeRoom(body, state, resource, wanted), SiloInputEvent.Upgrade(body.id))
 
     private fun addOrRaise(
         body: BodyState,
@@ -145,7 +163,10 @@ object BottleneckAdvisor {
                 lift(effect.heat[problem.district], others + listOfNotNull(effect.power))
             }
             is Problem.MissingInput -> effect.rates[problem.resource] ?: 0.0
-            is Problem.StorageTooSmall -> effect.storage
+            // A bigger silo gives a resource without any space nothing yet, but then others can spare some. It only
+            // comes up when they can't now, so it counts for less than the smallest split worth making.
+            is Problem.NoSpace -> (effect.space[problem.resource] ?: 0.0) + effect.storage * LATER_SPACE
+            is Problem.StorageTooSmall -> effect.space[problem.resource] ?: 0.0
         }
     }
 
@@ -175,30 +196,32 @@ object BottleneckAdvisor {
     /** Walks the chain from raw materials up, so it names the first broken stage and not everything after it. */
     private fun missingInput(
         body: BodyState,
-        state: GameState,
-        budget: BodyBudget
+        state: GameState
     ): Problem.MissingInput? {
         val rates = BodyProductionStep.computeNetRatesPerSec(body, state)
         val installed = BodyProductionStep.stageOrder.filter { type -> body.pads.any { it.activeType == type } }
         return installed.firstNotNullOfOrNull { consumer ->
             Catalog.moduleDef(consumer).inputsPerSec.entries
                 .firstOrNull { (resource, perSec) ->
-                    val reserve = BuilderReserve.target(body, resource, budget.storageCap)
+                    val reserve = BuilderReserve.target(body, resource)
                     val short = body.stock(resource) <= reserve + perSec * SHORTAGE_BUFFER_SEC
                     short && (rates[resource] ?: 0.0) < 0.0
                 }?.let { Problem.MissingInput(consumer, it.key) }
         }
     }
 
+    private fun noSpace(body: BodyState): Problem.NoSpace? =
+        body.builtPads().firstNotNullOfOrNull { pad ->
+            pad.activeType?.let { Catalog.moduleDef(it).outputsPerSec.keys }.orEmpty()
+                .firstOrNull { CommonSilo.spaceFor(body.silo, it) <= 0.0 }
+                ?.let { Problem.NoSpace(it) }
+        }
+
     private fun storageTooSmall(
         body: BodyState,
-        budget: BodyBudget
+        state: GameState
     ): Problem.StorageTooSmall? =
-        body.builtPads().filter { it.level < Catalog.MAX_LEVEL }.firstNotNullOfOrNull { pad ->
-            pad.activeType?.let { type ->
-                Catalog.moduleCostForLevel(type, pad.level + 1).entries
-                    .firstOrNull { (_, needed) -> needed > budget.storageCap }
-                    ?.let { Problem.StorageTooSmall(type, it.key) }
-            }
-        }
+        StoragePlanner.needs(body, state).entries
+            .firstOrNull { (resource, needed) -> needed > CommonSilo.spaceFor(body.silo, resource) }
+            ?.let { Problem.StorageTooSmall(it.key, it.value) }
 }

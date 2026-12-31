@@ -1,0 +1,38 @@
+package com.orbitfoundry.ui.theme
+
+import androidx.annotation.DrawableRes
+import androidx.compose.ui.graphics.Color
+import com.orbitfoundry.sim.ResourceType
+import com.orbitfoundry.ui.R
+
+private val copperOrange = Color(0xFFE07A3C)
+private val steelBlue = Color(0xFF6E9BD1)
+private val limeGreen = Color(0xFF8BD13F)
+private val pearlWhite = Color(0xFFF1EDE4)
+private val hotPink = Color(0xFFFF4FA3)
+private val violet = Color(0xFFA06BFF)
+
+/** The color of power, wherever it shows. */
+val PowerYellow = Color(0xFFFFD23F)
+
+/** The same in every theme and everywhere in the game, so that a glance is enough. The pictures differ in shape too. */
+fun resourceColor(resource: ResourceType): Color =
+    when (resource) {
+        ResourceType.ORE -> copperOrange
+        ResourceType.ALLOYS -> steelBlue
+        ResourceType.COMPONENTS -> limeGreen
+        ResourceType.HULLS -> pearlWhite
+        ResourceType.FUEL -> hotPink
+        ResourceType.HELIUM3 -> violet
+    }
+
+@DrawableRes
+fun resourcePicture(resource: ResourceType): Int =
+    when (resource) {
+        ResourceType.ORE -> R.drawable.res_ore
+        ResourceType.ALLOYS -> R.drawable.res_alloys
+        ResourceType.COMPONENTS -> R.drawable.res_components
+        ResourceType.HULLS -> R.drawable.res_hulls
+        ResourceType.FUEL -> R.drawable.res_fuel
+        ResourceType.HELIUM3 -> R.drawable.res_helium3
+    }

@@ -141,7 +141,7 @@ class SimulationRulesTest {
     @Test
     fun `cargo waits for room and is never lost`() {
         val base = TestStates.populated()
-        val cap = ThrottleCalculator.effectiveStorageCap(base.body(BodyId.MOON))
+        val cap = CommonSilo.spaceFor(base.body(BodyId.MOON).silo, ResourceType.ALLOYS)
         val fullMoon = base.body(BodyId.MOON).copy(stockpiles = mapOf(ResourceType.ALLOYS to cap))
         val quietEarth =
             base.body(BodyId.EARTH).let { earth ->

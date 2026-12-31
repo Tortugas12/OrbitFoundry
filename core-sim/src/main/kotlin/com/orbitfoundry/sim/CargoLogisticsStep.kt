@@ -36,7 +36,7 @@ object CargoLogisticsStep {
     ): Boolean {
         val target = bodies.getValue((shuttle.destination as RouteDestination.BodyTarget).bodyId)
         val total = target.stock(shuttle.resource) + shuttle.amount
-        val fits = target.unlocked && total <= ThrottleCalculator.effectiveStorageCap(target)
+        val fits = target.unlocked && total <= CommonSilo.spaceFor(target.silo, shuttle.resource)
         if (fits) bodies[target.id] = target.copy(stockpiles = target.stockpiles + (shuttle.resource to total))
         return fits
     }

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -65,7 +66,9 @@ import com.orbitfoundry.ui.canvas.rememberSceneClock
 import com.orbitfoundry.ui.scene.ShuttleFlight
 import com.orbitfoundry.ui.scene.drawCrate
 import com.orbitfoundry.ui.scene.drawShuttle
+import com.orbitfoundry.ui.scene.shuttlePicture
 import com.orbitfoundry.ui.theme.LocalOrbitColors
+import com.orbitfoundry.ui.theme.resourceColor
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -93,6 +96,7 @@ internal fun SupplyShuttleLayer(
     val latestCatch by rememberUpdatedState(onCatch)
     val latestArea by rememberUpdatedState(area)
     val label = stringResource(supplyKindRes(flight.kind))
+    val picture = shuttlePicture(flight.kind)
     val interactions = remember { MutableInteractionSource() }
     val focused by interactions.collectIsFocusedAsState()
     // A shuttle that was already under way when the game was opened goes on from where it was.
@@ -135,7 +139,7 @@ internal fun SupplyShuttleLayer(
                 }.focusable(interactionSource = interactions)
                 .then(if (focused) Modifier.border(3.dp, tokens.primaryAccent, CircleShape) else Modifier)
     ) {
-        drawShuttle(flight.kind, pose(), clock.seconds)
+        drawShuttle(flight.kind, picture, pose(), clock.seconds)
     }
 }
 
@@ -253,12 +257,12 @@ private fun GainLabel(
                 .testTag(OrbitTestTags.SUPPLY_GAIN)
                 .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
                 .background(tokens.surface, shape)
-                .border(2.dp, tokens.primaryAccent, shape)
+                .border(2.dp, resourceColor(resource), shape)
                 .padding(horizontal = padding, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        ResourceIcon(resource, tokens.primaryAccent)
+        ResourceIcon(resource, size = 26.dp)
         Text(text = text, style = MaterialTheme.typography.titleMedium, color = tokens.onSurface)
     }
 }

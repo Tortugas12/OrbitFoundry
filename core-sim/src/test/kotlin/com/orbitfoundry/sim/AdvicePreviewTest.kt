@@ -46,7 +46,12 @@ class AdvicePreviewTest {
                 assertEquals("$action $resource", real, effect.rates[resource] ?: 0.0, delta)
             }
             assertEquals("$action", newBudget.powerRatio, effect.power.after, delta)
-            assertEquals("$action", newBudget.storageCap - oldBudget.storageCap, effect.storage, delta)
+            val more = CommonSilo.capacity(after.silo) - CommonSilo.capacity(before.silo)
+            assertEquals("$action", more, effect.storage, delta)
+            for (resource in ResourceType.entries) {
+                val space = CommonSilo.spaceFor(after.silo, resource) - CommonSilo.spaceFor(before.silo, resource)
+                assertEquals("$action $resource", space, effect.space[resource] ?: 0.0, delta)
+            }
             assertEquals("$action", newBudget.sparePower, effect.sparePower.after, delta)
             for (id in newBudget.districts.keys) {
                 val shown = effect.temperature[id]?.after ?: oldBudget.districts.getValue(id).temperature
@@ -75,8 +80,7 @@ class AdvicePreviewTest {
                 ModuleType.ALLOY_SMELTER,
                 ModuleType.COMPONENT_FAB,
                 ModuleType.HULL_SHIPYARD,
-                ModuleType.RADIATOR_FIN,
-                ModuleType.CARGO_SILO
+                ModuleType.RADIATOR_FIN
             )
         var rng = 99L
         var checked = 0

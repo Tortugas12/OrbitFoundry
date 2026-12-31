@@ -24,13 +24,19 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.orbitfoundry.app.R
 import com.orbitfoundry.sim.ActionProcessor
+import com.orbitfoundry.sim.BodyBudget
 import com.orbitfoundry.sim.BodyId
+import com.orbitfoundry.sim.Districts
 import com.orbitfoundry.sim.GameState
 import com.orbitfoundry.sim.ModuleType
+import com.orbitfoundry.sim.NumberFormatter
 import com.orbitfoundry.sim.ResourceType
+import com.orbitfoundry.sim.ThrottleCalculator
 import com.orbitfoundry.ui.components.Thermometer
 import com.orbitfoundry.ui.components.ThermometerReading
 import com.orbitfoundry.ui.scene.BuildingSprites
@@ -47,7 +53,19 @@ internal fun BuildMenu(
     val options = remember(state, padIndex, suggested) { buildOptions(state, bodyId, padIndex, suggested) }
     val pool = ActionProcessor.addMaps(state.body(bodyId).stockpiles, state.body(bodyId).pads[padIndex].investedCost)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (option in options) BuildRow(option, pool, state, bodyId, onPick)
+        val (fitting, others) = options.partition { it.fits }
+        val budget = remember(state, bodyId) { ThrottleCalculator.computeBodyBudget(state.body(bodyId), state) }
+        for ((group, title) in listOf(fitting to R.string.build_best_here, others to R.string.build_others)) {
+            if (group.isEmpty()) continue
+            val share = NumberFormatter.formatPercent(Districts.FIT_BONUS)
+            Text(
+                text = stringResource(title, share),
+                style = MaterialTheme.typography.labelLarge,
+                color = LocalOrbitColors.current.onSurfaceMuted,
+                modifier = Modifier.semantics { heading() }
+            )
+            for (option in group) BuildRow(option, pool, state, budget, onPick)
+        }
     }
 }
 
@@ -57,7 +75,7 @@ private fun BuildRow(
     option: BuildOption,
     pool: Map<ResourceType, Double>,
     state: GameState,
-    bodyId: BodyId,
+    budget: BodyBudget,
     onPick: (ModuleType) -> Unit
 ) {
     val tokens = LocalOrbitColors.current
@@ -77,7 +95,7 @@ private fun BuildRow(
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Image(
-            painter = painterResource(BuildingSprites.resIdFor(bodyId, option.type)),
+            painter = painterResource(BuildingSprites.resIdFor(budget.bodyId, option.type)),
             contentDescription = null,
             alpha = spriteAlpha,
             modifier = Modifier.size(52.dp)
@@ -93,7 +111,6 @@ private fun BuildRow(
                     color = tokens.onSurface
                 )
                 if (option.isSuggested) Tag(stringResource(R.string.tag_suggested), tokens.primaryAccent)
-                if (option.fits) Tag(fitText(), tokens.balanced)
             }
             Text(
                 text = stringResource(moduleDescRes(option.type)),
@@ -102,9 +119,10 @@ private fun BuildRow(
             )
             option.effect?.let { effect ->
                 EffectSummary(effectLines(effect, state.settings))
+                PowerPreview(budget, effect)
                 for (change in effect.temperature.values) {
                     if (shownDegrees(change, state.settings.temperatureUnit) == 0L) continue
-                    Thermometer(ThermometerReading.of(bodyId, change.before, change.after), isSlim = true)
+                    Thermometer(ThermometerReading.of(budget.bodyId, change.before, change.after), isSlim = true)
                 }
             }
             BuildPrice(price)

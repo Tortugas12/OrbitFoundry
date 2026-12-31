@@ -69,7 +69,7 @@ class SupplyShuttleTest {
     fun `a full store takes only what fits`() {
         val state = TestStates.populated()
         val earth = state.body(BodyId.EARTH)
-        val cap = ThrottleCalculator.effectiveStorageCap(earth)
+        val cap = CommonSilo.spaceFor(earth.silo, ResourceType.ORE)
         val full = state.withBody(earth.copy(stockpiles = ResourceType.entries.associateWith { cap }))
         val result = TestStates.send(flying(SupplyKind.GOLDEN, full), SimInputEvent.CatchSupplyShuttle)
         assertTrue(result.emittedEvents.filterIsInstance<SimEmittedEvent.SupplyCaught>().single().wasCapped)

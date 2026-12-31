@@ -23,7 +23,6 @@ data class BodyBudget(
     val powerRatio: Double,
     val powerThrottle: Double,
     val districts: Map<DistrictId, DistrictBudget>,
-    val storageCap: Double,
     val statusHealth: StatusHealth
 ) {
     /** What is left over. Negative when the planet needs more than it makes. */
@@ -55,17 +54,6 @@ object ThrottleCalculator {
     fun computeSoftThrottleFromRatio(ratio: Double): Double =
         if (ratio.isNaN()) THROTTLE_MIN_FLOOR else ratio.coerceIn(THROTTLE_MIN_FLOOR, 1.0)
 
-    fun effectiveStorageCap(body: BodyState): Double =
-        Catalog.BASE_STORAGE_CAP +
-            body.builtPads().sumOf { pad ->
-                val bonus = Evolutions.workingDef(pad)?.storageBonus ?: 0.0
-                if (bonus > 0.0) {
-                    bonus * Catalog.outputScale(pad.level) * DistrictLinks.outputMultiplier(body, pad.index)
-                } else {
-                    0.0
-                }
-            }
-
     fun computeBodyBudget(
         body: BodyState,
         state: GameState
@@ -90,7 +78,6 @@ object ThrottleCalculator {
             powerRatio = powerRatio,
             powerThrottle = computeSoftThrottleFromRatio(powerRatio),
             districts = districts,
-            storageCap = effectiveStorageCap(body),
             statusHealth =
                 resolveStatusHealth(
                     lowPower = powerRatio < 1.0,

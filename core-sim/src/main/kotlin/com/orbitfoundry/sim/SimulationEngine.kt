@@ -23,7 +23,8 @@ object SimulationEngine {
             unlocked = isEarth,
             openDistricts = setOf(Districts.firstOf(id)),
             pads = List(Districts.padCount(id)) { if (isEarth && it == 0) firstSolar else Pad(it) },
-            stockpiles = if (isEarth) startingStock else emptyMap()
+            stockpiles = if (isEarth) startingStock else emptyMap(),
+            silo = CommonSilo.start
         )
     }
 

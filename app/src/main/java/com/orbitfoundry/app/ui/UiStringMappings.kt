@@ -57,7 +57,6 @@ fun moduleNameRes(type: ModuleType): Int =
         ModuleType.FUEL_REFINERY -> R.string.mod_fuel_refinery
         ModuleType.SOLAR_ARRAY -> R.string.mod_solar_array
         ModuleType.RADIATOR_FIN -> R.string.mod_radiator_fin
-        ModuleType.CARGO_SILO -> R.string.mod_cargo_silo
         ModuleType.LAUNCH_PAD -> R.string.mod_launch_pad
     }
 
@@ -71,7 +70,6 @@ fun moduleDescRes(type: ModuleType): Int =
         ModuleType.FUEL_REFINERY -> R.string.mod_fuel_refinery_desc
         ModuleType.SOLAR_ARRAY -> R.string.mod_solar_array_desc
         ModuleType.RADIATOR_FIN -> R.string.mod_radiator_fin_desc
-        ModuleType.CARGO_SILO -> R.string.mod_cargo_silo_desc
         ModuleType.LAUNCH_PAD -> R.string.mod_launch_pad_desc
     }
 

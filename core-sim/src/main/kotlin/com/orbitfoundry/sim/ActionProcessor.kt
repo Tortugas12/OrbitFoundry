@@ -42,6 +42,7 @@ object ActionProcessor {
             is SimInputEvent.ChooseEvolution ->
                 state.body(event.bodyId).pads.getOrNull(event.padIndex)?.activeType
                     ?.let { Evolutions.fee(it, event.tier) }.orEmpty()
+            is SiloInputEvent -> SiloActions.costOf(event, state.body(event.bodyId).silo)
             else -> emptyMap()
         }
 
@@ -96,7 +97,11 @@ object ActionProcessor {
         if (rejection != null) return Outcome.Rejected(rejection)
         val built = Pad(event.padIndex, event.moduleType, level = 1, investedCost = cost)
         return Outcome.Done(
-            body.copy(pads = replacePad(body.pads, built), stockpiles = subtractCost(body.stockpiles, cost)),
+            body.copy(
+                pads = replacePad(body.pads, built),
+                stockpiles = subtractCost(body.stockpiles, cost),
+                silo = CommonSilo.withProductsOf(body.silo, event.moduleType)
+            ),
             SimEmittedEvent.ModuleBuilt(body.id, event.padIndex, event.moduleType)
         )
     }
@@ -153,7 +158,11 @@ object ActionProcessor {
         if (rejection != null) return Outcome.Rejected(rejection)
         val swapped = Pad(pad.index, event.newModuleType, level = 1, investedCost = cost)
         return Outcome.Done(
-            body.copy(pads = replacePad(body.pads, swapped), stockpiles = subtractCost(refundedPool, cost)),
+            body.copy(
+                pads = replacePad(body.pads, swapped),
+                stockpiles = subtractCost(refundedPool, cost),
+                silo = CommonSilo.withProductsOf(body.silo, event.newModuleType)
+            ),
             SimEmittedEvent.ModuleSwapped(body.id, pad.index, event.newModuleType)
         )
     }

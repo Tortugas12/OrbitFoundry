@@ -15,8 +15,7 @@ object BuilderReserve {
 
     fun target(
         body: BodyState,
-        resource: ResourceType,
-        storageCap: Double
+        resource: ResourceType
     ): Double {
         val keepers = essentials + setOfNotNull(Catalog.producerOf(resource))
         val lowest =
@@ -28,7 +27,7 @@ object BuilderReserve {
             lowest.maxOfOrNull { pad ->
                 pad.activeType?.let { Catalog.moduleCostForLevel(it, pad.level + 1)[resource] } ?: 0.0
             } ?: 0.0
-        return min(needed, storageCap * MAX_STORAGE_SHARE)
+        return min(needed, CommonSilo.spaceFor(body.silo, resource) * MAX_STORAGE_SHARE)
     }
 
     /** What factories may not touch this tick, given the stock before it and everything made during it. */

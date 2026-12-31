@@ -34,7 +34,8 @@ object SaveCodec {
     fun decode(rawJson: String): GameState {
         val root = json.decodeFromString(JsonObject.serializer(), rawJson)
         versionProblem((root["schemaVersion"] as? JsonPrimitive)?.intOrNull)?.let { throw it }
-        val state = json.decodeFromJsonElement(GameState.serializer(), root)
+        val read = json.decodeFromJsonElement(GameState.serializer(), SaveUpgrade.refundOldSilos(root))
+        val state = SaveUpgrade.addSilos(read)
         findStructuralProblem(state)?.let { throw SerializationException("Invalid save: $it") }
         return state
     }
@@ -72,6 +73,7 @@ object SaveCodec {
             body.openDistricts.any { it.bodyId != id } -> "foreign district on $id"
             body.pads.size != Districts.padCount(id) -> "bad pad count on $id"
             body.pads.withIndex().any { (idx, pad) -> !isValidPad(body, idx, pad) } -> "bad pad on $id"
+            !CommonSilo.isValid(body.silo) -> "bad silo on $id"
             !body.stockpiles.values.all { isValidAmount(it) } -> "stockpile out of range on $id"
             else -> null
         }
@@ -117,7 +119,7 @@ object SaveCodec {
      * swap; they stay in so that an unclear case asks the player instead of silently discarding a save.
      */
     private fun progressVector(state: GameState): List<Double> {
-        val levels = state.bodies.values.sumOf { body -> body.pads.sumOf { it.level } }.toDouble()
+        val levels = state.bodies.values.sumOf { body -> body.silo.level + body.pads.sumOf { it.level } }.toDouble()
         val worlds = BodyId.entries.map { if (state.body(it).unlocked) 1.0 else 0.0 }
         val districts = DistrictId.entries.map { if (it in state.body(it.bodyId).openDistricts) 1.0 else 0.0 }
         val knowledge = TechId.entries.map { if (it in state.knowledge) 1.0 else 0.0 }

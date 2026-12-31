@@ -168,13 +168,16 @@ private val evolutionTexts: Map<Pair<ModuleType, EvolutionTier>, List<EvolutionT
             listOf(
                 EvolutionText(R.string.evo_focused, R.string.evo_focused_desc),
                 EvolutionText(R.string.evo_heat_pipe, R.string.evo_heat_pipe_desc)
-            ),
-        (ModuleType.CARGO_SILO to EvolutionTier.VERSION) to
-            listOf(
-                EvolutionText(R.string.evo_deep_vault, R.string.evo_deep_vault_desc),
-                EvolutionText(R.string.evo_quick_depot, R.string.evo_quick_depot_desc)
             )
     )
+
+private val siloVersions =
+    listOf(
+        EvolutionText(R.string.evo_deep_vault, R.string.evo_deep_vault_desc),
+        EvolutionText(R.string.evo_quick_depot, R.string.evo_quick_depot_desc)
+    )
+
+internal fun siloVersionText(option: EvolutionOption): EvolutionText = siloVersions[option.ordinal]
 
 /** Null for a choice this building doesn't have. */
 internal fun evolutionTextOf(
