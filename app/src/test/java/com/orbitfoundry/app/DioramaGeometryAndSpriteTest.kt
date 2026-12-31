@@ -2,12 +2,22 @@ package com.orbitfoundry.app
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import com.orbitfoundry.app.ui.raisedSlot
+import com.orbitfoundry.app.ui.reconcileSlotCountDisplay
+import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.ModuleType
+import com.orbitfoundry.sim.SettingsState
+import com.orbitfoundry.sim.StatusHealth
+import com.orbitfoundry.sim.ThemeId
 import com.orbitfoundry.ui.diorama.BuildingSpriteResolver
 import com.orbitfoundry.ui.diorama.BuildingTier
 import com.orbitfoundry.ui.diorama.DioramaGeometry
+import com.orbitfoundry.ui.diorama.shouldShowDioramaStatusBadge
+import com.orbitfoundry.ui.theme.DeepSpaceIndigoTokens
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -47,6 +57,32 @@ class DioramaGeometryAndSpriteTest {
     }
 
     @Test
+    fun artPackBackdropsAndPlanetSpritesResolveForEveryBodyAndModule() {
+        assertEquals("bg_earth_horizon", BuildingSpriteResolver.backdropKey(BodyId.EARTH))
+        assertEquals("bg_moon_horizon", BuildingSpriteResolver.backdropKey(BodyId.MOON))
+        assertEquals("bg_mars_horizon", BuildingSpriteResolver.backdropKey(BodyId.MARS))
+        assertEquals("bg_belt_horizon", BuildingSpriteResolver.backdropKey(BodyId.ASTEROID_BELT))
+        assertEquals("bg_europa_horizon", BuildingSpriteResolver.backdropKey(BodyId.EUROPA))
+
+        for (bodyId in BodyId.entries) {
+            assertNotEquals("Missing backdrop res for $bodyId", 0, BuildingSpriteResolver.backdropResId(bodyId))
+            for (moduleType in ModuleType.entries) {
+                val key = BuildingSpriteResolver.drawableKey(bodyId, moduleType)
+                val expectedPrefix = "bld_${BuildingSpriteResolver.planetKey(bodyId)}_"
+                assertTrue("Unexpected key $key", key.startsWith(expectedPrefix))
+                assertNotEquals(
+                    "Missing sprite res for $bodyId / $moduleType",
+                    0,
+                    BuildingSpriteResolver.resolveDrawableResId(bodyId, moduleType)
+                )
+                assertTrue(
+                    BuildingSpriteResolver.fallbackDrawableKey(moduleType).startsWith("bld_earth_")
+                )
+            }
+        }
+    }
+
+    @Test
     fun dioramaHitTestingIsAccurateAcrossViewportSizesAndSlotCounts() {
         val viewports = listOf(Size(411f, 800f), Size(720f, 960f), Size(1280f, 800f))
         for (size in viewports) {
@@ -73,6 +109,41 @@ class DioramaGeometryAndSpriteTest {
         val all = centers.flatMap { a -> centers.map { b -> (a - b).getDistance() } }.filter { it > 0f }
         assertTrue("Links would cross the campus: $steps", steps.max() < all.average() * 1.2)
         assertTrue("Buildings overlap", all.min() > layout.slotRadius * 1.9f)
+    }
+
+    @Test
+    fun compactViewportEnforcesNonOverlappingSlotSpacingAtMaxCapacity() {
+        val layout = DioramaGeometry.computeLayout(Size(360f, 560f), 18)
+        val centers = layout.slotCenters
+        val all = centers.flatMap { a -> centers.map { b -> (a - b).getDistance() } }.filter { it > 0f }
+        assertTrue("Buildings overlap on compact viewport", all.min() >= layout.slotRadius * 2.0f)
+    }
+
+    @Test
+    fun slotCountDisplayClampsOverflowingCountsToActiveMaxCapacity() {
+        assertEquals(12 to 12, reconcileSlotCountDisplay(slotCount = 18, maxSlots = 12))
+        assertEquals(8 to 12, reconcileSlotCountDisplay(slotCount = 8, maxSlots = 12))
+        assertEquals(0 to 0, reconcileSlotCountDisplay(slotCount = -2, maxSlots = -1))
+    }
+
+    @Test
+    fun statusBadgeOnlyShowsForActionableStates() {
+        assertFalse(shouldShowDioramaStatusBadge(StatusHealth.BALANCED, upgradeReady = false))
+        assertTrue(shouldShowDioramaStatusBadge(StatusHealth.BALANCED, upgradeReady = true))
+        assertTrue(shouldShowDioramaStatusBadge(StatusHealth.POWER_SOFT_THROTTLED, upgradeReady = false))
+        assertTrue(shouldShowDioramaStatusBadge(StatusHealth.HEAT_SOFT_THROTTLED, upgradeReady = false))
+        assertTrue(shouldShowDioramaStatusBadge(StatusHealth.BOTH_THROTTLED, upgradeReady = false))
+        assertTrue(shouldShowDioramaStatusBadge(StatusHealth.HOLDING_CARGO, upgradeReady = false))
+    }
+
+    @Test
+    fun deepSpaceIndigoIsDefaultThemeWithExpectedPalette() {
+        assertEquals(ThemeId.DEEP_SPACE_INDIGO, SettingsState().themeId)
+        assertEquals(Color(0xFF0E1326), DeepSpaceIndigoTokens.background)
+        assertEquals(Color(0xFF1C2541), DeepSpaceIndigoTokens.surface)
+        assertEquals(Color(0xFFF2A541), DeepSpaceIndigoTokens.warningAmber)
+        assertEquals(Color(0xFF4EE1E8), DeepSpaceIndigoTokens.primaryAccent)
+        assertEquals(Color(0xFF52D18A), DeepSpaceIndigoTokens.balanced)
     }
 
     @Test

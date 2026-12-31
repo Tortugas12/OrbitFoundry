@@ -12,8 +12,10 @@ import com.orbitfoundry.sim.LinkKind
 import com.orbitfoundry.ui.theme.OrbitColorTokens
 import kotlin.math.hypot
 
-private const val LINK_STROKE_RATIO = 0.16f
-private const val MARK_RATIO = 0.34f
+private const val LINK_STROKE_RATIO = 0.08f
+private const val LINK_CURVE_RATIO = 0.14f
+private const val LINK_ALPHA = 0.68f
+private const val MARK_RATIO = 0.28f
 private const val MARK_STROKE_RATIO = 0.12f
 private const val BAR_GAP_RATIO = 0.4f
 private const val VEIN_RADIUS_RATIO = 1.2f
@@ -39,7 +41,7 @@ fun colorForLink(
         LinkKind.MATCHED -> tokens.balanced
     }
 
-/** Joins two linked slots. The mark in the middle tells the kinds apart without relying on color. */
+/** Joins two linked slots with a subtle curved connector. The midpoint mark tells the kinds apart without color. */
 fun DrawScope.drawSlotLink(
     kind: LinkKind,
     from: Offset,
@@ -50,15 +52,24 @@ fun DrawScope.drawSlotLink(
     val length = hypot(to.x - from.x, to.y - from.y)
     if (length <= slotRadius * 2f) return
     val dir = Offset((to.x - from.x) / length, (to.y - from.y) / length)
+    val start = from + dir * slotRadius
+    val end = to - dir * slotRadius
+    val normal = Offset(-dir.y, dir.x)
+    val lift = length * LINK_CURVE_RATIO
+    val control = (start + end) * 0.5f + normal * lift
+    val curve =
+        Path().apply {
+            moveTo(start.x, start.y)
+            quadraticTo(control.x, control.y, end.x, end.y)
+        }
     val color = colorForLink(kind, tokens)
-    drawLine(
-        color = color,
-        start = from + dir * slotRadius,
-        end = to - dir * slotRadius,
-        strokeWidth = slotRadius * LINK_STROKE_RATIO,
-        cap = StrokeCap.Round
+    drawPath(
+        path = curve,
+        color = color.copy(alpha = LINK_ALPHA),
+        style = Stroke(width = slotRadius * LINK_STROKE_RATIO, cap = StrokeCap.Round)
     )
-    drawLinkMark(kind, (from + to) / 2f, dir, slotRadius * MARK_RATIO, color, tokens.background)
+    val curveMid = start * 0.25f + control * 0.5f + end * 0.25f
+    drawLinkMark(kind, curveMid, dir, slotRadius * MARK_RATIO, color, tokens.background)
 }
 
 /** Supply is an arrow towards the module being fed, cooling is two bars, a matched pair is a dot. */

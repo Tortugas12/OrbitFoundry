@@ -185,11 +185,19 @@ fun DrawScope.drawUpgradeSparkBurst(
 }
 
 /**
- * Floating colorblind-safe status badge above a diorama building (zero 3-letter text pills):
- * - Check circle = healthy / balanced
+ * Returns true only when a building needs player attention (throttled, holding cargo, or ready to upgrade).
+ * Healthy buildings stay clean without green checkmark badge spam.
+ */
+fun shouldShowDioramaStatusBadge(
+    status: StatusHealth,
+    upgradeReady: Boolean
+): Boolean = status != StatusHealth.BALANCED || upgradeReady
+
+/**
+ * Floating colorblind-safe status badge above a diorama building for actionable states only:
  * - Upward arrow = upgrade ready
- * - Warning triangle = power/heat throttled
- * - Crate / pause bars = holding cargo / storage blocked
+ * - Warning exclamation = power/heat throttled
+ * - Pause bars = holding cargo / storage blocked
  */
 fun DrawScope.drawDioramaStatusBadge(
     center: Offset,
@@ -198,19 +206,19 @@ fun DrawScope.drawDioramaStatusBadge(
     upgradeReady: Boolean,
     tokens: OrbitColorTokens
 ) {
-    val badgeR = (radius * 0.30f).coerceIn(8f, 14f)
-    val badgeCenter = Offset(center.x, center.y - radius * 1.08f)
+    if (!shouldShowDioramaStatusBadge(status, upgradeReady)) return
+    val badgeR = (radius * 0.24f).coerceIn(6.5f, 10.5f)
+    val badgeCenter = Offset(center.x + radius * 0.56f, center.y - radius * 0.96f)
     val bgColor =
         when {
             status != StatusHealth.BALANCED -> colorForStatus(status, tokens)
-            upgradeReady -> tokens.balanced
-            else -> tokens.balanced
+            else -> tokens.primaryAccent
         }
-    val rimAlpha = 0.72f
-    drawCircle(color = tokens.background.copy(alpha = rimAlpha), radius = badgeR + 2f, center = badgeCenter)
-    drawCircle(color = bgColor, radius = badgeR, center = badgeCenter)
+    val rimAlpha = 0.80f
+    drawCircle(color = tokens.background.copy(alpha = rimAlpha), radius = badgeR + 1.8f, center = badgeCenter)
+    drawCircle(color = bgColor.copy(alpha = 0.92f), radius = badgeR, center = badgeCenter)
     val iconColor = tokens.onWarm
-    val strokeW = (badgeR * 0.22f).coerceAtLeast(1.8f)
+    val strokeW = (badgeR * 0.24f).coerceAtLeast(1.6f)
     val iconStroke = Stroke(width = strokeW, cap = StrokeCap.Round)
     val warnR = badgeR * 0.52f
     val pauseR = badgeR * 0.44f
@@ -220,30 +228,8 @@ fun DrawScope.drawDioramaStatusBadge(
             status == StatusHealth.HEAT_SOFT_THROTTLED ||
             status == StatusHealth.BOTH_THROTTLED -> drawWarningMark(badgeCenter, warnR, iconColor, iconStroke)
         status == StatusHealth.HOLDING_CARGO -> drawPauseBars(badgeCenter, pauseR, iconColor, iconStroke)
-        upgradeReady -> drawUpArrow(badgeCenter, okR, iconColor, iconStroke)
-        else -> drawCheckMark(badgeCenter, okR, iconColor, iconStroke)
+        else -> drawUpArrow(badgeCenter, okR, iconColor, iconStroke)
     }
-}
-
-private fun DrawScope.drawCheckMark(
-    c: Offset,
-    r: Float,
-    color: Color,
-    stroke: Stroke
-) {
-    val x0 = c.x - r * 0.8f
-    val y0 = c.y + r * 0.05f
-    val x1 = c.x - r * 0.15f
-    val y1 = c.y + r * 0.65f
-    val x2 = c.x + r * 0.85f
-    val y2 = c.y - r * 0.55f
-    val path =
-        Path().apply {
-            moveTo(x0, y0)
-            lineTo(x1, y1)
-            lineTo(x2, y2)
-        }
-    drawPath(path = path, color = color, style = stroke)
 }
 
 private fun DrawScope.drawUpArrow(

@@ -34,6 +34,7 @@ import com.orbitfoundry.sim.ModuleType
 import com.orbitfoundry.sim.NumberFormatMode
 import com.orbitfoundry.sim.NumberFormatter
 import com.orbitfoundry.sim.ResourceType
+import com.orbitfoundry.sim.RetroRingSupport
 import com.orbitfoundry.sim.RingAdjacency
 import com.orbitfoundry.sim.RingSlot
 import com.orbitfoundry.sim.ThrottleCalculator
@@ -96,7 +97,7 @@ fun SlotInspectorPanel(
             fraction = budget.thermalRatio.toFloat(),
             barColor = if (budget.thermalRatio < 1.0) tokens.heatAlert else tokens.primaryAccent
         )
-        ExpandSlotControl(body = body, mode = mode, onExpandSlot = onExpandSlot)
+        ExpandSlotControl(body = body, gameState = gameState, mode = mode, onExpandSlot = onExpandSlot)
         val slot = selectedSlotIndex?.let { body.slots.getOrNull(it) }
         if (slot == null) {
             Text(
@@ -151,13 +152,15 @@ private fun LockedBodySection(
     mode: NumberFormatMode,
     onUnlockBody: () -> Unit
 ) {
+    val tokens = LocalOrbitColors.current
     val cost = Catalog.bodyDef(body.id).unlockCost
     val combined = ActionProcessor.combinedStockpiles(gameState)
     val affordable = cost.all { (res, amt) -> (combined[res] ?: 0.0) >= amt }
     val costText = formatCostMap(cost, mode)
     Text(
         text = stringResource(R.string.inspector_cost_label, costText),
-        style = MaterialTheme.typography.bodyMedium
+        style = MaterialTheme.typography.bodyMedium,
+        color = tokens.onSurface
     )
     Button(onClick = onUnlockBody, enabled = affordable, modifier = Modifier.fillMaxWidth()) {
         Text(text = stringResource(R.string.inspector_unlock_body, stringResource(bodyNameRes(body.id))))
@@ -167,10 +170,11 @@ private fun LockedBodySection(
 @Composable
 private fun ExpandSlotControl(
     body: BodyState,
+    gameState: GameState,
     mode: NumberFormatMode,
     onExpandSlot: () -> Unit
 ) {
-    val maxSlots = Catalog.bodyDef(body.id).maxSlots
+    val maxSlots = RetroRingSupport.maxSlotsForBody(body.id, gameState)
     if (body.slotCount >= maxSlots) return
     val cost = Catalog.expandSlotCost(body.id, body.slotCount)
     val affordable = cost.all { (res, amt) -> (body.stockpiles[res] ?: 0.0) >= amt }
@@ -233,7 +237,7 @@ private fun SlotActionSection(
         Text(
             text = stringResource(R.string.inspector_swap),
             style = MaterialTheme.typography.labelMedium,
-            color = tokens.onSurfaceMuted
+            color = tokens.onSurface
         )
         val refundPool = mergeCostPools(body.stockpiles, slot.investedCost)
         ModuleCatalogList(

@@ -72,6 +72,7 @@ import com.orbitfoundry.ui.diorama.drawRocketLaunchChoreography
 import com.orbitfoundry.ui.diorama.drawTieredBuilding
 import com.orbitfoundry.ui.diorama.drawUpgradeSparkBurst
 import com.orbitfoundry.ui.diorama.rememberBuildingSprites
+import com.orbitfoundry.ui.diorama.rememberPlanetBackdrop
 import com.orbitfoundry.ui.diorama.toDp
 import com.orbitfoundry.ui.theme.LocalOrbitColors
 import com.orbitfoundry.ui.theme.OrbitColorTokens
@@ -176,13 +177,19 @@ private fun PlanetDioramaCanvas(
     val latestSecondary by rememberUpdatedState(onSecondarySlot)
     val latestHover by rememberUpdatedState(onPointerHover)
     val latestZoomOut by rememberUpdatedState(onZoomOutGesture)
-    val latestCount by rememberUpdatedState(body.slotCount)
+    val activeSlotCount =
+        reconcileSlotCountDisplay(
+            slotCount = body.slotCount,
+            maxSlots = RetroRingSupport.maxSlotsForBody(body.id, gameState)
+        ).first
+    val latestCount by rememberUpdatedState(activeSlotCount)
     val anim = rememberDioramaAnimationState(body, gameState)
-    val sprites by rememberBuildingSprites()
+    val backdrop by rememberPlanetBackdrop(body.id)
+    val sprites by rememberBuildingSprites(body.id)
     var pan by remember { mutableStateOf(Offset.Zero) }
     val scene =
-        remember(body, gameState, selectedSlotIndex, status, sprites) {
-            dioramaScene(body, gameState, selectedSlotIndex, status, sprites)
+        remember(body, gameState, selectedSlotIndex, status, backdrop, sprites) {
+            dioramaScene(body, gameState, selectedSlotIndex, status, backdrop, sprites)
         }
 
     Canvas(
@@ -211,7 +218,7 @@ private fun PlanetDioramaCanvas(
     ) {
         translate(pan.x, pan.y) {
             drawInDp {
-                val layout = DioramaGeometry.computeLayout(size, body.slotCount)
+                val layout = DioramaGeometry.computeLayout(size, activeSlotCount)
                 drawDioramaScene(layout, scene, anim, tokens)
             }
         }
@@ -273,6 +280,16 @@ internal fun raisedSlot(
     return changed.singleOrNull()?.takeIf { after[it] == (before.getOrNull(it) ?: 0) + 1 }
 }
 
+/** Clamps the displayed slot count against active max capacity so HUD never reports e.g. 18/12. */
+internal fun reconcileSlotCountDisplay(
+    slotCount: Int,
+    maxSlots: Int
+): Pair<Int, Int> {
+    val safeMax = maxSlots.coerceAtLeast(0)
+    val safeCount = slotCount.coerceIn(0, safeMax)
+    return safeCount to safeMax
+}
+
 /** One building as it has to be drawn. Worked out once per game step instead of once per frame. */
 private class CampusSlot(
     val moduleType: ModuleType,
@@ -289,6 +306,7 @@ private class DioramaSceneState(
     val campusTier: BuildingTier,
     val dysonProgress: Float,
     val storming: Boolean,
+    val backdrop: ImageBitmap?,
     /** Null marks an empty slot. */
     val slots: List<CampusSlot?>,
     val links: List<SlotLink>
@@ -299,6 +317,7 @@ private fun dioramaScene(
     gameState: GameState,
     selectedSlotIndex: Int?,
     status: StatusHealth,
+    backdrop: ImageBitmap?,
     sprites: Map<String, ImageBitmap>
 ): DioramaSceneState {
     val holding = gameState.routes.any { it.sourceBody == body.id && it.holding }
@@ -323,7 +342,7 @@ private fun dioramaScene(
                         } else {
                             null
                         },
-                    sprite = sprites[BuildingSpriteResolver.drawableKey(type, tier)]
+                    sprite = BuildingSpriteResolver.resolveSprite(sprites, body.id, type)
                 )
             }
         }
@@ -333,6 +352,7 @@ private fun dioramaScene(
         campusTier = BuildingTier.forLevel(body.slots.maxOfOrNull { it.level } ?: 1),
         dysonProgress = gameState.dyson.progressFraction.toFloat(),
         storming = body.id == BodyId.MARS && BodyRules.marsForecast(gameState).active,
+        backdrop = backdrop,
         slots = slots,
         // Two matched modules link both ways; one line shows both.
         links = RingAdjacency.allLinks(body).distinctBy { setOf(it.slotIndex, it.neighborIndex) }
@@ -352,7 +372,8 @@ private fun DrawScope.drawDioramaScene(
         campusTier = scene.campusTier,
         dysonProgress = scene.dysonProgress,
         tokens = tokens,
-        animPhase = phase
+        animPhase = phase,
+        backdrop = scene.backdrop
     )
     drawAutonomousRovers(layout, scene.campusTier, tokens, phase)
     drawHoveringDrones(layout, scene.campusTier, tokens, phase)
@@ -466,6 +487,7 @@ private fun RingBudgetCornerBadge(
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalOrbitColors.current
+    val (clampedSlots, safeMaxSlots) = reconcileSlotCountDisplay(slotCount, maxSlots)
     Column(
         modifier =
             modifier
@@ -490,7 +512,7 @@ private fun RingBudgetCornerBadge(
             color = tokens.onSurfaceMuted
         )
         Text(
-            text = stringResource(R.string.hud_slot_count, slotCount, maxSlots),
+            text = stringResource(R.string.hud_slot_count, clampedSlots, safeMaxSlots),
             style = MaterialTheme.typography.labelSmall,
             color = tokens.onSurfaceMuted
         )

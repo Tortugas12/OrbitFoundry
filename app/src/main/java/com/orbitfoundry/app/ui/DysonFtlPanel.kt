@@ -170,11 +170,13 @@ private fun PrestigeSection(gameState: GameState) {
         )
         Text(
             text = stringResource(R.string.dyson_relics, prestige.starChartRelics),
-            style = MaterialTheme.typography.bodyMedium
+            style = MaterialTheme.typography.bodyMedium,
+            color = tokens.onSurface
         )
         Text(
             text = stringResource(R.string.dyson_blueprints, prestige.ftlBlueprints),
-            style = MaterialTheme.typography.bodyMedium
+            style = MaterialTheme.typography.bodyMedium,
+            color = tokens.onSurface
         )
         Text(
             text = stringResource(R.string.dyson_multiplier, multText),
