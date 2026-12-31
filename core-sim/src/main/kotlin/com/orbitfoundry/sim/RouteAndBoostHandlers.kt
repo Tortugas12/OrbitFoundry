@@ -1,9 +1,6 @@
 package com.orbitfoundry.sim
 
 object RouteAndBoostHandlers {
-    private const val OVERDRIVE_DURATION_SEC = 30.0
-    private const val OVERDRIVE_COOLDOWN_SEC = 90.0
-
     fun processEvent(
         state: GameState,
         event: SimInputEvent,
@@ -18,7 +15,10 @@ object RouteAndBoostHandlers {
                 )
             }
             is SimInputEvent.RemoveRoute -> state.copy(routes = state.routes.filterNot { it.id == event.routeId })
-            SimInputEvent.TriggerOverdrive -> triggerOverdrive(state, events)
+            is SimInputEvent.TriggerOverdrive -> Overdrive.trigger(state, event.districtId, events)
+            is SimInputEvent.ChooseEvolution -> Evolutions.choose(state, event, events)
+            is SimInputEvent.DeliverToProject -> Projects.deliver(state, event.projectId, events)
+            is SimInputEvent.LaunchProject -> Projects.launch(state, event.projectId, events)
             SimInputEvent.CatchSupplyShuttle -> SupplyShuttles.catch(state, events)
             else -> state
         }
@@ -68,23 +68,5 @@ object RouteAndBoostHandlers {
             target == source.id || !state.body(target).unlocked -> RejectionReason.INVALID_ROUTE
             else -> null
         }
-    }
-
-    private fun triggerOverdrive(
-        state: GameState,
-        events: MutableList<SimEmittedEvent>
-    ): GameState {
-        if (state.overdrive.cooldownRemainingSec > 0.0) {
-            events.add(SimEmittedEvent.ActionRejected(RejectionReason.OVERDRIVE_ON_COOLDOWN))
-            return state
-        }
-        events.add(SimEmittedEvent.OverdriveActivated)
-        return state.copy(
-            overdrive =
-                state.overdrive.copy(
-                    activeRemainingSec = OVERDRIVE_DURATION_SEC,
-                    cooldownRemainingSec = OVERDRIVE_COOLDOWN_SEC
-                )
-        )
     }
 }

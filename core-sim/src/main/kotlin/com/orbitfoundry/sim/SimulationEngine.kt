@@ -39,7 +39,7 @@ object SimulationEngine {
             current = ActionProcessor.processEvent(current, input, events)
         }
         if (deltaSec > 0.0 && deltaSec.isFinite()) {
-            val ready = current.copy(overdrive = cool(current.overdrive, deltaSec))
+            val ready = current.copy(overdrive = Overdrive.cool(current.overdrive, deltaSec))
             val flown = if (shuttlesFly) SupplyShuttles.advance(ready, deltaSec) else ready
             val produced = flown.copy(bodies = BodyProductionStep.advanceBodies(flown, deltaSec))
             val (moved, cargoEvents) = CargoLogisticsStep.advanceLogistics(produced, deltaSec)
@@ -50,15 +50,7 @@ object SimulationEngine {
                     totalTicksSimulated = moved.totalTicksSimulated + 1L
                 )
         }
-        return StepResult(state = Achievements.evaluate(current, events), emittedEvents = events)
+        val inspired = Crew.listen(Projects.findIdeas(current, events), events)
+        return StepResult(state = Achievements.evaluate(inspired, events), emittedEvents = events)
     }
-
-    private fun cool(
-        overdrive: OverdriveState,
-        deltaSec: Double
-    ): OverdriveState =
-        overdrive.copy(
-            activeRemainingSec = (overdrive.activeRemainingSec - deltaSec).coerceAtLeast(0.0),
-            cooldownRemainingSec = (overdrive.cooldownRemainingSec - deltaSec).coerceAtLeast(0.0)
-        )
 }

@@ -59,6 +59,7 @@ internal fun TopHudBar(
     onTriggerOverdrive: () -> Unit,
     stage: SupplyStage,
     onOpenSettings: () -> Unit,
+    tabs: @Composable () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalOrbitColors.current
@@ -72,6 +73,7 @@ internal fun TopHudBar(
                 PowerChip(state, bodyId)
                 if (!isNarrow) StockChips(state, bodyId, stage)
             }
+            if (!isNarrow) tabs()
             OverdriveButton(state.overdrive, onTriggerOverdrive)
             IconButton(onClick = onOpenSettings, modifier = Modifier.testTag(OrbitTestTags.SETTINGS_BTN)) {
                 Icon(

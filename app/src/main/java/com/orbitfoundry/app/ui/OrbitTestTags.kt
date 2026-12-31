@@ -27,6 +27,25 @@ object OrbitTestTags {
     const val OFFLINE_SUMMARY_CARD = "offline_summary_card"
     const val CLOUD_CONFLICT_DIALOG = "cloud_conflict_dialog"
     const val SAVE_NOTICE_CARD = "save_notice_card"
+    const val PROJECT_SITE = "project_site"
+    const val RESEARCH_SCREEN = "research_screen"
+    const val SOLAR_SYSTEM_SCREEN = "solar_system_screen"
+    const val CREW_MESSAGE = "crew_message"
+    const val CREW_LOG = "crew_log"
+    const val CREW_LOG_BTN = "crew_log_btn"
+    const val CREW_SWITCH = "crew_switch"
+    const val DISTRICT_OVERDRIVE_BTN = "district_overdrive_btn"
+
+    fun tab(tabName: String): String = "tab_$tabName"
+
+    fun deliverButton(projectName: String): String = "deliver_$projectName"
+
+    fun launchButton(projectName: String): String = "launch_$projectName"
+
+    fun evolutionButton(
+        tierName: String,
+        optionName: String
+    ): String = "evolution_${tierName}_$optionName"
 
     fun pad(index: Int): String = "pad_$index"
 

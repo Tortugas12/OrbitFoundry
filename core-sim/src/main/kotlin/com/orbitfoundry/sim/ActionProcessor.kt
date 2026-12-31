@@ -38,6 +38,10 @@ object ActionProcessor {
                     pad.activeType?.let { Catalog.moduleCostForLevel(it, pad.level + 1) }
                 } ?: emptyMap()
             is SimInputEvent.OpenDistrict -> Districts.def(event.districtId).openCost
+            is SimInputEvent.DeliverToProject -> Projects.nextDelivery(state, event.projectId).orEmpty()
+            is SimInputEvent.ChooseEvolution ->
+                state.body(event.bodyId).pads.getOrNull(event.padIndex)?.activeType
+                    ?.let { Evolutions.fee(it, event.tier) }.orEmpty()
             else -> emptyMap()
         }
 
@@ -199,7 +203,7 @@ object ActionProcessor {
         updated: Pad
     ): List<Pad> = pads.map { if (it.index == updated.index) updated else it }
 
-    private fun subtractCost(
+    internal fun subtractCost(
         pool: Map<ResourceType, Double>,
         cost: Map<ResourceType, Double>
     ): Map<ResourceType, Double> =

@@ -15,7 +15,7 @@ object GoodsFlows {
 
     fun of(body: BodyState): List<GoodsFlow> =
         body.builtPads().flatMap { consumer ->
-            val inputs = consumer.activeType?.let { Catalog.moduleDef(it).inputsPerSec.keys }.orEmpty()
+            val inputs = Evolutions.workingDef(consumer)?.inputsPerSec?.keys.orEmpty()
             inputs.flatMap { resource ->
                 suppliersFor(body, consumer, resource).map { supplier ->
                     val volume = 1 + minOf(supplier.level, consumer.level) / LEVELS_PER_STEP
@@ -45,5 +45,5 @@ object GoodsFlows {
     private fun isMaker(
         pad: Pad,
         resource: ResourceType
-    ): Boolean = pad.activeType?.let { resource in Catalog.moduleDef(it).outputsPerSec } == true
+    ): Boolean = Evolutions.workingDef(pad)?.let { resource in it.outputsPerSec } == true
 }

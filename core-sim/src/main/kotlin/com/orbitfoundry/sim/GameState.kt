@@ -7,11 +7,25 @@ data class Pad(
     val index: Int,
     val moduleType: ModuleType? = null,
     val level: Int = 0,
-    val investedCost: Map<ResourceType, Double> = emptyMap()
+    val investedCost: Map<ResourceType, Double> = emptyMap(),
+    val version: EvolutionOption? = null,
+    val specialty: EvolutionOption? = null,
+    /** While above zero the building is being changed and stands still. */
+    val refitSec: Double = 0.0
 ) {
     /** The building standing here, or null for an empty pad. */
     val activeType: ModuleType?
         get() = moduleType.takeIf { level > 0 }
+
+    val isRefitting: Boolean
+        get() = refitSec > 0.0
+
+    fun choice(tier: EvolutionTier): EvolutionOption? = if (tier == EvolutionTier.VERSION) version else specialty
+
+    fun withChoice(
+        tier: EvolutionTier,
+        option: EvolutionOption
+    ): Pad = if (tier == EvolutionTier.VERSION) copy(version = option) else copy(specialty = option)
 }
 
 @Serializable
@@ -69,17 +83,10 @@ data class SettingsState(
     val sfxMuted: Boolean = false,
     val hapticsMuted: Boolean = false,
     val temperatureUnit: TemperatureUnit = TemperatureUnit.FAHRENHEIT,
-    val displaySize: DisplaySize = DisplaySize.MEDIUM
+    val displaySize: DisplaySize = DisplaySize.MEDIUM,
+    /** Off keeps the crew quiet. What they say still goes into the log. */
+    val crewSpeaks: Boolean = true
 )
-
-@Serializable
-data class OverdriveState(
-    val activeRemainingSec: Double = 0.0,
-    val cooldownRemainingSec: Double = 0.0
-) {
-    val isActive: Boolean
-        get() = activeRemainingSec > 0.0
-}
 
 @Serializable
 data class AchievementFlags(
@@ -115,6 +122,8 @@ data class GameState(
     val settings: SettingsState = SettingsState(),
     val overdrive: OverdriveState = OverdriveState(),
     val supply: SupplyState = SupplyState(),
+    val journey: JourneyState = JourneyState(),
+    val crew: CrewLog = CrewLog(),
     val achievements: AchievementFlags = AchievementFlags()
 ) {
     fun body(id: BodyId): BodyState = bodies.getValue(id)

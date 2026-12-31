@@ -53,6 +53,7 @@ object SupplyShuttles {
     private const val LOADED_CHANCE = 0.32
     private const val SHORTAGE_FACTOR = 2.0
     private const val SHORTAGE_MIN = 20.0
+    private const val DEPOT_FACTOR = 1.5
     private val least = mapOf(ResourceType.ORE to 40.0, ResourceType.ALLOYS to 15.0)
 
     /** Only runs while the player is there. Time away neither sends a shuttle nor lets one leave. */
@@ -125,19 +126,17 @@ object SupplyShuttles {
         }
         val (chosen, nextRng) =
             if (kind == SupplyKind.COMMON) {
-                pickOne(
-                    state,
-                    load,
-                    shortage
-                )
+                pickOne(state, load, shortage)
             } else {
                 load to state.rngState
             }
         val cap = ThrottleCalculator.effectiveStorageCap(earth)
-        val delivered = chosen.mapValues { (res, amount) -> min(amount, (cap - earth.stock(res)).coerceAtLeast(0.0)) }
+        val extra = if (Evolutions.hasPerk(earth, EvolutionPerk.BIGGER_SUPPLIES)) DEPOT_FACTOR else 1.0
+        val brought = chosen.mapValues { (_, amount) -> amount * extra }
+        val delivered = brought.mapValues { (res, amount) -> min(amount, (cap - earth.stock(res)).coerceAtLeast(0.0)) }
         return SupplyReward(
             delivered = delivered.filterValues { it >= 1.0 },
-            wasCapped = delivered.any { (resource, amount) -> amount < chosen.getValue(resource) },
+            wasCapped = delivered.any { (resource, amount) -> amount < brought.getValue(resource) },
             nextRngState = nextRng
         )
     }

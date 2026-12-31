@@ -66,7 +66,7 @@ internal fun PadPanel(
             if (type == null) {
                 stringResource(R.string.pad_empty)
             } else {
-                stringResource(R.string.building_level, stringResource(moduleNameRes(type)), pad.level)
+                stringResource(R.string.building_level, buildingName(pad), pad.level)
             }
         val place = districtId?.let { stringResource(districtNameRes(it)) }
         PanelHeader(title, place, OrbitTestTags.PANEL_CLOSE_BTN, onClose)
@@ -84,6 +84,7 @@ internal fun PadPanel(
                 }
             } else {
                 WorkSummary(body, pad, type, budget)
+                EvolutionSection(state, body, pad, onAction)
                 UpgradeSection(state, body, pad, type, effect, onAction)
                 Rearrange(state, body, pad, onAction, onMove)
             }
@@ -104,7 +105,8 @@ private fun WorkSummary(
     val speed = district?.let { budget.throttleFor(it) } ?: 1.0
     val isHot = district != null && (budget.districts[district]?.thermalThrottle ?: 1.0) <= speed
     val percent = NumberFormatter.formatPercent(speed)
-    val makesThings = Catalog.moduleDef(type).outputsPerSec.isNotEmpty()
+    val makesThings = !pad.isRefitting && Catalog.moduleDef(type).outputsPerSec.isNotEmpty()
+    if (pad.isRefitting) RefitNote(pad)
     if (makesThings) {
         Text(
             text =

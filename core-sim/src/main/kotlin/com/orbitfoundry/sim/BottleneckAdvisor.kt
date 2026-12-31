@@ -27,9 +27,10 @@ object BottleneckAdvisor {
         body: BodyState,
         state: GameState
     ): Advice? {
-        val problem = findProblem(body, state) ?: return null
-        val action = bestFix(body, state, problem)
-        val affordable = action != null && isAffordable(body, state, action)
+        val calm = withoutPush(state)
+        val problem = findProblem(body, calm) ?: return null
+        val action = bestFix(body, calm, problem)
+        val affordable = action != null && isAffordable(body, calm, action)
         return Advice(problem, action, affordable)
     }
 
@@ -38,14 +39,18 @@ object BottleneckAdvisor {
         state: GameState
     ): Problem? {
         if (!body.unlocked) return null
-        val budget = ThrottleCalculator.computeBodyBudget(body, state)
+        val calm = withoutPush(state)
+        val budget = ThrottleCalculator.computeBodyBudget(body, calm)
         val hottest = budget.districts.values.filter { it.isHot }.minByOrNull { it.thermalRatio }
         return when {
             budget.powerRatio < 1.0 && budget.powerRatio <= (hottest?.thermalRatio ?: 1.0) -> Problem.LowPower
             hottest != null -> Problem.Overheating(hottest.id)
-            else -> missingInput(body, state, budget) ?: storageTooSmall(body, budget)
+            else -> missingInput(body, calm, budget) ?: storageTooSmall(body, budget)
         }
     }
+
+    /** Half a minute of overdrive is no reason to rebuild anything. */
+    private fun withoutPush(state: GameState): GameState = state.copy(overdrive = OverdriveState())
 
     private data class Fix(
         val action: SimInputEvent,

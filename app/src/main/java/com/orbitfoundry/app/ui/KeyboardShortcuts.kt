@@ -2,10 +2,13 @@ package com.orbitfoundry.app.ui
 
 import android.view.KeyEvent
 import com.orbitfoundry.app.viewmodel.ActiveOverlay
+import com.orbitfoundry.app.viewmodel.GameTab
 import com.orbitfoundry.app.viewmodel.OrbitViewModel
+import com.orbitfoundry.sim.Districts
+import com.orbitfoundry.sim.Overdrive
 import com.orbitfoundry.sim.SimInputEvent
 
-/** Space, C and Esc. While a panel covers the game only Esc acts, so keys never change the game behind it. */
+/** Space, C, the number of a tab, and Esc. While a panel covers the game only Esc acts, so keys never change the game behind it. */
 internal fun handleGameShortcut(
     event: KeyEvent,
     viewModel: OrbitViewModel
@@ -17,8 +20,13 @@ internal fun handleGameShortcut(
     return when {
         event.keyCode == KeyEvent.KEYCODE_ESCAPE -> stepBack(viewModel)
         event.keyCode == KeyEvent.KEYCODE_SPACE && !overlayOpen -> {
-            viewModel.dispatch(SimInputEvent.TriggerOverdrive)
+            pushSelectedDistrict(viewModel)
             true
+        }
+        event.keyCode in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9 && !overlayOpen -> {
+            val tab = GameTab.available(state.gameState).getOrNull(event.keyCode - KeyEvent.KEYCODE_1)
+            tab?.let { viewModel.navigation.selectTab(it) }
+            tab != null
         }
         event.keyCode == KeyEvent.KEYCODE_C && canCatch -> {
             viewModel.dispatch(SimInputEvent.CatchSupplyShuttle)
@@ -28,13 +36,23 @@ internal fun handleGameShortcut(
     }
 }
 
-/** Closes the front-most panel, then the selection, then zooms out. Returns false when nothing is left. */
+/** Overdrive for the district the player is looking at, or for the one that gets the most out of it. */
+internal fun pushSelectedDistrict(viewModel: OrbitViewModel) {
+    val state = viewModel.uiState.value
+    val body = state.gameState.body(state.selectedBody)
+    val chosen = state.selectedDistrict ?: state.selectedPad?.let { Districts.districtOf(body.id, it) }
+    val district = chosen?.takeIf { it in body.openDistricts } ?: Overdrive.suggested(state.gameState, body.id)
+    viewModel.dispatch(SimInputEvent.TriggerOverdrive(district))
+}
+
+/** Closes the front-most panel, then the selection, then leaves the tab, then zooms out. Returns false when nothing is left. */
 internal fun stepBack(viewModel: OrbitViewModel): Boolean {
     val state = viewModel.uiState.value
     when {
         state.activeOverlay != ActiveOverlay.NONE -> viewModel.dismissOverlay()
         state.movingFromPad != null -> viewModel.navigation.cancelMove()
         state.hasSelection -> viewModel.navigation.clearSelection()
+        state.tab != GameTab.FACTORY -> viewModel.navigation.selectTab(GameTab.FACTORY)
         state.isZoomedIn -> viewModel.navigation.showOverview()
         else -> return false
     }

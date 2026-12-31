@@ -17,13 +17,13 @@ where you keep everything you know but some of your old answers stop working.
 
 The game never punishes. A poor setup runs slowly, nothing breaks, and being away never costs anything.
 
-## What exists now (Milestone 1, step 1: Earth's core)
+## What exists now (Milestone 1, steps 1 and 2: Earth, up to the first landing)
 
 | Step | Content | State |
 |---|---|---|
 | 1 | New rules, new Earth, new screen | **Done** |
-| 2 | Sparks, projects, evolutions, first launch, satellite | Next |
-| 3 | The Moon: day and night, batteries, fusion, shipping | After that |
+| 2 | Living scene, thermometers, shuttles, projects, evolutions, first launch, satellite | **Done** |
+| 3 | The Moon: day and night, batteries, fusion, shipping | Next |
 
 Until step 3 is done the app ends on Earth, so it should not go out as a store release.
 
@@ -49,6 +49,42 @@ A planet has 3 or 4 districts. Any building may stand anywhere.
 - 25 levels. Each costs 1.5 times the one before and adds 20% of the first level's output.
 - Output jumps by half at levels 5 and 10 and doubles at 20.
 - Moving is free. Swapping and dismantling give back everything that was spent.
+
+### Ideas and projects
+
+`Projects.kt`. Doing things gives the crew ideas, an idea becomes a project, and a project takes 2 to 4 deliveries. It
+takes shape on the horizon. Ideas that haven't come yet are silhouettes with a clue in Research.
+
+| Project | The idea comes from | Leads to |
+|---|---|---|
+| Better drilling | An extractor at level 3 and a hot district or 30 MW to spare, or an extractor at level 5 | Versions for Ore Extractors |
+| Engine test stand | The Spaceport and 400 Fuel | The first engine test |
+| Test rocket | The engine test | The first launch. It falls short half the time, and the next try always works |
+| Satellite | The test rocket | The Solar System |
+| Moon landing | The satellite and Hulls in stock | Step 3 |
+
+Ideas follow from what the player has, so they can come late but can't be missed. They may come while the player is
+away. Deliveries, launches and choices are always the player's.
+
+### Versions and specialties
+
+`Evolutions.kt`. At level 5 a building picks one of two versions, for factories hot on little power or cool on a lot. At
+level 10 it picks a specialty.
+
+- The fee is a quarter of what the building costs up to that level. It is the same whenever the choice is made, so
+  rebuilding never saves anything, and it is never refunded.
+- Changing costs the fee again and 10 minutes at a standstill.
+- A choice that waits never blocks an upgrade. Neither version is best everywhere (`EvolutionTest`).
+
+### Overdrive
+
+One district makes twice as much for 30 seconds and gives off half as much heat again, then 90 seconds of rest. The
+button at the top picks the selected district, or else the one that gets the most out of it.
+
+### The crew
+
+Dot the engineer, Ellis the scientist and Juno the pilot say one line about each big moment. Lines go away by
+themselves, can be read again, and can be turned off.
 
 ### Running out is never a dead end
 
@@ -77,7 +113,7 @@ Factories leave enough stock in place to afford the next level of whatever makes
   device, everything stands still.
 - Touch: tap, drag, pinch. Mouse: click, right-click to upgrade, wheel to zoom, hover for names. Keyboard: Tab, arrows
   and Enter to pick, Space for Overdrive, C to catch the shuttle, Esc to step back.
-- Tabs for the Solar System and Research appear in step 2, when there is something in them.
+- Tabs: Factory, Solar System, Research, or keys 1 to 3. Each appears once there is something in it.
 
 ### Saves
 
@@ -97,4 +133,7 @@ Factories leave enough stock in place to afford the next level of whatever makes
 | Power Ridge opens | 25–120 |
 | Spaceport opens | 25–150 |
 
-Until the Spaceport something new happens at least every 45 minutes, and nobody has everything at level 25 after five days.
+The satellite is up around the end of the first day, on the second to fourth day for players who stay at level 6. Every
+play style gets every idea and reaches the Moon.
+
+Until the satellite something new happens at least every 45 minutes, and nobody has everything at level 25 after five days.

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -19,6 +20,7 @@ import com.orbitfoundry.sim.DistrictId
 import com.orbitfoundry.sim.Districts
 import com.orbitfoundry.sim.GameState
 import com.orbitfoundry.sim.NumberFormatter
+import com.orbitfoundry.sim.Overdrive
 import com.orbitfoundry.sim.ThrottleCalculator
 import com.orbitfoundry.ui.theme.LocalOrbitColors
 
@@ -29,6 +31,7 @@ internal fun DistrictPanel(
     body: BodyState,
     districtId: DistrictId,
     onOpen: () -> Unit,
+    onOverdrive: () -> Unit,
     onClose: () -> Unit
 ) {
     val tokens = LocalOrbitColors.current
@@ -69,6 +72,7 @@ internal fun DistrictPanel(
         )
         if (isOpen) {
             HeatMeter(state, body, districtId)
+            OverdriveSection(state, districtId, onOverdrive)
         } else {
             OpenSection(state, body, districtId, onOpen)
         }
@@ -93,6 +97,37 @@ private fun HeatMeter(
             },
         style = MaterialTheme.typography.labelMedium,
         color = tokens.onSurfaceMuted
+    )
+}
+
+@Composable
+private fun OverdriveSection(
+    state: GameState,
+    districtId: DistrictId,
+    onOverdrive: () -> Unit
+) {
+    val overdrive = state.overdrive
+    val time = { seconds: Double -> NumberFormatter.formatDuration(seconds.toLong()) }
+    val label =
+        when {
+            Overdrive.isOn(state, districtId) ->
+                stringResource(R.string.action_overdrive_active, time(overdrive.activeRemainingSec))
+            overdrive.cooldownRemainingSec > 0.0 ->
+                stringResource(R.string.action_overdrive_cd, time(overdrive.cooldownRemainingSec))
+            else -> stringResource(R.string.action_overdrive_here)
+        }
+    val hotter = NumberFormatter.formatPercent(Overdrive.HEAT_FACTOR - 1.0)
+    OutlinedButton(
+        onClick = onOverdrive,
+        enabled = overdrive.cooldownRemainingSec <= 0.0,
+        modifier = Modifier.fillMaxWidth().testTag(OrbitTestTags.DISTRICT_OVERDRIVE_BTN)
+    ) {
+        Text(label, style = MaterialTheme.typography.labelMedium)
+    }
+    Text(
+        text = stringResource(R.string.note_overdrive, hotter),
+        style = MaterialTheme.typography.labelSmall,
+        color = LocalOrbitColors.current.onSurfaceMuted
     )
 }
 

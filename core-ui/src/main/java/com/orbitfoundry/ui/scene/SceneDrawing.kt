@@ -17,6 +17,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.Density
 import com.orbitfoundry.sim.DistrictId
+import com.orbitfoundry.sim.EvolutionOption
 import com.orbitfoundry.sim.GoodsFlow
 import com.orbitfoundry.sim.ModuleType
 import com.orbitfoundry.sim.StatusHealth
@@ -41,7 +42,11 @@ data class BuildingView(
     val activity: Float,
     val sprite: ImageBitmap?,
     /** Whether the moving parts are drawn. They fit the pictures of Earth only. */
-    val isAnimated: Boolean = true
+    val isAnimated: Boolean = true,
+    val version: EvolutionOption? = null,
+    /** Waits for the player to pick a version or a specialty. */
+    val hasOpenChoice: Boolean = false,
+    val isRefitting: Boolean = false
 )
 
 data class DistrictView(
@@ -50,7 +55,8 @@ data class DistrictView(
     val isOpen: Boolean,
     val status: StatusHealth,
     /** Null for a closed district. */
-    val temperature: SignTemperature?
+    val temperature: SignTemperature?,
+    val isPushed: Boolean = false
 )
 
 data class SignTemperature(
@@ -67,14 +73,16 @@ data class SceneView(
     val selectedDistrict: DistrictId? = null,
     val flows: List<GoodsFlow> = emptyList(),
     /** While a building is being moved, every pad it can go to is lit. */
-    val isMoving: Boolean = false
+    val isMoving: Boolean = false,
+    val site: ProjectSite? = null
 )
 
 /** Values that change from frame to frame. */
 data class SceneMotion(
     val clock: SceneClock,
     val burstPad: Int?,
-    val burst: Float
+    val burst: Float,
+    val launch: LaunchMoment? = null
 )
 
 class SceneText(
@@ -105,6 +113,11 @@ fun DrawScope.drawSceneLife(
     text: SceneText,
     tokens: OrbitColorTokens
 ) {
+    if (motion.launch != null) {
+        drawLaunch(motion.launch, layout, motion.clock.seconds, tokens)
+    } else if (view.site != null) {
+        drawSite(view.site, layout, tokens)
+    }
     for (plot in layout.plots) {
         val district = view.districts.first { it.id == plot.id }
         drawDistrictFrame(plot, district, view.selectedDistrict == plot.id, tokens)
@@ -123,10 +136,15 @@ private fun DrawScope.drawDistrictFrame(
     selected: Boolean,
     tokens: OrbitColorTokens
 ) {
-    if (district.isOpen && !selected) return
+    if (district.isOpen && !selected && !district.isPushed) return
     val dash = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)).takeIf { !district.isOpen }
-    val color = if (selected) tokens.primaryAccent else tokens.onSurface.copy(alpha = 0.55f)
-    val width = if (selected) 3f else 1.5f
+    val color =
+        when {
+            district.isPushed -> tokens.warningAmber
+            selected -> tokens.primaryAccent
+            else -> tokens.onSurface.copy(alpha = 0.55f)
+        }
+    val width = if (selected || district.isPushed) 3f else 1.5f
     drawPath(plotOutline(plot), color, style = Stroke(width, pathEffect = dash))
 }
 
@@ -227,10 +245,12 @@ private fun DrawScope.drawPad(
     val side = radius * SPRITE_SIDE * growth
     val frame = Rect(Offset(center.x - side / 2f, center.y + radius * SceneGeometry.DROP - side), Size(side, side))
     val flash = if (burst > 0f) 0.65f * (1f - burst) else 0f
-    building.sprite?.let { drawSprite(it, frame, flash) }
+    val strength = if (building.isRefitting) 0.45f else 1f
+    building.sprite?.let { drawSprite(it, frame, flash, strength) }
     if (building.isAnimated && motion.clock.isMoving) drawWork(building, WorkMoment(index, motion.clock), frame)
     if (burst > 0f && burst < 1f) drawSparks(center, radius, burst, tokens)
     drawLevelPlate(center, radius, building, text, tokens)
+    drawVersionBadge(center, radius, building, motion.clock.seconds, tokens)
 }
 
 private fun DrawScope.drawEmptyPad(
@@ -258,14 +278,15 @@ private fun DrawScope.drawEmptyPad(
 private fun DrawScope.drawSprite(
     sprite: ImageBitmap,
     frame: Rect,
-    flash: Float
+    flash: Float,
+    strength: Float
 ) {
     val fit = frame.width / maxOf(sprite.width, sprite.height)
     withTransform({
         translate(frame.left, frame.top)
         scale(fit, fit, Offset.Zero)
     }) {
-        drawImage(sprite)
+        drawImage(sprite, alpha = strength)
         if (flash > 0f) drawImage(sprite, alpha = flash, colorFilter = ColorFilter.tint(Color.White))
     }
 }

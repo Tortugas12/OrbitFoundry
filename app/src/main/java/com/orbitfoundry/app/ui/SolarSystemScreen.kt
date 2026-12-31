@@ -1,0 +1,126 @@
+package com.orbitfoundry.app.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.dp
+import com.orbitfoundry.app.R
+import com.orbitfoundry.sim.GameState
+import com.orbitfoundry.sim.ProjectId
+import com.orbitfoundry.sim.SimInputEvent
+import com.orbitfoundry.ui.canvas.SkyLabels
+import com.orbitfoundry.ui.canvas.drawSolarSystem
+import com.orbitfoundry.ui.canvas.rememberSceneClock
+import com.orbitfoundry.ui.theme.LocalOrbitColors
+
+private const val CARD_SHARE = 0.5f
+
+/** What the satellite sees: home, the Moon, and worlds that are still out of reach. */
+@Composable
+internal fun SolarSystemScreen(
+    state: GameState,
+    onAction: (SimInputEvent) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalOrbitColors.current
+    BoxWithConstraints(modifier = modifier.background(tokens.background).testTag(OrbitTestTags.SOLAR_SYSTEM_SCREEN)) {
+        if (WindowLayout.forWidth(maxWidth) == WindowLayout.SIDE_PANEL) {
+            val side = WindowLayout.sidePanelWidth(maxWidth)
+            Row(modifier = Modifier.fillMaxSize()) {
+                SolarMap(state, Modifier.weight(1f).fillMaxHeight())
+                MoonCard(state, onAction, Modifier.width(side))
+            }
+        } else {
+            val cardHeight = maxHeight * CARD_SHARE
+            Column(modifier = Modifier.fillMaxSize()) {
+                SolarMap(state, Modifier.weight(1f).fillMaxWidth())
+                MoonCard(state, onAction, Modifier.heightIn(max = cardHeight))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SolarMap(
+    state: GameState,
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalOrbitColors.current
+    val clock = rememberSceneClock(emptyList())
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.typography.labelMedium
+    val labels =
+        SkyLabels(
+            earth = stringResource(R.string.world_earth),
+            moon = stringResource(R.string.world_moon),
+            unknown = stringResource(R.string.world_unknown)
+        )
+    val description = stringResource(R.string.solar_map_description)
+    val hasLanded = state.journey.isDone(ProjectId.MOON_LANDING)
+    Box(modifier = modifier.clipToBounds()) {
+        Canvas(modifier = Modifier.fillMaxSize().semantics { contentDescription = description }) {
+            drawSolarSystem(clock.seconds, hasLanded, tokens) { place, spot ->
+                val text =
+                    measurer.measure(
+                        text = labels.of(place),
+                        style = style,
+                        softWrap = false
+                    )
+                val color = if (place.isReachable) tokens.onBackground else tokens.onSurfaceMuted
+                val half = text.size.width / 2f
+                val x = (spot.x - half).coerceIn(0f, (size.width - text.size.width).coerceAtLeast(0f))
+                drawText(text, color, Offset(x, spot.y))
+            }
+        }
+        Text(
+            text = stringResource(R.string.solar_title),
+            style = MaterialTheme.typography.titleLarge,
+            color = tokens.onBackground,
+            modifier = Modifier.align(Alignment.TopStart).padding(14.dp)
+        )
+    }
+}
+
+@Composable
+private fun MoonCard(
+    state: GameState,
+    onAction: (SimInputEvent) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalOrbitColors.current
+    Column(modifier = modifier.verticalScroll(rememberScrollState()).padding(12.dp)) {
+        ProjectCard(state, ProjectId.MOON_LANDING, onAction)
+        if (state.journey.isDone(ProjectId.MOON_LANDING)) {
+            Text(
+                text = stringResource(R.string.moon_next),
+                style = MaterialTheme.typography.bodyMedium,
+                color = tokens.onBackground,
+                modifier = Modifier.padding(top = 10.dp)
+            )
+        }
+    }
+}

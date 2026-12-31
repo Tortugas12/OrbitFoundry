@@ -69,6 +69,18 @@ class SceneNavigation internal constructor(
         uiState.update { it.copy(isZoomedIn = zoomedIn) }
     }
 
+    fun selectTab(tab: GameTab) {
+        savedStateHandle[KEY_TAB] = tab.name
+        clearSelection()
+        uiState.update { it.copy(selectedTab = tab) }
+    }
+
+    /** The whole planet, with nothing in front of the horizon. */
+    internal fun watchLaunch() {
+        selectTab(GameTab.FACTORY)
+        showOverview()
+    }
+
     fun showOverview() {
         val state = uiState.value
         if (state.isZoomedIn) soundPlayer.play(SoundCue.ZOOM, state.gameState.settings.sfxMuted)
@@ -76,6 +88,7 @@ class SceneNavigation internal constructor(
     }
 
     internal companion object {
+        private const val KEY_TAB = "orbit_tab"
         private const val KEY_PAD = "orbit_pad"
         private const val KEY_DISTRICT = "orbit_district"
 
@@ -84,6 +97,8 @@ class SceneNavigation internal constructor(
             state: OrbitUiState
         ): OrbitUiState =
             state.copy(
+                selectedTab =
+                    GameTab.entries.firstOrNull { it.name == handle.get<String>(KEY_TAB) } ?: GameTab.FACTORY,
                 selectedPad = handle.get<Int>(KEY_PAD),
                 selectedDistrict =
                     handle.get<String>(KEY_DISTRICT)?.let { name -> DistrictId.entries.firstOrNull { it.name == name } }

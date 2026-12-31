@@ -56,6 +56,8 @@ internal sealed interface PillTarget {
     data class AtPad(val padIndex: Int) : PillTarget
 
     data class AtDistrict(val district: DistrictId) : PillTarget
+
+    data object InResearch : PillTarget
 }
 
 internal object PillLogic {
@@ -83,6 +85,7 @@ internal object PillLogic {
                     is Goal.BuildFirst -> bestFreePad(body, goal.type)?.let { PillTarget.AtPad(it) }
                     is Goal.OpenDistrict -> PillTarget.AtDistrict(goal.district)
                     is Goal.ReachLevel -> PillTarget.AtPad(goal.padIndex)
+                    is Goal.Deliver, is Goal.Launch -> PillTarget.InResearch
                 }
         }
 
@@ -247,6 +250,19 @@ private fun goalText(
                     stringResource(resourceNameRes(goal.resource))
                 )
             }
+        is Goal.Deliver ->
+            if (goal.progress >= 1.0) {
+                stringResource(R.string.goal_deliver_ready, stringResource(projectNameRes(goal.project)))
+            } else {
+                stringResource(
+                    R.string.goal_deliver,
+                    stringResource(projectNameRes(goal.project)),
+                    NumberFormatter.format(goal.have, mode),
+                    NumberFormatter.format(goal.needed, mode),
+                    stringResource(resourceNameRes(goal.resource))
+                )
+            }
+        is Goal.Launch -> stringResource(R.string.goal_launch, stringResource(projectNameRes(goal.project)))
         is Goal.ReachLevel ->
             stringResource(
                 R.string.goal_level,

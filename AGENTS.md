@@ -34,6 +34,8 @@ The game itself is specified in **[docs/v3-design.md](docs/v3-design.md)**, whic
 - **Coarse Tick Resolution:** 1-minute deterministic ticks (`deltaSec = 60`, max 720 ticks + remainder).
 - **Strict Accumulation Only:** Offline ticks may accumulate resources, evaluate soft-throttling, and carry on deliveries that are already set up. Offline ticks must perform **zero** auto-upgrades, **zero** auto-builds, and **zero** decisions that belong to the player.
 - **100% Dismantle / Swap Refund:** Removing or swapping a building must always restore 100% of its build and level costs. Moving is free.
+- **Evolution Fees:** The one thing that is never refunded. The fee is marked as such, is the same at every level, and rebuilding must never avoid it. An open choice never blocks an upgrade.
+- **No Dead Ends:** Every idea on the road to the Moon must turn up for every play style (`PacingTest`). A launch never costs anything, however it ends.
 - **Soft-Throttling Floor:** `throttle = min(planet power, district heat)` clamped to a safe floor (`0.25`), so no planet ever deadlocks at zero output.
 - **Districts & Links:** Power is shared by the planet, heat stays in its district. Links and fit bonuses only add output, never input demand or a penalty.
 - **Honest Previews & Advice:** Every previewed number comes from carrying the action out on a copy of the game. Advice only names actions the rules allow right now, and the goal pill never shows a time.
@@ -46,7 +48,7 @@ The game itself is specified in **[docs/v3-design.md](docs/v3-design.md)**, whic
 3. **Overlay & sheet clearance:** Suppress persistent HUD overlays/docks over open drawers or modal sheets, and enforce shared-wrapper bottom clearance rather than per-screen hacks.
 4. **Pager/carousel safety (if added):** Filter `settledPage` by `!isScrollInProgress`, never abort `animateScrollToPage` on `isScrollInProgress`, and cover rapid back-to-back input with Compose UI tests.
 5. **Centralized strings:** Put every user-facing label, badge description, tooltip, FTUE hint, empty state, and Settings string in `res/values/strings.xml` from day 1. Run `rg` sweeps after any rename.
-6. **Colorblind-safe indicators & 3-theme parity:** Every bottleneck/status badge pairs color with a distinct geometric shape/icon. Theme tokens (Deep Space Indigo default, OLED Neon, NASA Ceramic), number formatting (Short-Suffix / Scientific), temperature unit (°F / °C), display size, and mute toggles apply uniformly across the scene, panels, offline summary, and Settings.
+6. **Colorblind-safe indicators & 3-theme parity:** Every bottleneck/status badge pairs color with a distinct geometric shape/icon. Theme tokens (Deep Space Indigo default, OLED Neon, NASA Ceramic), number formatting (Short-Suffix / Scientific), temperature unit (°F / °C), display size, crew messages, and mute toggles apply uniformly across the scene, panels, offline summary, and Settings.
 7. **Scene coverage:** The camera must never show past the edge of the scene, and buildings must never overlap in any window. `SceneGeometryTest` checks both; keep it passing for new layouts.
 8. **Gradients:** Three colors at most per `Brush`. Four in one freeze the emulators that CI runs (see `Thermometer.kt`).
 
@@ -60,7 +62,7 @@ The game itself is specified in **[docs/v3-design.md](docs/v3-design.md)**, whic
   - `<uses-feature android:name="android.hardware.type.pc" android:required="false" />`
   - `android:configChanges="orientation|screenLayout|screenSize|smallestScreenSize"`
 - State must survive resize and config changes via `ViewModel` + `SavedStateHandle`. Multi-resume safe.
-- Support touch, mouse (hover tooltips, scroll-wheel zoom, right-click quick upgrade), and keyboard (`Space` overdrive, `C` catch the supply shuttle, `Esc` step back, `Tab`/Arrows + `Enter` traversal).
+- Support touch, mouse (hover tooltips, scroll-wheel zoom, right-click quick upgrade), and keyboard (`Space` overdrive, `C` catch the supply shuttle, `1`–`3` tabs, `Esc` step back, `Tab`/Arrows + `Enter` traversal).
 
 ## 7. Persistence & GPGS v2
 

@@ -3,9 +3,11 @@ package com.orbitfoundry.app.viewmodel
 import com.orbitfoundry.platform.gpgs.CloudConflictState
 import com.orbitfoundry.platform.gpgs.GamesSignInState
 import com.orbitfoundry.sim.BodyId
+import com.orbitfoundry.sim.CrewLine
 import com.orbitfoundry.sim.DistrictId
 import com.orbitfoundry.sim.GameState
 import com.orbitfoundry.sim.OfflineSummary
+import com.orbitfoundry.sim.ProjectId
 import com.orbitfoundry.sim.ResourceType
 import com.orbitfoundry.sim.SimulationEngine
 
@@ -14,7 +16,8 @@ enum class ActiveOverlay {
     SETTINGS,
     OFFLINE_SUMMARY,
     CLOUD_CONFLICT,
-    SAVE_NOTICE
+    SAVE_NOTICE,
+    CREW_LOG
 }
 
 /** Something about the player's save that a message fading after a moment would not do justice. */
@@ -43,8 +46,34 @@ enum class StatusMessage {
     SAVE_UNREADABLE,
     NOT_ENOUGH,
     ACTION_REJECTED,
-    SUPPLY_CAPPED
+    SUPPLY_CAPPED,
+    LAUNCH_REACHED,
+    LAUNCH_FELL_SHORT
 }
+
+enum class GameTab {
+    FACTORY,
+    SOLAR_SYSTEM,
+    RESEARCH;
+
+    companion object {
+        /** A tab appears once there is something in it. */
+        fun available(state: GameState): List<GameTab> =
+            entries.filter {
+                when (it) {
+                    FACTORY -> true
+                    SOLAR_SYSTEM -> state.journey.isDone(ProjectId.SATELLITE)
+                    RESEARCH -> state.journey.projects.isNotEmpty()
+                }
+            }
+    }
+}
+
+/** A launch the player has set off and is watching. How it ends is already decided. */
+data class LaunchInProgress(
+    val project: ProjectId,
+    val reachedGoal: Boolean
+)
 
 /** What the player just got out of a supply shuttle. */
 data class SupplyCatch(
@@ -70,8 +99,15 @@ data class OrbitUiState(
     val signInState: GamesSignInState = GamesSignInState.LocalOnly,
     val statusMessage: StatusMessage? = null,
     val lastCatch: SupplyCatch? = null,
+    val selectedTab: GameTab = GameTab.FACTORY,
+    val launch: LaunchInProgress? = null,
+    /** Said just now and not shown yet, oldest first. */
+    val crewLines: List<CrewLine> = emptyList(),
     val initialized: Boolean = false
 ) {
+    val tab: GameTab
+        get() = if (selectedTab in GameTab.available(gameState)) selectedTab else GameTab.FACTORY
+
     val hasSelection: Boolean
         get() = selectedPad != null || selectedDistrict != null
 }

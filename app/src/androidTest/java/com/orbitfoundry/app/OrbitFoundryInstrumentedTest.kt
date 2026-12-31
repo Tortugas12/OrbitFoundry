@@ -7,6 +7,8 @@ import android.content.pm.PackageManager
 import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -125,6 +127,24 @@ class OrbitFoundryInstrumentedTest {
         tapInPanel(OrbitTestTags.formatButton(NumberFormatMode.SCIENTIFIC.name))
         composeRule.onNodeWithTag(OrbitTestTags.OVERLAY_CLOSE_BTN).performScrollTo().performClick()
         composeRule.onNodeWithTag(OrbitTestTags.SETTINGS_PANEL).assertDoesNotExist()
+    }
+
+    @Test
+    fun crewMessagesCanBeReadAgainAndTurnedOff() {
+        tap(OrbitTestTags.SETTINGS_BTN)
+        composeRule.onNodeWithTag(OrbitTestTags.CREW_SWITCH).performScrollTo().assertIsOn().performClick()
+        composeRule.onNodeWithTag(OrbitTestTags.CREW_SWITCH).assertIsOff().performClick()
+        tapInPanel(OrbitTestTags.CREW_LOG_BTN)
+        composeRule.onNodeWithTag(OrbitTestTags.CREW_LOG).assertIsDisplayed()
+        composeRule.onNodeWithTag(OrbitTestTags.OVERLAY_CLOSE_BTN).performClick()
+        composeRule.onNodeWithTag(OrbitTestTags.CREW_LOG).assertDoesNotExist()
+    }
+
+    @Test
+    fun anOpenDistrictCanBePushed() {
+        tap(OrbitTestTags.district(DistrictId.EARTH_QUARRY))
+        composeRule.onNodeWithTag(OrbitTestTags.DISTRICT_OVERDRIVE_BTN).performScrollTo().performClick()
+        composeRule.onNodeWithTag(OrbitTestTags.DISTRICT_OVERDRIVE_BTN).assertIsNotEnabled()
     }
 
     @Test

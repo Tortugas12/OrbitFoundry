@@ -26,7 +26,18 @@ sealed interface SimInputEvent {
 
     data class RemoveRoute(val routeId: String) : SimInputEvent
 
-    data object TriggerOverdrive : SimInputEvent
+    data class TriggerOverdrive(val districtId: DistrictId) : SimInputEvent
+
+    data class ChooseEvolution(
+        val bodyId: BodyId,
+        val padIndex: Int,
+        val tier: EvolutionTier,
+        val option: EvolutionOption
+    ) : SimInputEvent
+
+    data class DeliverToProject(val projectId: ProjectId) : SimInputEvent
+
+    data class LaunchProject(val projectId: ProjectId) : SimInputEvent
 
     data object CatchSupplyShuttle : SimInputEvent
 
@@ -63,7 +74,26 @@ sealed interface SimEmittedEvent {
 
     data class ShuttleDelivered(val shuttleId: String, val resource: ResourceType, val amount: Double) : SimEmittedEvent
 
-    data object OverdriveActivated : SimEmittedEvent
+    data class OverdriveActivated(val districtId: DistrictId) : SimEmittedEvent
+
+    data class EvolutionChosen(
+        val bodyId: BodyId,
+        val padIndex: Int,
+        val moduleType: ModuleType,
+        val tier: EvolutionTier,
+        val option: EvolutionOption
+    ) : SimEmittedEvent
+
+    data class IdeaFound(val projectId: ProjectId) : SimEmittedEvent
+
+    data class ProjectDelivered(val projectId: ProjectId, val delivered: Int) : SimEmittedEvent
+
+    /** A flight that falls short may be tried again right away. */
+    data class ProjectLaunched(val projectId: ProjectId, val reachedGoal: Boolean) : SimEmittedEvent
+
+    data class ProjectDone(val projectId: ProjectId) : SimEmittedEvent
+
+    data class CrewSpoke(val line: CrewLine) : SimEmittedEvent
 
     data class SupplyCaught(
         val kind: SupplyKind,
