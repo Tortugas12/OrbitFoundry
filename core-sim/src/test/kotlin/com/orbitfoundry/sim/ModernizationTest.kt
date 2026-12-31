@@ -25,16 +25,44 @@ class ModernizationTest {
 
     private fun earth(state: GameState) = state.body(BodyId.EARTH)
 
+    private fun isModern(
+        pad: Pad,
+        world: BodyId
+    ) = Modernization.lookOf(pad, world) == BodyId.MOON
+
+    private fun isModern(body: BodyState) = Modernization.lookOf(body) == BodyId.MOON
+
     @Test
-    fun `Helium-3 is asked for on Earth from level 11 on, and never on the Moon`() {
+    fun `from level 11 on every world takes what the newer ones have, one after the other`() {
+        val silica = ResourceType.SILICA
         for (level in 1..Catalog.MAX_LEVEL) {
-            val onEarth = Modernization.costForLevel(extractor, level, BodyId.EARTH)
             val plain = Catalog.moduleCostForLevel(extractor, level)
-            assertEquals("level $level", level > 10, helium in onEarth)
-            assertEquals(level > 10, helium in Modernization.siloCostForLevel(level, BodyId.EARTH))
-            assertEquals("the rest stays the same", plain, onEarth - helium)
-            assertEquals(plain, Modernization.costForLevel(extractor, level, BodyId.MOON))
+            for (world in BodyId.entries) {
+                val wanted =
+                    when {
+                        level <= 10 || world == BodyId.MARS -> null
+                        world == BodyId.EARTH && level <= 14 -> helium
+                        else -> silica
+                    }
+                val cost = Modernization.costForLevel(extractor, level, world)
+                assertEquals("$world level $level", setOfNotNull(wanted), cost.keys - plain.keys)
+                assertEquals("the rest stays the same", plain, cost - helium - silica)
+                val silo = Modernization.siloCostForLevel(level, world).keys - CommonSilo.costForLevel(level).keys
+                assertEquals(setOfNotNull(wanted), silo)
+            }
         }
+    }
+
+    @Test
+    fun `with Silica a building looks like those on Mars, on Earth and on the Moon`() {
+        val moon = TestStates.body(BodyId.MOON, 1 to extractor, stock = plenty, level = 10)
+        val onMoon = TestStates.send(TestStates.stateWith(moon), SimInputEvent.UpgradeModule(BodyId.MOON, 1)).state
+        assertEquals(BodyId.MARS, Modernization.lookOf(onMoon.body(BodyId.MOON).pads[1], BodyId.MOON))
+        val before = withExtractor(level = 13)
+        val fourteen = TestStates.send(before, raise).state
+        assertEquals(BodyId.MOON, Modernization.lookOf(earth(fourteen).pads[1], BodyId.EARTH))
+        val fifteen = TestStates.send(fourteen, raise).state
+        assertEquals(BodyId.MARS, Modernization.lookOf(earth(fifteen).pads[1], BodyId.EARTH))
     }
 
     @Test
@@ -48,11 +76,11 @@ class ModernizationTest {
     @Test
     fun `the first upgrade with Helium-3 makes a building modern`() {
         val before = withExtractor(level = 9)
-        assertFalse(Modernization.isModern(earth(before).pads[1], BodyId.EARTH))
+        assertFalse(isModern(earth(before).pads[1], BodyId.EARTH))
         val old = TestStates.send(before, raise).state
-        assertFalse(Modernization.isModern(earth(old).pads[1], BodyId.EARTH))
+        assertFalse(isModern(earth(old).pads[1], BodyId.EARTH))
         val modern = TestStates.send(old, raise).state
-        assertTrue(Modernization.isModern(earth(modern).pads[1], BodyId.EARTH))
+        assertTrue(isModern(earth(modern).pads[1], BodyId.EARTH))
         assertEquals(1e7 - 100.0, earth(modern).stock(helium), 1e-6)
     }
 
@@ -60,10 +88,10 @@ class ModernizationTest {
     fun `a modern building stays modern when it moves, and gives everything back`() {
         val modern = TestStates.send(withExtractor(level = 10), raise).state
         val moved = TestStates.send(modern, SimInputEvent.MoveModule(BodyId.EARTH, 1, 2)).state
-        assertTrue(Modernization.isModern(earth(moved).pads[2], BodyId.EARTH))
+        assertTrue(isModern(earth(moved).pads[2], BodyId.EARTH))
         val gone = TestStates.send(moved, SimInputEvent.DismantleModule(BodyId.EARTH, 2)).state
         assertEquals(1e7, earth(gone).stock(helium), 1e-6)
-        assertFalse(Modernization.isModern(earth(gone).pads[2], BodyId.EARTH))
+        assertFalse(isModern(earth(gone).pads[2], BodyId.EARTH))
     }
 
     @Test
@@ -71,17 +99,17 @@ class ModernizationTest {
         val state = withExtractor(level = 1)
         val silo = earth(state).silo.copy(level = 10)
         val before = state.withBody(earth(state).copy(silo = silo))
-        assertFalse(Modernization.isModern(earth(before)))
+        assertFalse(isModern(earth(before)))
         val after = TestStates.send(before, SiloInputEvent.Upgrade(BodyId.EARTH)).state
         assertEquals(11, earth(after).silo.level)
-        assertTrue(Modernization.isModern(earth(after)))
+        assertTrue(isModern(earth(after)))
     }
 
     @Test
     fun `everything on the Moon is modern`() {
         val moon = TestStates.body(BodyId.MOON, 0 to extractor)
-        assertTrue(Modernization.isModern(moon))
-        assertTrue(Modernization.isModern(moon.pads[0], BodyId.MOON))
+        assertTrue(isModern(moon))
+        assertTrue(isModern(moon.pads[0], BodyId.MOON))
     }
 
     @Test

@@ -51,7 +51,8 @@ object ActionPreview {
             ResourceType.ALLOYS to 2.0,
             ResourceType.COMPONENTS to 4.0,
             ResourceType.HULLS to 8.0,
-            ResourceType.HELIUM3 to 8.0
+            ResourceType.HELIUM3 to 8.0,
+            ResourceType.SILICA to 8.0
         )
 
     /** Null when the action is impossible for a reason other than its price. */
@@ -106,6 +107,8 @@ object ActionPreview {
         val pad = body.pads.getOrNull(padIndex)
         val type = pad?.activeType
         if (pad == null || type == null || pad.level >= Catalog.MAX_LEVEL) return null
+        // A second hub in reach adds nothing.
+        if (Catalog.moduleDef(type).help > 0.0) return null
         val home = Districts.districtOf(bodyId, padIndex)
         if (home != null && isSlowedFactory(state, body, home, type)) return null
         val cools = Catalog.moduleDef(type).coolingProvided > 0.0

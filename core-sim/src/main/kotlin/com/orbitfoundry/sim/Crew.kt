@@ -40,7 +40,14 @@ enum class CrewLine(val speaker: CrewMember) {
     FIRST_CARGO(CrewMember.JUNO),
     FUSION_IDEA(CrewMember.ELLIS),
     FUSION_DONE(CrewMember.DOT),
-    FIRST_MODERN(CrewMember.DOT)
+    FIRST_MODERN(CrewMember.DOT),
+    MARS_IDEA(CrewMember.JUNO),
+    MARS_DONE(CrewMember.JUNO),
+    FIRST_STORM(CrewMember.ELLIS),
+    FIRST_SILICA(CrewMember.DOT),
+    MAST_DONE(CrewMember.ELLIS),
+    ROBOTS_IDEA(CrewMember.ELLIS),
+    ROBOTS_DONE(CrewMember.DOT)
 }
 
 /** Which lines have been said, oldest first, so they can be read again. */
@@ -113,10 +120,28 @@ object Crew {
             CrewLine.MOON_DONE -> journey.isDone(ProjectId.MOON_LANDING)
             CrewLine.FUSION_IDEA -> journey.isKnown(ProjectId.FUSION)
             CrewLine.FUSION_DONE -> journey.isDone(ProjectId.FUSION)
+            else -> isMarsLineDue(state, line)
+        }
+    }
+
+    private fun isMarsLineDue(
+        state: GameState,
+        line: CrewLine
+    ): Boolean {
+        val journey = state.journey
+        val mars = state.body(BodyId.MARS)
+        return when (line) {
+            CrewLine.MARS_IDEA -> journey.isKnown(ProjectId.MARS_LANDING)
+            CrewLine.MARS_DONE -> journey.isDone(ProjectId.MARS_LANDING)
+            CrewLine.FIRST_STORM -> Weather.hasSeenStorm(mars, state)
+            CrewLine.FIRST_SILICA -> mars.stock(ResourceType.SILICA) >= 1.0
+            CrewLine.MAST_DONE -> journey.isDone(ProjectId.WEATHER_MAST)
+            CrewLine.ROBOTS_IDEA -> journey.isKnown(ProjectId.ROBOTICS)
+            CrewLine.ROBOTS_DONE -> journey.isDone(ProjectId.ROBOTICS)
             else -> false
         }
     }
 
     private fun hasModern(body: BodyState): Boolean =
-        Modernization.isModern(body) || body.pads.any { Modernization.isModern(it, body.id) }
+        Modernization.lookOf(body) != body.id || body.pads.any { Modernization.lookOf(it, body.id) != body.id }
 }

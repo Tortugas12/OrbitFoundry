@@ -63,8 +63,8 @@ object SiloActions {
         return when (event) {
             is SiloInputEvent.Upgrade -> {
                 events.add(SimEmittedEvent.SiloUpgraded(body.id, silo.level + 1))
-                val isModern = silo.isModern || Modernization.needsHelium(silo.level + 1, body.id)
-                body.copy(silo = silo.copy(level = silo.level + 1, isModern = isModern))
+                val look = Modernization.sourceFor(silo.level + 1, body.id) ?: silo.look
+                body.copy(silo = silo.copy(level = silo.level + 1, look = look))
             }
             is SiloInputEvent.ChooseVersion -> {
                 events.add(SimEmittedEvent.SiloVersionChosen(body.id, event.option))

@@ -139,7 +139,7 @@ object ThrottleCalculator {
     ): Load {
         val bodyDef = Catalog.bodyDef(body.id)
         val load = Load(district)
-        load.cooling = FREE_DISTRICT_COOLING * bodyDef.coolingMultiplier
+        load.cooling = FREE_DISTRICT_COOLING * bodyDef.coolingMultiplier * Weather.coolingFactor(body, state)
         for (pad in Districts.openPads(body, district)) {
             val own = padLoad(body, state, pad, fueled) ?: continue
             load.produced += own.produced
@@ -161,15 +161,16 @@ object ThrottleCalculator {
     ): PadLoad? {
         val def = Evolutions.workingDef(pad) ?: return null
         val district = Districts.districtOf(body.id, pad.index)
-        val used = Catalog.levelScale(pad.level)
-        val made = used * DistrictLinks.outputMultiplier(body, pad.index)
+        val used = Catalog.useScale(pad.level, body.id)
+        val made = Catalog.outputScale(pad.level, body.id) * DistrictLinks.outputMultiplier(body, pad.index)
         val source =
             when (def.type) {
                 ModuleType.SOLAR_ARRAY -> Nights.sunAt(body, state, district)
                 ModuleType.FUSION_REACTOR -> Fusion.outputWith(fueled)
+                ModuleType.WIND_TURBINE -> Weather.windAt(body, state)
                 else -> 1.0
             }
-        val cooling = def.coolingProvided * made
+        val cooling = def.coolingProvided * made * Weather.coolingFactor(body, state)
         return PadLoad(
             produced = def.powerProduced * made * source * Overdrive.outputFactor(state, district),
             demand = def.powerDemand * used,

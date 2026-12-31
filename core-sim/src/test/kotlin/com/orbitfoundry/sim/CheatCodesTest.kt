@@ -59,6 +59,18 @@ class CheatCodesTest {
     }
 
     @Test
+    fun `Mars and the robots can be reached in one go`() {
+        val mars = start.enter("MARS")
+        assertTrue(BodyId.entries.all { mars.body(it).unlocked })
+        assertTrue("the Moon is built", mars.body(BodyId.MOON).freePads().isEmpty())
+        assertEquals(1, mars.body(BodyId.MARS).builtPads().size)
+        val robots = start.enter("ROBOTS")
+        for (world in BodyId.entries) assertTrue(Catalog.isAvailable(ModuleType.ROBOT_HUB, world, robots))
+        assertTrue(robots.body(BodyId.EARTH).stock(ResourceType.SILICA) > 0.0)
+        assertTrue(robots.enter("LEVEL 25").body(BodyId.MOON).builtPads().all { it.level == Catalog.MAX_LEVEL })
+    }
+
+    @Test
     fun `levels go up and down as if they had been paid for`() {
         val low = start.enter("LEVEL 3")
         val pad = low.body(BodyId.EARTH).pads.first()
@@ -84,7 +96,7 @@ class CheatCodesTest {
 
     @Test
     fun `anything else changes nothing`() {
-        for (code in listOf("", "MARS", "LEVEL", "LEVEL 0", "LEVEL 26", "10")) {
+        for (code in listOf("", "BELT", "LEVEL", "LEVEL 0", "LEVEL 26", "10")) {
             val result = TestStates.send(start, SimInputEvent.EnterCode(code))
             assertEquals(code, RejectionReason.UNKNOWN_CODE, TestStates.rejection(result))
             assertEquals(code, SimulationEngine.step(start, 0.0).state, result.state)

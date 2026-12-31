@@ -21,6 +21,20 @@ internal object SaveUpgrade {
         return JsonObject(refundInBodies(root) + parked)
     }
 
+    /** Worlds that weren't there yet are added, still out of reach. */
+    fun addWorlds(state: GameState): GameState =
+        state.copy(
+            bodies = addWorlds(state.bodies),
+            parkedUniverses =
+                state.parkedUniverses.mapValues { (_, parked) -> parked.copy(bodies = addWorlds(parked.bodies)) }
+        )
+
+    private fun addWorlds(bodies: Map<BodyId, BodyState>): Map<BodyId, BodyState> {
+        // A save that lacks one in the middle is broken, not old.
+        val newest = bodies.keys.maxOrNull() ?: return bodies
+        return bodies + BodyId.entries.filter { it > newest }.associateWith { SimulationEngine.newBody(it) }
+    }
+
     /** Every planet gets its common silo, and every silo is split up completely. */
     fun addSilos(state: GameState): GameState =
         state.copy(

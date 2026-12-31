@@ -34,6 +34,9 @@ data class Evolution(
     /** Made on the side, on top of the usual product. */
     val extraOutputs: Map<ResourceType, Double> = emptyMap(),
     val extraPower: Double = 0.0,
+    /** On top of [output], for something that cools on the side. */
+    val cooling: Double = 1.0,
+    val helpsEverywhere: Boolean = false,
     /** This share of its cooling also reaches every other open district. */
     val sharedCooling: Double = 0.0,
     val launchFuel: Double = 1.0,
@@ -69,7 +72,11 @@ object Evolutions {
             ModuleType.BATTERY_BANK to (Evolution(output = 1.7, heat = 4.0) to Evolution(output = 1.3, heat = 0.0)),
             ModuleType.LAUNCH_PAD to
                 (Evolution(output = 1.3, launchFuel = 1.2) to Evolution(output = 1.1, power = 4.0, launchFuel = 0.0)),
-            ModuleType.RADIATOR_FIN to (Evolution(output = 1.2, power = 0.0) to Evolution(output = 1.7, power = 7.0))
+            ModuleType.RADIATOR_FIN to (Evolution(output = 1.2, power = 0.0) to Evolution(output = 1.7, power = 7.0)),
+            ModuleType.SILICA_SIFTER to (lowPower to lowHeat),
+            ModuleType.WIND_TURBINE to
+                (Evolution(output = 1.4, heat = 2.0, cooling = 0.4) to Evolution(output = 1.1, cooling = 2.0)),
+            ModuleType.ROBOT_HUB to (lowPower to lowHeat)
         )
 
     private val specialties: Map<ModuleType, Pair<Evolution, Evolution>> =
@@ -88,7 +95,13 @@ object Evolutions {
             ModuleType.BATTERY_BANK to (Evolution(output = 1.6) to Evolution(extraPower = 4.0)),
             ModuleType.LAUNCH_PAD to
                 (Evolution(output = 2.0, launchTime = 1.5) to Evolution(output = 0.8, launchTime = 0.5)),
-            ModuleType.RADIATOR_FIN to (Evolution(output = 1.4) to Evolution(output = 0.75, sharedCooling = 0.4))
+            ModuleType.RADIATOR_FIN to (Evolution(output = 1.4) to Evolution(output = 0.75, sharedCooling = 0.4)),
+            ModuleType.SILICA_SIFTER to
+                (deeper to Evolution(output = 0.75, extraOutputs = mapOf(ResourceType.ORE to 2.0))),
+            ModuleType.WIND_TURBINE to
+                (Evolution(output = 1.25) to Evolution(output = 0.8, cooling = 2.5, sharedCooling = 0.3)),
+            ModuleType.ROBOT_HUB to
+                (Evolution(output = 1.5, power = 1.3) to Evolution(output = 0.6, helpsEverywhere = true))
         )
 
     private data class Key(
@@ -242,14 +255,16 @@ object Evolutions {
             powerProduced = def.powerProduced * evolution.output + evolution.extraPower,
             powerDemand = def.powerDemand * evolution.power,
             heatGenerated = def.heatGenerated * evolution.heat,
-            coolingProvided = def.coolingProvided * evolution.output,
+            coolingProvided = def.coolingProvided * evolution.output * evolution.cooling,
             sharedCooling = def.sharedCooling + evolution.sharedCooling,
             inputsPerSec = def.inputsPerSec.mapValues { (_, rate) -> rate * evolution.input },
             outputsPerSec = ActionProcessor.addMaps(made, evolution.extraOutputs),
             storage = def.storage * evolution.output,
             cargo = def.cargo * evolution.output,
             launchFuel = def.launchFuel * evolution.launchFuel,
-            launchSec = def.launchSec * evolution.launchTime
+            launchSec = def.launchSec * evolution.launchTime,
+            help = def.help * evolution.output,
+            helpsEverywhere = def.helpsEverywhere || evolution.helpsEverywhere
         )
     }
 }

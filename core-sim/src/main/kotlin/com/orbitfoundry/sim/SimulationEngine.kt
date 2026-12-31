@@ -14,7 +14,8 @@ object SimulationEngine {
             bodies = BodyId.entries.associateWith { newBody(it) }
         )
 
-    private fun newBody(id: BodyId): BodyState {
+    /** A world as the crew will find it. */
+    internal fun newBody(id: BodyId): BodyState {
         val isEarth = id == BodyId.EARTH
         val firstSolar =
             Pad(0, ModuleType.SOLAR_ARRAY, 1, Catalog.moduleCostForLevel(ModuleType.SOLAR_ARRAY, 1))
@@ -52,7 +53,7 @@ object SimulationEngine {
                     totalTicksSimulated = moved.totalTicksSimulated + 1L
                 )
         }
-        val settled = Landing.settle(current, events)
+        val settled = StoragePlanner.prepareUpgrades(Landing.settle(current, events))
         val inspired = Crew.listen(Projects.findIdeas(settled, events), events)
         return StepResult(state = Achievements.evaluate(inspired, events), emittedEvents = events)
     }

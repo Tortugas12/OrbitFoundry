@@ -40,7 +40,9 @@ data class BuildingReport(
             if (district == null || load == null || def == null) return null
             val budget = ThrottleCalculator.computeBodyBudget(body, state)
             val work = BodyProductionStep.workloads(body, state).firstOrNull { it.padIndex == padIndex }
-            val scale = Catalog.levelScale(pad.level) * Overdrive.outputFactor(state, district)
+            val scale =
+                Catalog.outputScale(pad.level, bodyId) * Overdrive.outputFactor(state, district) *
+                    Weather.workFactor(pad.activeType, body, state)
             val boost = DistrictLinks.outputMultiplier(body, padIndex)
             val possible = def.outputsPerSec.mapValues { (_, rate) -> rate * scale * boost }
             val made = possible.mapValues { (resource, _) -> work?.made?.get(resource) ?: 0.0 }

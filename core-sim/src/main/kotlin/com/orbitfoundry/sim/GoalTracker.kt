@@ -68,6 +68,17 @@ object GoalTracker {
             Step.Open(DistrictId.MOON_BRIGHT_RIDGE)
         )
 
+    private val marsRoad: List<Step> =
+        listOf(
+            Step.Build(ModuleType.ORE_EXTRACTOR),
+            Step.Build(ModuleType.SILICA_SIFTER),
+            Step.Open(DistrictId.MARS_CANYON),
+            Step.Build(ModuleType.ALLOY_SMELTER),
+            Step.Open(DistrictId.MARS_WINDY_RIM),
+            Step.Build(ModuleType.LAUNCH_PAD),
+            Step.Open(DistrictId.MARS_PORT)
+        )
+
     /**
      * The next step on one world. Follows from the state alone, so nothing has to be saved and no goal can be missed.
      */
@@ -78,8 +89,13 @@ object GoalTracker {
         val body = state.body(bodyId)
         // Supplies for the Moon have to leave from somewhere.
         val port = Step.Build(ModuleType.LAUNCH_PAD).takeIf { TechId.ROCKETRY in state.knowledge }
-        val road = if (bodyId == BodyId.EARTH) earthRoad + listOfNotNull(port) else moonRoad
-        val project = Projects.current(state)?.takeIf { Projects.def(it).district.bodyId == bodyId }
+        val road =
+            when (bodyId) {
+                BodyId.EARTH -> earthRoad + listOfNotNull(port)
+                BodyId.MOON -> moonRoad
+                BodyId.MARS -> marsRoad
+            }
+        val project = Projects.current(state, bodyId)
         return road.firstNotNullOfOrNull { step ->
             when (step) {
                 is Step.Build ->

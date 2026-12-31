@@ -8,6 +8,8 @@ import org.junit.Test
 
 class MoonTest {
     private val delta = 1e-6
+    private val scale = Catalog.outputScale(1, BodyId.MOON)
+    private val use = Catalog.useScale(1, BodyId.MOON)
     private val rich = ResourceType.entries.associateWith { 20_000.0 }
 
     private fun moon(
@@ -55,8 +57,8 @@ class MoonTest {
         val state = moon(0 to ModuleType.SOLAR_ARRAY, 8 to ModuleType.SOLAR_ARRAY, 1 to ModuleType.ORE_EXTRACTOR)
         val day = budget(state)
         val dark = state.copy(simTimeSec = Nights.LIGHT_SEC)
-        assertEquals(12.0 + 15.0, day.powerProduced, delta)
-        assertEquals(15.0, budget(dark).powerProduced, delta)
+        assertEquals((12.0 + 15.0) * scale, day.powerProduced, delta)
+        assertEquals(15.0 * scale, budget(dark).powerProduced, delta)
         val night = moon(0 to ModuleType.SOLAR_ARRAY, 1 to ModuleType.ORE_EXTRACTOR).copy(simTimeSec = Nights.LIGHT_SEC)
         val later = SimulationEngine.step(night, 60.0).state
         assertTrue(later.body(BodyId.MOON).stock(ResourceType.ORE) > 20_000.0)
@@ -69,11 +71,11 @@ class MoonTest {
             moon(0 to ModuleType.SOLAR_ARRAY, 1 to ModuleType.ORE_EXTRACTOR, 4 to ModuleType.BATTERY_BANK)
         val dusk = OfflineCatchUpEngine.simulateOffline(start, 3_600L).state
         val body = dusk.body(BodyId.MOON)
-        val stored = minOf(budget(dusk).batteryCapacity, 8.0 * 3_600)
+        val stored = minOf(budget(dusk).batteryCapacity, (12.0 * scale - 4.0 * use) * 3_600)
         assertEquals(stored, body.charge, 1.0)
         assertEquals("batteries carry the night", 1.0, budget(dusk).powerRatio, delta)
         val dawn = OfflineCatchUpEngine.simulateOffline(dusk, 3_600L).state
-        assertEquals(stored - 4.0 * 3_600, dawn.body(BodyId.MOON).charge, 1.0)
+        assertEquals(stored - 4.0 * use * 3_600, dawn.body(BodyId.MOON).charge, 1.0)
         val gone = TestStates.send(dusk, SimInputEvent.DismantleModule(BodyId.MOON, 4)).state
         assertEquals(0.0, SimulationEngine.step(gone, 1.0).state.body(BodyId.MOON).charge, delta)
     }
@@ -97,11 +99,11 @@ class MoonTest {
     @Test
     fun `a reactor burns Helium-3, ignores the dark and still helps without fuel`() {
         val state = moon(0 to ModuleType.FUSION_REACTOR, 1 to ModuleType.ORE_EXTRACTOR).copy(simTimeSec = 4_000.0)
-        assertEquals(35.0, budget(state).powerProduced, delta)
+        assertEquals(35.0 * scale, budget(state).powerProduced, delta)
         val later = SimulationEngine.step(state, 60.0).state
-        assertEquals(20_000.0 - 0.02 * 60, later.body(BodyId.MOON).stock(ResourceType.HELIUM3), delta)
+        assertEquals(20_000.0 - 0.02 * 60 * scale, later.body(BodyId.MOON).stock(ResourceType.HELIUM3), delta)
         val empty = state.withBody(state.body(BodyId.MOON).copy(stockpiles = emptyMap()))
-        assertEquals(35.0 * Fusion.UNFUELED_OUTPUT, budget(empty).powerProduced, delta)
+        assertEquals(35.0 * scale * Fusion.UNFUELED_OUTPUT, budget(empty).powerProduced, delta)
     }
 
     @Test

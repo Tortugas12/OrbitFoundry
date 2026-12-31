@@ -13,6 +13,7 @@ object BodyProductionStep {
             ModuleType.FUSION_REACTOR,
             ModuleType.ORE_EXTRACTOR,
             ModuleType.HELIUM3_HARVESTER,
+            ModuleType.SILICA_SIFTER,
             ModuleType.FUEL_REFINERY,
             ModuleType.ALLOY_SMELTER,
             ModuleType.COMPONENT_FAB,
@@ -92,6 +93,7 @@ object BodyProductionStep {
                     def.powerProduced > 0.0 -> heatSpeed
                     def.storage > 0.0 -> 1.0
                     def.coolingProvided > 0.0 -> coolingShare(budget.districts[district])
+                    def.help > 0.0 -> speed
                     def.outputsPerSec.isEmpty() -> 0.0
                     else -> speed * (busy[pad.index] ?: 0.0)
                 }
@@ -125,7 +127,8 @@ object BodyProductionStep {
         // A reactor doesn't wait for its own power.
         val isReactor = pad.activeType == ModuleType.FUSION_REACTOR
         val throttle = if (isReactor || district == null) 1.0 else budget.throttleFor(district)
-        return Catalog.levelScale(pad.level) * throttle * Overdrive.outputFactor(state, district)
+        val weather = Weather.workFactor(pad.activeType, body, state)
+        return Catalog.outputScale(pad.level, body.id) * throttle * weather * Overdrive.outputFactor(state, district)
     }
 
     /** What one building could do in this tick. */

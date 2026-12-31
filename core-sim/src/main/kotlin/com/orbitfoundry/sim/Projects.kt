@@ -11,7 +11,10 @@ enum class ProjectId {
     TEST_ROCKET,
     SATELLITE,
     MOON_LANDING,
-    FUSION
+    FUSION,
+    MARS_LANDING,
+    WEATHER_MAST,
+    ROBOTICS
 }
 
 data class ProjectDefinition(
@@ -52,6 +55,9 @@ object Projects {
     private const val FUEL_PILE = 400.0
     private const val POWER_TO_SPARE = 30.0
     private const val CURIOUS_LEVEL = 3
+
+    /** What the crew knows once a project is done. */
+    private val teaches = mapOf(ProjectId.FUSION to TechId.FUSION, ProjectId.ROBOTICS to TechId.ROBOTICS)
 
     private val definitions: Map<ProjectId, ProjectDefinition> =
         listOf(
@@ -115,11 +121,46 @@ object Projects {
                 deliveries =
                     listOf(
                         mapOf(ResourceType.HELIUM3 to 200.0),
-                        mapOf(ResourceType.ALLOYS to 60_000.0, ResourceType.COMPONENTS to 35_000.0),
-                        mapOf(ResourceType.HELIUM3 to 1_000.0, ResourceType.HULLS to 20_000.0)
+                        mapOf(ResourceType.ALLOYS to 40_000.0, ResourceType.COMPONENTS to 18_000.0),
+                        mapOf(ResourceType.HELIUM3 to 1_000.0, ResourceType.HULLS to 10_000.0)
                     ),
                 hasLaunch = false,
                 after = ProjectId.MOON_LANDING
+            ),
+            ProjectDefinition(
+                id = ProjectId.MARS_LANDING,
+                district = DistrictId.EARTH_SPACEPORT,
+                deliveries =
+                    listOf(
+                        mapOf(ResourceType.ALLOYS to 80_000.0),
+                        mapOf(ResourceType.COMPONENTS to 35_000.0),
+                        mapOf(ResourceType.HULLS to 20_000.0),
+                        mapOf(ResourceType.FUEL to 40_000.0, ResourceType.HELIUM3 to 4_000.0)
+                    ),
+                after = ProjectId.FUSION
+            ),
+            ProjectDefinition(
+                id = ProjectId.WEATHER_MAST,
+                district = DistrictId.MARS_DUNES,
+                deliveries =
+                    listOf(
+                        mapOf(ResourceType.ALLOYS to 3_000.0, ResourceType.COMPONENTS to 800.0),
+                        mapOf(ResourceType.SILICA to 500.0)
+                    ),
+                hasLaunch = false,
+                after = ProjectId.MARS_LANDING
+            ),
+            ProjectDefinition(
+                id = ProjectId.ROBOTICS,
+                district = DistrictId.EARTH_FOUNDRY_ROW,
+                deliveries =
+                    listOf(
+                        mapOf(ResourceType.SILICA to 400.0),
+                        mapOf(ResourceType.ALLOYS to 60_000.0, ResourceType.COMPONENTS to 40_000.0),
+                        mapOf(ResourceType.SILICA to 2_500.0, ResourceType.HULLS to 10_000.0)
+                    ),
+                hasLaunch = false,
+                after = ProjectId.MARS_LANDING
             )
         ).associateBy { it.id }
 
@@ -144,10 +185,14 @@ object Projects {
         return project != null && !project.isDone && project.delivered >= def(id).deliveries.size
     }
 
-    /** The project on the main road that is waiting for the player. */
-    fun current(state: GameState): ProjectId? =
+    /** The project on the main road that is waiting for the player, on one world or anywhere. */
+    fun current(
+        state: GameState,
+        bodyId: BodyId? = null
+    ): ProjectId? =
         ProjectId.entries.firstOrNull {
-            it != ProjectId.BETTER_DRILLING && state.journey.isKnown(it) && !state.journey.isDone(it)
+            val isHere = bodyId == null || def(it).district.bodyId == bodyId
+            isHere && it != ProjectId.BETTER_DRILLING && state.journey.isKnown(it) && !state.journey.isDone(it)
         }
 
     /** Follows from what the player has, so an idea can come late but can never be missed. */
@@ -180,7 +225,10 @@ object Projects {
                 DistrictId.EARTH_SPACEPORT in earth.openDistricts && earth.stock(ResourceType.FUEL) >= FUEL_PILE
             ProjectId.MOON_LANDING -> state.journey.isDone(ProjectId.SATELLITE) && earth.stock(ResourceType.HULLS) > 0.0
             ProjectId.FUSION -> Nights.hasSeenDark(state.body(BodyId.MOON), state)
-            ProjectId.TEST_ROCKET, ProjectId.SATELLITE -> after != null && state.journey.isDone(after)
+            ProjectId.WEATHER_MAST -> Weather.hasSeenStorm(state.body(BodyId.MARS), state)
+            ProjectId.ROBOTICS -> state.body(BodyId.MARS).stock(ResourceType.SILICA) >= 1.0
+            ProjectId.TEST_ROCKET, ProjectId.SATELLITE, ProjectId.MARS_LANDING ->
+                after != null && state.journey.isDone(after)
         }
     }
 
@@ -218,7 +266,7 @@ object Projects {
         events.add(SimEmittedEvent.ProjectDelivered(id, count))
         if (isDone) events.add(SimEmittedEvent.ProjectDone(id))
         val paid = body.copy(stockpiles = ActionProcessor.subtractCost(body.stockpiles, price))
-        val learned = if (isDone && id == ProjectId.FUSION) state.knowledge + TechId.FUSION else state.knowledge
+        val learned = if (isDone) state.knowledge + setOfNotNull(teaches[id]) else state.knowledge
         val built = state.withBody(paid).copy(knowledge = learned)
         return withProject(built, id, project.copy(delivered = count, isDone = isDone))
     }

@@ -109,10 +109,11 @@ class SimulationRulesTest {
         val start =
             TestStates.stateWith(
                 TestStates.body(BodyId.EARTH, stock = stock),
-                TestStates.body(BodyId.MOON, stock = stock)
+                TestStates.body(BodyId.MOON, stock = stock),
+                TestStates.body(BodyId.MARS, stock = stock)
             )
         for (type in ModuleType.entries) {
-            val world = Catalog.moduleDef(type).onlyOn ?: BodyId.EARTH
+            val world = Catalog.moduleDef(type).worlds.min()
             val known = start.copy(knowledge = TechId.entries.toSet())
             var state = TestStates.send(known, SimInputEvent.BuildModule(world, 3, type)).state
             repeat(6) { state = TestStates.send(state, SimInputEvent.UpgradeModule(world, 3)).state }

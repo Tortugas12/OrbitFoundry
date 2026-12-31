@@ -5,7 +5,8 @@ import kotlinx.serialization.Serializable
 @Serializable
 enum class BodyId(val index: Int) {
     EARTH(0),
-    MOON(1)
+    MOON(1),
+    MARS(2)
 }
 
 @Serializable
@@ -15,7 +16,8 @@ enum class ResourceType {
     COMPONENTS,
     HULLS,
     FUEL,
-    HELIUM3
+    HELIUM3,
+    SILICA
 }
 
 @Serializable
@@ -30,14 +32,19 @@ enum class ModuleType {
     LAUNCH_PAD,
     HELIUM3_HARVESTER,
     BATTERY_BANK,
-    FUSION_REACTOR
+    FUSION_REACTOR,
+    SILICA_SIFTER,
+    WIND_TURBINE,
+    ROBOT_HUB
 }
 
 /** Things the player has learned. Knowledge belongs to the player, not to a planet or a universe. */
 @Serializable
 enum class TechId {
     ROCKETRY,
-    FUSION
+    FUSION,
+    WIND_POWER,
+    ROBOTICS
 }
 
 @Serializable

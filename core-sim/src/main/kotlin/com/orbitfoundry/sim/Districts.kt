@@ -11,7 +11,11 @@ enum class DistrictId(val bodyId: BodyId) {
     EARTH_SPACEPORT(BodyId.EARTH),
     MOON_MARE(BodyId.MOON),
     MOON_WORKS(BodyId.MOON),
-    MOON_BRIGHT_RIDGE(BodyId.MOON)
+    MOON_BRIGHT_RIDGE(BodyId.MOON),
+    MARS_DUNES(BodyId.MARS),
+    MARS_CANYON(BodyId.MARS),
+    MARS_WINDY_RIM(BodyId.MARS),
+    MARS_PORT(BodyId.MARS)
 }
 
 data class DistrictDefinition(
@@ -31,8 +35,14 @@ data class DistrictDefinition(
 object Districts {
     const val FIT_BONUS = 0.25
 
-    private val industry = setOf(ModuleType.ALLOY_SMELTER, ModuleType.COMPONENT_FAB, ModuleType.HULL_SHIPYARD)
-    private val power = setOf(ModuleType.SOLAR_ARRAY, ModuleType.FUSION_REACTOR)
+    private val industry =
+        setOf(
+            ModuleType.ALLOY_SMELTER,
+            ModuleType.COMPONENT_FAB,
+            ModuleType.HULL_SHIPYARD,
+            ModuleType.ROBOT_HUB
+        )
+    private val power = setOf(ModuleType.SOLAR_ARRAY, ModuleType.FUSION_REACTOR, ModuleType.WIND_TURBINE)
     private val spaceport = setOf(ModuleType.FUEL_REFINERY, ModuleType.LAUNCH_PAD)
 
     private val definitions: Map<DistrictId, DistrictDefinition> =
@@ -79,6 +89,33 @@ object Districts {
                 openCost = mapOf(ResourceType.ALLOYS to 1_500.0, ResourceType.COMPONENTS to 500.0),
                 after = DistrictId.MOON_WORKS,
                 isAlwaysSunny = true
+            ),
+            DistrictDefinition(
+                id = DistrictId.MARS_DUNES,
+                padCount = 4,
+                fits = setOf(ModuleType.ORE_EXTRACTOR, ModuleType.SILICA_SIFTER)
+            ),
+            DistrictDefinition(
+                id = DistrictId.MARS_CANYON,
+                padCount = 5,
+                fits = industry,
+                openCost = mapOf(ResourceType.ALLOYS to 800.0, ResourceType.COMPONENTS to 200.0),
+                after = DistrictId.MARS_DUNES
+            ),
+            DistrictDefinition(
+                id = DistrictId.MARS_WINDY_RIM,
+                padCount = 3,
+                fits = power + ModuleType.RADIATOR_FIN + ModuleType.BATTERY_BANK,
+                openCost = mapOf(ResourceType.ALLOYS to 4_000.0, ResourceType.SILICA to 300.0),
+                after = DistrictId.MARS_CANYON,
+                windShare = 0.3
+            ),
+            DistrictDefinition(
+                id = DistrictId.MARS_PORT,
+                padCount = 3,
+                fits = spaceport,
+                openCost = mapOf(ResourceType.COMPONENTS to 6_000.0, ResourceType.SILICA to 1_000.0),
+                after = DistrictId.MARS_WINDY_RIM
             )
         ).associateBy { it.id }
 
@@ -141,6 +178,7 @@ data class SupplyLink(
  */
 object DistrictLinks {
     const val SUPPLY_BONUS = 0.15
+    private const val HELP_STEP = 0.07
 
     fun linksFor(
         body: BodyState,
@@ -176,8 +214,31 @@ object DistrictLinks {
         return if (fits) Districts.FIT_BONUS else 0.0
     }
 
+    /** What the best Robot Hub adds to a factory. Hubs don't help each other, and two don't add up. */
+    fun helpBonus(
+        body: BodyState,
+        padIndex: Int
+    ): Double {
+        val isFactory = body.pads.getOrNull(padIndex)?.let { Evolutions.workingDef(it) }?.outputsPerSec?.isNotEmpty()
+        if (isFactory != true) return 0.0
+        val district = Districts.districtOf(body.id, padIndex)
+        return body.pads.maxOf { hub ->
+            val def = if (hub.activeType == ModuleType.ROBOT_HUB) Evolutions.workingDef(hub) else null
+            val reaches = def != null && (def.helpsEverywhere || Districts.districtOf(body.id, hub.index) == district)
+            if (reaches) helpOf(body, hub) else 0.0
+        }
+    }
+
+    fun helpOf(
+        body: BodyState,
+        hub: Pad
+    ): Double {
+        val help = Evolutions.workingDef(hub)?.help ?: 0.0
+        return help * (1.0 + (hub.level - 1) * HELP_STEP) * (1.0 + fitBonus(body, hub.index))
+    }
+
     fun outputMultiplier(
         body: BodyState,
         padIndex: Int
-    ): Double = 1.0 + supplyBonus(body, padIndex) + fitBonus(body, padIndex)
+    ): Double = 1.0 + supplyBonus(body, padIndex) + fitBonus(body, padIndex) + helpBonus(body, padIndex)
 }

@@ -4,7 +4,7 @@ package com.orbitfoundry.sim
 sealed interface Problem {
     data object LowPower : Problem
 
-    /** The dark slows the planet down, although it has enough power by day. */
+    /** The dark or a storm slows the planet down, although it has enough power the rest of the time. */
     data object DarkNight : Problem
 
     data class Overheating(val district: DistrictId) : Problem
@@ -55,7 +55,7 @@ object BottleneckAdvisor {
         return when {
             budget.powerRatio < 1.0 && budget.powerRatio <= (hottest?.thermalRatio ?: 1.0) -> Problem.LowPower
             hottest != null -> Problem.Overheating(hottest.id)
-            Nights.isDark(body, state) && Nights.slowsDown(body, calm) -> Problem.DarkNight
+            Nights.isHardTime(body, state) && Nights.slowsDown(body, calm) -> Problem.DarkNight
             else -> missingInput(body, calm) ?: storageTooSmall(body, calm)
         }
     }
@@ -110,11 +110,13 @@ object BottleneckAdvisor {
                 // In a hot district more panels only make more heat, so cooling them is what gives more power.
                 val hot = ThrottleCalculator.computeBodyBudget(body, state).hotDistricts
                 addOrRaise(body, ModuleType.SOLAR_ARRAY, body.freePads(), swaps = true) +
+                    addOrRaise(body, ModuleType.WIND_TURBINE, body.freePads(), swaps = false) +
                     Fusion.waysToGrow(body, state) +
                     hot.flatMap { candidates(body, state, Problem.Overheating(it)) }
             }
             Problem.DarkNight ->
                 addOrRaise(body, ModuleType.BATTERY_BANK, body.freePads(), swaps = false) +
+                    addOrRaise(body, ModuleType.WIND_TURBINE, body.freePads(), swaps = false) +
                     addOrRaise(body, ModuleType.SOLAR_ARRAY, body.freePads(), swaps = false) +
                     Fusion.waysToGrow(body, state)
             is Problem.Overheating -> {
