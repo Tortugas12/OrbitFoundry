@@ -49,9 +49,11 @@ fun DrawScope.drawAutonomousRovers(
         val ctrlX = (from.x + to.x) * 0.5f
         val ctrlY = (from.y + to.y) * 0.5f - 10f
         val ctrl = Offset(ctrlX, ctrlY)
-        val speedFactor = 1f + (idx % 2) * 0.35f
+        // Whole-number speeds and a there-and-back trip, so no rover jumps when the phase starts over.
+        val speedFactor = 1f + idx % 2
         val phaseOffset = idx * 0.23f
-        val t = (animPhase * speedFactor + phaseOffset) % 1f
+        val trip = (animPhase * speedFactor + phaseOffset) % 1f * 2f
+        val t = if (trip <= 1f) trip else 2f - trip
         val pos = quadBezier(from, ctrl, to, t)
         drawSingleRover(pos, roverSize, tokens)
     }
@@ -100,9 +102,10 @@ fun DrawScope.drawHoveringDrones(
     val cargoDy = droneR * 0.85f
     val wingStroke = 2f
     for (i in 0 until DRONE_COUNT) {
-        val speed = 0.6f + i * 0.15f
+        // Drones enter and leave past the edges of the screen, so starting over is never visible.
+        val speed = 1f + i % 2
         val uFrac = (animPhase * speed + i * 0.27f) % 1f
-        val u = uFrac * 0.86f + 0.07f
+        val u = uFrac * 1.1f - 0.05f
         val bobPhase = animPhase * FULL_CIRCLE * 3f + i
         val bob = sin(bobPhase) * 6f
         val laneFrac = 0.72f + (i % 2) * 0.22f

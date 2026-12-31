@@ -2,6 +2,7 @@ package com.orbitfoundry.app
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import com.orbitfoundry.app.ui.raisedSlot
 import com.orbitfoundry.sim.ModuleType
 import com.orbitfoundry.ui.diorama.BuildingSpriteResolver
 import com.orbitfoundry.ui.diorama.BuildingTier
@@ -62,5 +63,26 @@ class DioramaGeometryAndSpriteTest {
                 assertNull(DioramaGeometry.hitTestSlot(layout, Offset(4f, 4f)))
             }
         }
+    }
+
+    @Test
+    fun ringNeighborsStandCloserTogetherThanSlotsDoOnAverage() {
+        val layout = DioramaGeometry.computeLayout(Size(411f, 735f), 18)
+        val centers = layout.slotCenters
+        val steps = centers.indices.map { (centers[it] - centers[(it + 1) % centers.size]).getDistance() }
+        val all = centers.flatMap { a -> centers.map { b -> (a - b).getDistance() } }.filter { it > 0f }
+        assertTrue("Links would cross the campus: $steps", steps.max() < all.average() * 1.2)
+        assertTrue("Buildings overlap", all.min() > layout.slotRadius * 1.9f)
+    }
+
+    @Test
+    fun onlyABuildOrUpgradeCountsAsARaisedSlot() {
+        assertEquals(1, raisedSlot(listOf(1, 2, 0), listOf(1, 3, 0)))
+        assertEquals(2, raisedSlot(listOf(1, 2, 0), listOf(1, 2, 1)))
+        // The same levels, a module moved to an empty slot, a dismantle, and a loaded save.
+        assertNull(raisedSlot(listOf(1, 2, 0), listOf(1, 2, 0)))
+        assertNull(raisedSlot(listOf(1, 0, 0), listOf(0, 1, 0)))
+        assertNull(raisedSlot(listOf(1, 2, 0), listOf(1, 0, 0)))
+        assertNull(raisedSlot(listOf(1, 0, 0), listOf(5, 4, 2)))
     }
 }

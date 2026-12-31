@@ -136,19 +136,25 @@ object SaveCodec {
 
     /**
      * Stock is excluded because spending it is progress, not a divergence. An FTL jump resets the per-system values,
-     * so those count only between saves with the same number of jumps. Module levels can drop after a dismantle or
-     * swap; they stay in so that an unclear case asks the player instead of silently discarding a save.
+     * so those count only between saves with the same number of jumps. Relics and each perk and breakthrough count one
+     * by one, because two saves with equally many jumps can have chosen different perks. Module levels can drop after a
+     * dismantle or swap; they stay in so that an unclear case asks the player instead of silently discarding a save.
      */
     private fun progressVector(
         state: GameState,
         sameSystem: Boolean
     ): List<Double> {
         val totalPlayedSec = state.prestige.archivedSystems.sumOf { it.completedAtSimSec } + state.simTimeSec
-        val lifetime = listOf(state.prestige.jumpsCompleted.toDouble(), totalPlayedSec)
+        val prestige = state.prestige
+        val perkRanks = FtlBlueprintPerkId.entries.map { FtlPrestige.rankOf(state, it).toDouble() }
+        val lifetime =
+            listOf(prestige.jumpsCompleted.toDouble(), prestige.starChartRelics.toDouble(), totalPlayedSec) + perkRanks
         if (!sameSystem) return lifetime
         val unlockedBodies = state.bodies.values.count { it.unlocked }.toDouble()
         val moduleLevels = state.bodies.values.sumOf { body -> body.slots.sumOf { it.level } }.toDouble()
-        return lifetime + listOf(state.dyson.segmentsCompleted.toDouble(), unlockedBodies, moduleLevels)
+        val breakthroughs = RetroUpgradeId.entries.map { RetroUpgrades.progressFraction(state, it) }
+        return lifetime + breakthroughs +
+            listOf(state.dyson.segmentsCompleted.toDouble(), unlockedBodies, moduleLevels)
     }
 
     private fun isAheadAnywhere(

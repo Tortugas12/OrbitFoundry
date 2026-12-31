@@ -22,8 +22,7 @@ enum class ActiveOverlay {
     DYSON_FTL,
     ROUTES,
     OFFLINE_SUMMARY,
-    CLOUD_CONFLICT,
-    FTL_PERK_PICKER
+    CLOUD_CONFLICT
 }
 
 sealed interface StatusMessage {

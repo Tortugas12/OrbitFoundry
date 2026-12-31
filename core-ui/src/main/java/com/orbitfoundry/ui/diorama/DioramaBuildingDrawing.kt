@@ -4,11 +4,13 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.withTransform
 import com.orbitfoundry.sim.ModuleType
 import com.orbitfoundry.ui.theme.OrbitColorTokens
 import kotlin.math.PI
@@ -62,6 +64,7 @@ fun DrawScope.drawEmptyBuildPad(
 /**
  * Renders a 3-tier evolving building silhouette at [center] (zero 3-letter pills).
  * Supports upgrade bounce [scaleFactor] and animated [animPhase] (0f when reduced motion).
+ * A bundled [sprite] replaces the procedural building on its pad.
  */
 fun DrawScope.drawTieredBuilding(
     moduleType: ModuleType,
@@ -71,10 +74,15 @@ fun DrawScope.drawTieredBuilding(
     isSelected: Boolean,
     tokens: OrbitColorTokens,
     animPhase: Float,
-    scaleFactor: Float = 1f
+    scaleFactor: Float = 1f,
+    sprite: ImageBitmap? = null
 ) {
     scale(scale = scaleFactor, pivot = center) {
         drawFoundationPad(center, radius, isSelected, tokens)
+        if (sprite != null) {
+            drawBuildingSprite(sprite, center, radius)
+            return@scale
+        }
         when (moduleType) {
             ModuleType.ORE_EXTRACTOR,
             ModuleType.HELIUM3_HARVESTER,
@@ -92,6 +100,24 @@ fun DrawScope.drawTieredBuilding(
             ModuleType.CRYO_SINK -> drawStorageOrCoolingBuilding(moduleType, tier, center, radius, tokens, animPhase)
             ModuleType.LAUNCH_PAD -> drawLaunchPadBuilding(tier, center, radius, tokens, animPhase)
         }
+    }
+}
+
+private fun DrawScope.drawBuildingSprite(
+    sprite: ImageBitmap,
+    center: Offset,
+    radius: Float
+) {
+    val sideRatio = 2f
+    val liftRatio = 1.25f
+    val fit = radius * sideRatio / maxOf(sprite.width, sprite.height)
+    val left = center.x - sprite.width * fit * 0.5f
+    val top = center.y - radius * liftRatio
+    withTransform({
+        translate(left, top)
+        scale(scaleX = fit, scaleY = fit, pivot = Offset.Zero)
+    }) {
+        drawImage(image = sprite)
     }
 }
 
@@ -601,10 +627,12 @@ private fun DrawScope.drawSmokePuff(
     phase: Float,
     tokens: OrbitColorTokens
 ) {
-    val rise = phase * radius * 2.2f
-    val alpha = (1f - phase).coerceIn(0.15f, 0.55f)
+    val puffsPerCycle = 6f
+    val drift = phase * puffsPerCycle % 1f
+    val rise = drift * radius * 2.2f
+    val alpha = (1f - drift) * 0.55f
     val tint = if (tokens.isDark) Color.White else STEEL_MID
-    val puffR = radius * (0.7f + phase * 0.6f)
+    val puffR = radius * (0.7f + drift * 0.6f)
     val puffCenter = Offset(origin.x + rise * 0.25f, origin.y - rise)
     drawCircle(color = tint.copy(alpha = alpha), radius = puffR, center = puffCenter)
 }

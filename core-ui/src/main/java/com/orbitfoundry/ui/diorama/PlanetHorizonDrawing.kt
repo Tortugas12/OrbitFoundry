@@ -177,8 +177,8 @@ private fun DrawScope.drawEarthInMoonSky(
     layout: DioramaLayout,
     tokens: OrbitColorTokens
 ) {
-    val earthRadius = size.width * 0.11f
-    val center = Offset(size.width * 0.78f, layout.horizonTopY * 0.42f)
+    val earthRadius = minOf(size.width * 0.11f, layout.horizonTopY * 0.20f)
+    val center = Offset(size.width * 0.24f, layout.horizonTopY * 0.76f)
     val haloR = earthRadius * 1.35f
     val haloAlpha = if (tokens.isDark) 0.30f else 0.18f
     val landAlpha = 0.75f
@@ -198,8 +198,8 @@ private fun DrawScope.drawJupiterInEuropaSky(
     layout: DioramaLayout,
     tokens: OrbitColorTokens
 ) {
-    val r = size.width * 0.28f
-    val center = Offset(size.width * 0.24f, layout.horizonTopY * 0.36f)
+    val r = minOf(size.width * 0.28f, layout.horizonTopY * 0.46f)
+    val center = Offset(size.width * 0.24f, layout.horizonTopY * 0.62f)
     val bandAlpha = 0.72f
     val bandH = r * 0.20f
     val shadeAlpha = if (tokens.isDark) 0.45f else 0.22f

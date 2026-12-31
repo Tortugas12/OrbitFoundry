@@ -147,10 +147,11 @@ class PlayGamesV2Adapter(
             val resolved = awaitTask(client.resolveConflict(conflictId, baseSnapshot))
             pendingConflict = null
             val resolvedSnapshot = resolved.data
-            if (resolvedSnapshot != null) {
-                commitSnapshot(client, resolvedSnapshot, chosenState)
-            } else {
-                CloudSyncResult.Synced
+            when {
+                // More than two devices can diverge, so settling one conflict can uncover the next.
+                resolved.isConflict -> handleOpenConflictForSync(resolved.conflict)
+                resolvedSnapshot != null -> commitSnapshot(client, resolvedSnapshot, chosenState)
+                else -> CloudSyncResult.Synced
             }
         } catch (apiEx: ApiException) {
             pendingConflict = null

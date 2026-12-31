@@ -7,6 +7,8 @@ import com.orbitfoundry.platform.gpgs.ConflictResolution
 import com.orbitfoundry.platform.gpgs.GamesServicesAdapter
 import com.orbitfoundry.platform.gpgs.GamesSignInState
 import com.orbitfoundry.sim.GameState
+import com.orbitfoundry.sim.SaveCodec
+import com.orbitfoundry.sim.SaveDominance
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 
@@ -41,18 +43,12 @@ internal class CloudSession(
         val current = uiState.value
         val activeConflict = current.conflictState
         val cloudChoice = (activeConflict?.cloudState ?: current.conflictCloudState)?.takeIf { useCloud }
-        val chosen = cloudChoice ?: current.gameState
-        // The offline summary describes the local save, so it only makes sense if that one is kept.
-        val summary = if (cloudChoice == null) current.offlineSummary else null
-        if (cloudChoice != null) replaceGameState(cloudChoice)
+        val chosen = cloudChoice ?: furthestLocal(activeConflict)
+        // The offline summary describes the running game, so it only makes sense if that one is kept.
+        val summary = current.offlineSummary.takeIf { chosen === current.gameState }
+        if (chosen !== current.gameState) replaceGameState(chosen)
         uiState.update { it.copy(conflictCloudState = null, conflictState = null, offlineSummary = summary) }
-        val nextOverlay =
-            when {
-                chosen.pendingFtlPerkChoice -> ActiveOverlay.FTL_PERK_PICKER
-                summary != null -> ActiveOverlay.OFFLINE_SUMMARY
-                else -> ActiveOverlay.NONE
-            }
-        openOverlay(nextOverlay)
+        openOverlay(if (summary != null) ActiveOverlay.OFFLINE_SUMMARY else ActiveOverlay.NONE)
         persist(chosen)
         val syncOutcome = gamesAdapter.resolveManualConflict(activeConflict?.conflictId, useCloud, chosen)
         handleSyncOutcome(syncOutcome)
@@ -66,7 +62,7 @@ internal class CloudSession(
         when (val fetch = gamesAdapter.downloadSnapshot()) {
             is CloudFetchResult.Found ->
                 applyResolution(gamesAdapter.resolveConflict(uiState.value.gameState, fetch.state))
-            is CloudFetchResult.ManualConflict -> surfaceManualConflict(fetch.conflict)
+            is CloudFetchResult.ManualConflict -> reconcile(fetch.conflict)
             CloudFetchResult.Empty -> handleSyncOutcome(gamesAdapter.uploadSnapshot(uiState.value.gameState))
             CloudFetchResult.LocalOnlySkipped -> showStatus(StatusMessage.CloudLocalOnly)
             // Never upload after a failed read: the cloud may hold a newer save that could not be fetched.
@@ -84,28 +80,55 @@ internal class CloudSession(
                 } else {
                     handleSyncOutcome(gamesAdapter.uploadSnapshot(resolution.winner))
                 }
-            is ConflictResolution.NeedsUserPick -> {
-                surfaceManualConflict(
+            is ConflictResolution.NeedsUserPick ->
+                askPlayer(
                     CloudConflictState(
                         conflictId = null,
                         localState = resolution.local,
                         cloudState = resolution.cloud
                     )
                 )
-            }
         }
     }
 
-    private fun surfaceManualConflict(conflict: CloudConflictState) {
+    /** Settles a Play Games conflict without asking when one save is ahead in everything, and asks otherwise. */
+    private suspend fun reconcile(conflict: CloudConflictState) {
+        val local = furthestLocal(conflict)
+        when (val resolution = gamesAdapter.resolveConflict(local, conflict.cloudState)) {
+            is ConflictResolution.AutoMerged -> {
+                val winner = resolution.winner
+                if (winner !== uiState.value.gameState) replaceGameState(winner)
+                persist(winner)
+                val outcome =
+                    gamesAdapter.resolveManualConflict(conflict.conflictId, resolution.cloudDominated, winner)
+                // Ask about a follow-up conflict, so that a conflict the server keeps reporting cannot loop here.
+                if (outcome is CloudSyncResult.Conflict) askPlayer(outcome.conflict) else handleSyncOutcome(outcome)
+            }
+            is ConflictResolution.NeedsUserPick -> askPlayer(conflict.copy(localState = local))
+        }
+    }
+
+    /**
+     * The running game, unless the copy this device uploaded earlier is ahead of it in everything, as it is after a
+     * reinstall. Keeping the local save must never throw that copy away for a fresh game.
+     */
+    private fun furthestLocal(conflict: CloudConflictState?): GameState {
+        val live = uiState.value.gameState
+        val uploaded = conflict?.localState ?: return live
+        val uploadedIsAhead = SaveCodec.compareDominance(uploaded, live) == SaveDominance.LOCAL_DOMINATES
+        return if (uploadedIsAhead) uploaded else live
+    }
+
+    private fun askPlayer(conflict: CloudConflictState) {
         uiState.update { it.copy(conflictCloudState = conflict.cloudState, conflictState = conflict) }
         openOverlay(ActiveOverlay.CLOUD_CONFLICT)
     }
 
-    private fun handleSyncOutcome(result: CloudSyncResult) {
+    private suspend fun handleSyncOutcome(result: CloudSyncResult) {
         when (result) {
             CloudSyncResult.Synced -> showStatus(StatusMessage.CloudSynced)
             CloudSyncResult.LocalOnlySkipped -> showStatus(StatusMessage.CloudLocalOnly)
-            is CloudSyncResult.Conflict -> surfaceManualConflict(result.conflict)
+            is CloudSyncResult.Conflict -> reconcile(result.conflict)
             is CloudSyncResult.Error -> showStatus(StatusMessage.CloudSyncFailed)
         }
     }

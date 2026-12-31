@@ -1,11 +1,19 @@
 package com.orbitfoundry.ui.diorama
 
 import android.content.Context
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.imageResource
 import com.orbitfoundry.sim.ModuleType
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Sprite-ready drawable lookup contract (`bld_<building>_t<1|2|3>`).
- * Returns 0 today so crisp procedural Canvas silhouettes render automatically;
+ * No sprites ship today, so crisp procedural Canvas silhouettes render automatically;
  * dropping transparent PNG sprites into `res/drawable/` matching the canonical key
  * overrides the procedural fallback with zero layout or hitbox changes.
  */
@@ -41,5 +49,27 @@ object BuildingSpriteResolver {
     ): Int {
         val key = drawableKey(moduleType, tier)
         return context.resources.getIdentifier(key, "drawable", context.packageName)
+    }
+
+    /** Every bundled building sprite by its [drawableKey]. Looks resources up and decodes them, so call it off main. */
+    fun loadAll(context: Context): Map<String, ImageBitmap> {
+        val sprites = mutableMapOf<String, ImageBitmap>()
+        for (moduleType in ModuleType.entries) {
+            for (tier in BuildingTier.entries) {
+                val key = drawableKey(moduleType, tier)
+                val resId = if (key in sprites) 0 else resolveDrawableResId(context, moduleType, tier)
+                if (resId != 0) sprites[key] = ImageBitmap.imageResource(context.resources, resId)
+            }
+        }
+        return sprites
+    }
+}
+
+/** Empty until the sprites are loaded, and for good when none are bundled; the procedural art stands in for them. */
+@Composable
+fun rememberBuildingSprites(): State<Map<String, ImageBitmap>> {
+    val context = LocalContext.current
+    return produceState(emptyMap(), context) {
+        value = withContext(Dispatchers.IO) { BuildingSpriteResolver.loadAll(context) }
     }
 }

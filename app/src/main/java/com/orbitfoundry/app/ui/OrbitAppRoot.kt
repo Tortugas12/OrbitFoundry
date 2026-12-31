@@ -192,6 +192,8 @@ private fun ScaffoldBody(
     val openBuild = {
         val body = uiState.gameState.bodies.getValue(uiState.selectedBody)
         val targetSlot = body.slots.firstOrNull { it.moduleType == null }?.index ?: 0
+        // Without this, Build would drop a module that is being moved into the empty slot.
+        viewModel.setMovingSlot(null)
         viewModel.selectSlot(targetSlot)
     }
     Column(modifier = Modifier.fillMaxSize()) {
@@ -399,11 +401,6 @@ private fun ActiveOverlayHost(
                         onPickCloud = { viewModel.resolveCloudConflict(useCloud = true) }
                     )
                 }
-            ActiveOverlay.FTL_PERK_PICKER ->
-                FtlPerkPickerDialog(
-                    gameState = uiState.gameState,
-                    onSelectPerk = { perk -> viewModel.dispatch(SimInputEvent.SelectFtlPerk(perk)) }
-                )
             ActiveOverlay.NONE -> Unit
         }
     }

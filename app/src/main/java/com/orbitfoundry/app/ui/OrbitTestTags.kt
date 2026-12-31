@@ -30,6 +30,7 @@ object OrbitTestTags {
     const val OVERLAY_CLOSE_BTN = "overlay_close_btn"
     const val OFFLINE_SUMMARY_CARD = "offline_summary_card"
     const val CLOUD_CONFLICT_DIALOG = "cloud_conflict_dialog"
+    const val BREAKTHROUGH_LIST = "breakthrough_list"
     const val FTL_PERK_PICKER_DIALOG = "ftl_perk_picker_dialog"
     const val RETRO_CUE_CHIP = "retro_cue_chip"
 

@@ -109,9 +109,14 @@ object BottleneckAdvisor {
     private fun routesLackFuel(
         body: BodyState,
         state: GameState
-    ): Boolean =
-        state.routes.any { it.enabled && it.sourceBody == body.id } &&
-            (body.stockpiles[ResourceType.FUEL] ?: 0.0) < CargoLogisticsStep.launchFuelCost(body.id, state)
+    ): Boolean {
+        val fuel = body.stockpiles[ResourceType.FUEL] ?: 0.0
+        return state.routes.any { route ->
+            route.enabled &&
+                route.sourceBody == body.id &&
+                fuel < CargoLogisticsStep.launchFuelCost(body.id, state, route.destination)
+        }
+    }
 
     private fun fullStorage(
         body: BodyState,

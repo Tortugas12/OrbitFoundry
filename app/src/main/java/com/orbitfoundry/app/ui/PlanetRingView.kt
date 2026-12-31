@@ -1,6 +1,7 @@
 package com.orbitfoundry.app.ui
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -20,9 +21,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.pointer.pointerInput
@@ -48,13 +49,16 @@ import com.orbitfoundry.sim.ModuleType
 import com.orbitfoundry.sim.NumberFormatter
 import com.orbitfoundry.sim.RetroRingSupport
 import com.orbitfoundry.sim.RingAdjacency
+import com.orbitfoundry.sim.SlotLink
 import com.orbitfoundry.sim.StatusHealth
 import com.orbitfoundry.sim.ThrottleCalculator
 import com.orbitfoundry.ui.canvas.drawDustStorm
+import com.orbitfoundry.ui.canvas.drawSlotLink
 import com.orbitfoundry.ui.canvas.drawVeinGauge
+import com.orbitfoundry.ui.canvas.isCoroutineMotionEnabled
 import com.orbitfoundry.ui.canvas.rememberAmbientPhase
-import com.orbitfoundry.ui.canvas.rememberMotionEnabled
 import com.orbitfoundry.ui.components.HoverTooltipCard
+import com.orbitfoundry.ui.diorama.BuildingSpriteResolver
 import com.orbitfoundry.ui.diorama.BuildingTier
 import com.orbitfoundry.ui.diorama.DioramaGeometry
 import com.orbitfoundry.ui.diorama.DioramaLayout
@@ -62,15 +66,21 @@ import com.orbitfoundry.ui.diorama.drawAutonomousRovers
 import com.orbitfoundry.ui.diorama.drawDioramaStatusBadge
 import com.orbitfoundry.ui.diorama.drawEmptyBuildPad
 import com.orbitfoundry.ui.diorama.drawHoveringDrones
+import com.orbitfoundry.ui.diorama.drawInDp
 import com.orbitfoundry.ui.diorama.drawPlanetHorizonBackdrop
 import com.orbitfoundry.ui.diorama.drawRocketLaunchChoreography
 import com.orbitfoundry.ui.diorama.drawTieredBuilding
 import com.orbitfoundry.ui.diorama.drawUpgradeSparkBurst
+import com.orbitfoundry.ui.diorama.rememberBuildingSprites
+import com.orbitfoundry.ui.diorama.toDp
 import com.orbitfoundry.ui.theme.LocalOrbitColors
 import com.orbitfoundry.ui.theme.OrbitColorTokens
+import kotlin.math.PI
+import kotlin.math.sin
 
 private const val LAUNCH_ANIM_MS = 2_400
 private const val UPGRADE_ANIM_MS = 520
+private const val FRESH_LAUNCH_SEC = 2.0
 
 @Composable
 fun PlanetRingView(
@@ -127,15 +137,16 @@ fun PlanetRingView(
                 movingType = movingFromSlot?.let { body.slots.getOrNull(it)?.moduleType },
                 onCancelMove = onCancelMove
             )
+            // In the sky, where it covers no building.
+            RingBudgetCornerBadge(
+                powerRatio = budget.powerRatio,
+                thermalRatio = budget.thermalRatio,
+                throttle = budget.throttleFactor,
+                slotCount = body.slotCount,
+                maxSlots = RetroRingSupport.maxSlotsForBody(body.id, gameState),
+                modifier = Modifier.align(Alignment.End)
+            )
         }
-        RingBudgetCornerBadge(
-            powerRatio = budget.powerRatio,
-            thermalRatio = budget.thermalRatio,
-            throttle = budget.throttleFactor,
-            slotCount = body.slotCount,
-            maxSlots = RetroRingSupport.maxSlotsForBody(body.id, gameState),
-            modifier = Modifier.align(Alignment.BottomStart).padding(start = 8.dp, bottom = 44.dp)
-        )
         val hoverIdx = hoveredSlot
         if (hoverIdx != null) {
             SlotHoverOverlay(body = body, slotIndex = hoverIdx, hoverPos = hoverPos)
@@ -166,25 +177,13 @@ private fun PlanetDioramaCanvas(
     val latestHover by rememberUpdatedState(onPointerHover)
     val latestZoomOut by rememberUpdatedState(onZoomOutGesture)
     val latestCount by rememberUpdatedState(body.slotCount)
-    val anim = rememberDioramaAnimationState(body, gameState, selectedSlotIndex)
+    val anim = rememberDioramaAnimationState(body, gameState)
+    val sprites by rememberBuildingSprites()
     var pan by remember { mutableStateOf(Offset.Zero) }
-    val maxLevel = body.slots.maxOfOrNull { it.level } ?: 1
     val scene =
-        DioramaSceneState(
-            selectedSlotIndex = selectedSlotIndex,
-            status = status,
-            campusTier = BuildingTier.forLevel(maxLevel),
-            dysonProgress = gameState.dyson.progressFraction.toFloat(),
-            holdingCargo = gameState.routes.any { it.sourceBody == body.id && it.holding },
-            storming = body.id == BodyId.MARS && BodyRules.marsForecast(gameState).active,
-            anim = anim,
-            veinFractions =
-                if (body.id == BodyId.ASTEROID_BELT) {
-                    body.slots.map { BodyRules.veinRemainingFraction(body, gameState, it.index).toFloat() }
-                } else {
-                    emptyList()
-                }
-        )
+        remember(body, gameState, selectedSlotIndex, status, sprites) {
+            dioramaScene(body, gameState, selectedSlotIndex, status, sprites)
+        }
 
     Canvas(
         modifier =
@@ -195,8 +194,8 @@ private fun PlanetDioramaCanvas(
                 .pointerInput(Unit) {
                     fun slotAt(position: Offset): Int? =
                         DioramaGeometry.hitTestSlot(
-                            DioramaGeometry.computeLayout(size.toSize(), latestCount),
-                            position - pan
+                            DioramaGeometry.computeLayout(size.toSize() / density, latestCount),
+                            (position - pan).toDp(density)
                         )
                     detectCanvasGestures(
                         CanvasGestureHandlers(
@@ -210,173 +209,203 @@ private fun PlanetDioramaCanvas(
                     )
                 }
     ) {
-        val layout = DioramaGeometry.computeLayout(size, body.slotCount)
         translate(pan.x, pan.y) {
-            drawDioramaScene(layout, body, scene, tokens)
+            drawInDp {
+                val layout = DioramaGeometry.computeLayout(size, body.slotCount)
+                drawDioramaScene(layout, scene, anim, tokens)
+            }
         }
     }
 }
 
+/** Values that change on every frame. Read them only while drawing, so that nothing recomposes. */
 private class DioramaAnimationState(
-    val animPhase: Float,
-    val launchProgress: Float,
-    val upgradedSlotIndex: Int?,
-    val upgradeBurstProgress: Float
+    val phase: State<Float>,
+    val launch: Animatable<Float, AnimationVector1D>,
+    val upgrade: Animatable<Float, AnimationVector1D>,
+    val upgradedSlot: State<Int?>
 )
 
 @Composable
 private fun rememberDioramaAnimationState(
     body: BodyState,
-    gameState: GameState,
-    selectedSlotIndex: Int?
+    gameState: GameState
 ): DioramaAnimationState {
-    val motionEnabled = rememberMotionEnabled()
-    val animPhase = rememberAmbientPhase(motionEnabled)
-    val latestMotion by rememberUpdatedState(motionEnabled)
-
-    val launchProgress = remember { Animatable(0f) }
-    var lastShuttleSeq by remember { mutableLongStateOf(gameState.nextShuttleSeq) }
-    LaunchedEffect(gameState.nextShuttleSeq) {
-        if (gameState.nextShuttleSeq > lastShuttleSeq) {
-            lastShuttleSeq = gameState.nextShuttleSeq
-            if (latestMotion) {
-                launchProgress.snapTo(0.01f)
-                launchProgress.animateTo(1f, animationSpec = tween(durationMillis = LAUNCH_ANIM_MS))
-                launchProgress.snapTo(0f)
-            }
-        }
+    val phase = rememberAmbientPhase()
+    val launch = remember(body.id) { Animatable(0f) }
+    val newest = gameState.shuttles.lastOrNull { it.sourceBody == body.id }
+    val seenId = remember(body.id) { newest?.id }
+    LaunchedEffect(body.id, newest?.id) {
+        val justLeft = newest != null && newest.totalDurationSec - newest.remainingSec <= FRESH_LAUNCH_SEC
+        launch.snapTo(0f)
+        if (justLeft && newest?.id != seenId) launch.playOnce(LAUNCH_ANIM_MS)
     }
 
-    val upgradeProgress = remember { Animatable(0f) }
-    val totalLevelSum = body.slots.sumOf { it.level }
-    var lastLevelSum by remember(body.id) { mutableIntStateOf(totalLevelSum) }
-    var upgradedSlotIdx by remember(body.id) { mutableStateOf<Int?>(null) }
-    val latestSelected by rememberUpdatedState(selectedSlotIndex)
-    LaunchedEffect(totalLevelSum) {
-        if (totalLevelSum > lastLevelSum) {
-            upgradedSlotIdx = latestSelected ?: body.slots.indexOfLast { it.level > 0 }.takeIf { it >= 0 }
-            if (latestMotion) {
-                upgradeProgress.snapTo(0.01f)
-                upgradeProgress.animateTo(1f, animationSpec = tween(durationMillis = UPGRADE_ANIM_MS))
-                upgradeProgress.snapTo(0f)
+    val upgrade = remember(body.id) { Animatable(0f) }
+    val upgradedSlot = remember(body.id) { mutableStateOf<Int?>(null) }
+    val levels = body.slots.map { it.level }
+    val previousLevels = remember(body.id) { mutableStateOf(levels) }
+    LaunchedEffect(body.id, levels) {
+        val raised = raisedSlot(previousLevels.value, levels)
+        previousLevels.value = levels
+        upgrade.snapTo(0f)
+        if (raised != null) {
+            upgradedSlot.value = raised
+            upgrade.playOnce(UPGRADE_ANIM_MS)
+        }
+    }
+    return remember(body.id) { DioramaAnimationState(phase, launch, upgrade, upgradedSlot) }
+}
+
+/** Runs from 0 to 1 and rests at 0 again. Does nothing while the system's animations are turned off. */
+private suspend fun Animatable<Float, AnimationVector1D>.playOnce(durationMs: Int) {
+    if (!isCoroutineMotionEnabled()) return
+    animateTo(1f, animationSpec = tween(durationMillis = durationMs))
+    snapTo(0f)
+}
+
+/** The slot that was just built or upgraded. Moving a module or loading a save changes levels in other ways. */
+internal fun raisedSlot(
+    before: List<Int>,
+    after: List<Int>
+): Int? {
+    val changed = after.indices.filter { after[it] != (before.getOrNull(it) ?: 0) }
+    return changed.singleOrNull()?.takeIf { after[it] == (before.getOrNull(it) ?: 0) + 1 }
+}
+
+/** One building as it has to be drawn. Worked out once per game step instead of once per frame. */
+private class CampusSlot(
+    val moduleType: ModuleType,
+    val tier: BuildingTier,
+    val badge: StatusHealth,
+    val upgradeReady: Boolean,
+    val veinFraction: Float?,
+    val sprite: ImageBitmap?
+)
+
+private class DioramaSceneState(
+    val bodyId: BodyId,
+    val selectedSlotIndex: Int?,
+    val campusTier: BuildingTier,
+    val dysonProgress: Float,
+    val storming: Boolean,
+    /** Null marks an empty slot. */
+    val slots: List<CampusSlot?>,
+    val links: List<SlotLink>
+)
+
+private fun dioramaScene(
+    body: BodyState,
+    gameState: GameState,
+    selectedSlotIndex: Int?,
+    status: StatusHealth,
+    sprites: Map<String, ImageBitmap>
+): DioramaSceneState {
+    val holding = gameState.routes.any { it.sourceBody == body.id && it.holding }
+    val throttled = status != StatusHealth.BALANCED && status != StatusHealth.HOLDING_CARGO
+    val slots =
+        body.slots.map { slot ->
+            slot.moduleType?.takeIf { slot.level > 0 }?.let { type ->
+                val tier = BuildingTier.forLevel(slot.level)
+                CampusSlot(
+                    moduleType = type,
+                    tier = tier,
+                    badge =
+                        when {
+                            holding && type == ModuleType.LAUNCH_PAD -> StatusHealth.HOLDING_CARGO
+                            throttled -> status
+                            else -> StatusHealth.BALANCED
+                        },
+                    upgradeReady = canAffordNextLevel(body, type, slot.level),
+                    veinFraction =
+                        if (body.id == BodyId.ASTEROID_BELT) {
+                            BodyRules.veinRemainingFraction(body, gameState, slot.index).toFloat()
+                        } else {
+                            null
+                        },
+                    sprite = sprites[BuildingSpriteResolver.drawableKey(type, tier)]
+                )
             }
         }
-        lastLevelSum = totalLevelSum
-    }
-
-    return DioramaAnimationState(
-        animPhase = animPhase,
-        launchProgress = launchProgress.value,
-        upgradedSlotIndex = upgradedSlotIdx,
-        upgradeBurstProgress = upgradeProgress.value
+    return DioramaSceneState(
+        bodyId = body.id,
+        selectedSlotIndex = selectedSlotIndex,
+        campusTier = BuildingTier.forLevel(body.slots.maxOfOrNull { it.level } ?: 1),
+        dysonProgress = gameState.dyson.progressFraction.toFloat(),
+        storming = body.id == BodyId.MARS && BodyRules.marsForecast(gameState).active,
+        slots = slots,
+        // Two matched modules link both ways; one line shows both.
+        links = RingAdjacency.allLinks(body).distinctBy { setOf(it.slotIndex, it.neighborIndex) }
     )
 }
 
-private class DioramaSceneState(
-    val selectedSlotIndex: Int?,
-    val status: StatusHealth,
-    val campusTier: BuildingTier,
-    val dysonProgress: Float,
-    val holdingCargo: Boolean,
-    val storming: Boolean,
-    val anim: DioramaAnimationState,
-    val veinFractions: List<Float>
-)
-
 private fun DrawScope.drawDioramaScene(
     layout: DioramaLayout,
-    body: BodyState,
     scene: DioramaSceneState,
+    anim: DioramaAnimationState,
     tokens: OrbitColorTokens
 ) {
+    val phase = anim.phase.value
     drawPlanetHorizonBackdrop(
-        bodyId = body.id,
+        bodyId = scene.bodyId,
         layout = layout,
         campusTier = scene.campusTier,
         dysonProgress = scene.dysonProgress,
         tokens = tokens,
-        animPhase = scene.anim.animPhase
+        animPhase = phase
     )
-    drawAutonomousRovers(layout, scene.campusTier, tokens, scene.anim.animPhase)
-    drawHoveringDrones(layout, scene.campusTier, tokens, scene.anim.animPhase)
+    drawAutonomousRovers(layout, scene.campusTier, tokens, phase)
+    drawHoveringDrones(layout, scene.campusTier, tokens, phase)
     if (scene.storming) {
         val stormCenter = Offset(size.width * 0.5f, layout.horizonTopY + size.height * 0.25f)
         val stormRadius = size.width * 0.36f
         drawDustStorm(stormCenter, stormRadius, tokens)
     }
-    drawCampusBuildings(layout, body, scene, tokens)
-}
-
-private fun DrawScope.drawCampusBuildings(
-    layout: DioramaLayout,
-    body: BodyState,
-    scene: DioramaSceneState,
-    tokens: OrbitColorTokens
-) {
-    val throttled = scene.status != StatusHealth.BALANCED && scene.status != StatusHealth.HOLDING_CARGO
+    for (link in scene.links) {
+        val slot = layout.slotCenters.getOrNull(link.slotIndex)
+        val neighbor = layout.slotCenters.getOrNull(link.neighborIndex)
+        if (slot != null && neighbor != null) drawSlotLink(link.kind, neighbor, slot, layout.slotRadius, tokens)
+    }
     for (idx in layout.slotCenters.indices) {
-        drawSingleCampusSlot(idx, layout, body, scene, throttled, tokens)
+        drawCampusSlot(idx, layout, scene, anim, tokens)
     }
 }
 
-private fun DrawScope.drawSingleCampusSlot(
+private fun DrawScope.drawCampusSlot(
     idx: Int,
     layout: DioramaLayout,
-    body: BodyState,
     scene: DioramaSceneState,
-    throttled: Boolean,
+    anim: DioramaAnimationState,
     tokens: OrbitColorTokens
 ) {
     val center = layout.slotCenters[idx]
-    val slot = body.slots.getOrNull(idx)
-    val moduleType = slot?.moduleType
+    val radius = layout.slotRadius
+    val phase = anim.phase.value
     val isSelected = scene.selectedSlotIndex == idx
-    if (moduleType == null || slot.level <= 0) {
-        drawEmptyBuildPad(center, layout.slotRadius, isSelected, tokens, scene.anim.animPhase)
+    val slot = scene.slots.getOrNull(idx)
+    if (slot == null) {
+        drawEmptyBuildPad(center, radius, isSelected, tokens, phase)
         return
     }
-    val tier = BuildingTier.forLevel(slot.level)
-    val isUpgrading = scene.anim.upgradedSlotIndex == idx && scene.anim.upgradeBurstProgress > 0f
+    val burst = if (anim.upgradedSlot.value == idx) anim.upgrade.value else 0f
     val bounceAmp = 0.16f
-    val bounceScale =
-        if (isUpgrading) {
-            1f + kotlin.math.sin(scene.anim.upgradeBurstProgress * kotlin.math.PI).toFloat() * bounceAmp
-        } else {
-            1f
-        }
     drawTieredBuilding(
-        moduleType = moduleType,
-        tier = tier,
+        moduleType = slot.moduleType,
+        tier = slot.tier,
         center = center,
-        radius = layout.slotRadius,
+        radius = radius,
         isSelected = isSelected,
         tokens = tokens,
-        animPhase = scene.anim.animPhase,
-        scaleFactor = bounceScale
+        animPhase = phase,
+        scaleFactor = 1f + sin(burst * PI).toFloat() * bounceAmp,
+        sprite = slot.sprite
     )
-    if (moduleType == ModuleType.LAUNCH_PAD && scene.anim.launchProgress > 0f) {
-        drawRocketLaunchChoreography(center, layout.slotRadius, tier, scene.anim.launchProgress, tokens)
+    if (slot.moduleType == ModuleType.LAUNCH_PAD) {
+        drawRocketLaunchChoreography(center, radius, slot.tier, anim.launch.value, tokens)
     }
-    if (isUpgrading) {
-        drawUpgradeSparkBurst(center, layout.slotRadius, scene.anim.upgradeBurstProgress, tokens)
-    }
-    val badgeStatus =
-        when {
-            scene.holdingCargo && moduleType == ModuleType.LAUNCH_PAD -> StatusHealth.HOLDING_CARGO
-            throttled -> scene.status
-            else -> StatusHealth.BALANCED
-        }
-    val upgradeReady = canAffordNextLevel(body, moduleType, slot.level)
-    drawDioramaStatusBadge(
-        center = center,
-        radius = layout.slotRadius,
-        status = badgeStatus,
-        upgradeReady = upgradeReady,
-        tokens = tokens
-    )
-    scene.veinFractions.getOrNull(idx)?.let { fraction ->
-        drawVeinGauge(center, layout.slotRadius, fraction, tokens)
-    }
+    drawUpgradeSparkBurst(center, radius, burst, tokens)
+    drawDioramaStatusBadge(center, radius, slot.badge, slot.upgradeReady, tokens)
+    slot.veinFraction?.let { drawVeinGauge(center, radius, it, tokens) }
 }
 
 private fun canAffordNextLevel(
@@ -402,8 +431,11 @@ private fun SlotHoverOverlay(
     val subtitle =
         if (slot.moduleType != null) {
             val tier = BuildingTier.forLevel(slot.level).tierNumber
-            stringResource(R.string.inspector_level, slot.level) + " • " +
+            stringResource(
+                R.string.joined_facts,
+                stringResource(R.string.inspector_level, slot.level),
                 stringResource(R.string.diorama_tier_label, tier)
+            )
         } else {
             stringResource(R.string.inspector_title, slotIndex + 1)
         }
@@ -449,8 +481,11 @@ private fun RingBudgetCornerBadge(
         )
         Text(
             text =
-                stringResource(R.string.hud_power_value, NumberFormatter.formatPercent(powerRatio)) + " • " +
-                    stringResource(R.string.hud_heat_value, NumberFormatter.formatPercent(thermalRatio)),
+                stringResource(
+                    R.string.joined_facts,
+                    stringResource(R.string.hud_power_value, NumberFormatter.formatPercent(powerRatio)),
+                    stringResource(R.string.hud_heat_value, NumberFormatter.formatPercent(thermalRatio))
+                ),
             style = MaterialTheme.typography.labelSmall,
             color = tokens.onSurfaceMuted
         )

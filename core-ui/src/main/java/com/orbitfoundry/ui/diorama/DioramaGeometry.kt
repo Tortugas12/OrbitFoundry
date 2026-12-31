@@ -2,6 +2,8 @@ package com.orbitfoundry.ui.diorama
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.scale
 import kotlin.math.hypot
 import kotlin.math.min
 
@@ -38,9 +40,23 @@ data class DioramaLayout(
     val roadSegments: List<Pair<Offset, Offset>>
 )
 
+/** Runs [block] with one unit equal to one dp, so fixed sizes look the same on every screen density. */
+fun DrawScope.drawInDp(block: DrawScope.() -> Unit) {
+    val pixelSize = size
+    scale(scale = density, pivot = Offset.Zero) {
+        drawContext.size = pixelSize / density
+        block()
+        drawContext.size = pixelSize
+    }
+}
+
+fun Offset.toDp(density: Float): Offset = this / density
+
 /**
  * Single source of truth for curved planetary surface diorama coordinates and building hitboxes.
  * Keeps touch, mouse hover, and right-click pixel-accurate across Compact, Medium, and Expanded viewports.
+ * Sizes are in dp, so buildings and touch targets are equally large on every screen density. Draw with [drawInDp]
+ * and convert pointer positions with [toDp].
  */
 object DioramaGeometry {
     private const val HORIZON_TOP_FRACTION = 0.36f
@@ -52,7 +68,8 @@ object DioramaGeometry {
     private const val HIT_SLOP_MULTIPLIER = 1.22f
 
     /**
-     * Normalized (u, v) anchors distributed across the curved planetary surface campus.
+     * Normalized (u, v) anchors distributed across the curved planetary surface campus. Consecutive slots stand near
+     * each other and the last ones lead back to the first, because neighbors in the ring can share a link.
      * Supports up to 18 slots (Earth max with Orbital Head Start + Expanded Ring Frames).
      */
     private val campusAnchors: List<DioramaAnchor> =
@@ -67,16 +84,16 @@ object DioramaGeometry {
             DioramaAnchor(0.62f, 0.84f),
             DioramaAnchor(0.36f, 0.86f),
             // Expanded slots 9..18 along outer campus terraces
-            DioramaAnchor(0.14f, 0.69f),
-            DioramaAnchor(0.86f, 0.63f),
-            DioramaAnchor(0.58f, 0.53f),
-            DioramaAnchor(0.30f, 0.66f),
-            DioramaAnchor(0.66f, 0.66f),
-            DioramaAnchor(0.48f, 0.81f),
             DioramaAnchor(0.18f, 0.88f),
-            DioramaAnchor(0.84f, 0.84f),
+            DioramaAnchor(0.14f, 0.69f),
+            DioramaAnchor(0.30f, 0.66f),
             DioramaAnchor(0.33f, 0.44f),
-            DioramaAnchor(0.66f, 0.44f)
+            DioramaAnchor(0.58f, 0.53f),
+            DioramaAnchor(0.66f, 0.44f),
+            DioramaAnchor(0.86f, 0.63f),
+            DioramaAnchor(0.84f, 0.84f),
+            DioramaAnchor(0.66f, 0.66f),
+            DioramaAnchor(0.48f, 0.81f)
         )
 
     private val roadPairs: List<Pair<Int, Int>> =

@@ -52,6 +52,30 @@ hours, so one long sitting a day is slower than two shorter ones. Approximate da
 
 `PacingTest` keeps the first jump within 7 to 14.5 days and every gap within 3 days.
 
+These numbers leave Boost Shuttles out. A player who claims every one of them during the same two hours a day reaches
+the first jump after about 3 to 5 days.
+
+## Breakthroughs and perks
+
+- Shipping an outer body's resource inward unlocks seven upgrades for older bodies. The Tech panel lists each with its
+  effect, route and progress. They end with the jump. Offline deliveries count, and the return summary names them.
+- Each jump pays relics by progress and grants one rank of a permanent perk. The choice stays open until it is made.
+
+## Planet view
+
+- Slots stand on the planet's surface. Neighboring slot numbers stay near each other, and links are drawn between them.
+- Sizes are in dp, so buildings and touch targets are equally large on every screen density.
+- A PNG in `res/drawable` named `bld_<building>_t<1|2|3>` replaces the drawn building of that kind and tier.
+- Rockets rise only for shuttles that leave the body on screen. Sparks mark the slot that was built or upgraded.
+- With system animations turned off, everything on the planet stands still.
+
+## Cloud saves
+
+- A save that is ahead in everything wins without a question. That compares jumps, relics, play time and every perk, and
+  within the same star system also breakthroughs, segments, bodies and module levels.
+- Otherwise the player picks. The local side is the running game, or the copy this device uploaded earlier if that is
+  ahead, as after a reinstall.
+
 ## Dyson milestones
 
 | Built | Name | Effect |

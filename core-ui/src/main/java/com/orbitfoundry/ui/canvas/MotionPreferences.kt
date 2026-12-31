@@ -1,61 +1,41 @@
 package com.orbitfoundry.ui.canvas
 
-import android.provider.Settings
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.MotionDurationScale
-import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.flow.collectLatest
 import kotlin.coroutines.coroutineContext
 
-private const val ORBIT_CYCLE_MS = 18_000
+private const val ORBIT_CYCLE_MS = 18_000L
 
 /**
- * Returns true when animations are permitted. Respects Android's system animator scale
- * (`MotionDurationScale == 0`) so reduced-motion users get crisp static hero frames.
+ * Continuous 0..1 phase for ambient cloud drift, asteroid rotation, and ring flow. It rests at 0f while the system's
+ * animations are turned off, and follows that setting when it changes. Read the value only while drawing, so a frame
+ * redraws the canvas without recomposing the screen around it. Motion stays smooth across the wrap from 1 to 0 only
+ * when the phase is multiplied by a whole number.
  */
 @Composable
-fun rememberMotionEnabled(): Boolean {
-    val context = LocalContext.current
-    return remember(context) {
-        val scale =
-            try {
-                Settings.Global.getFloat(
-                    context.contentResolver,
-                    Settings.Global.ANIMATOR_DURATION_SCALE,
-                    1f
-                )
-            } catch (_: SecurityException) {
-                1f
+fun rememberAmbientPhase(): State<Float> {
+    val phase = remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(Unit) {
+        val motion = coroutineContext[MotionDurationScale]
+        snapshotFlow { (motion?.scaleFactor ?: 1f) > 0f }.collectLatest { moving ->
+            phase.floatValue = 0f
+            if (moving) {
+                val start = withInfiniteAnimationFrameMillis { it }
+                while (true) {
+                    withInfiniteAnimationFrameMillis {
+                        phase.floatValue = ((it - start) % ORBIT_CYCLE_MS) / ORBIT_CYCLE_MS.toFloat()
+                    }
+                }
             }
-        scale > 0f
+        }
     }
-}
-
-/**
- * Continuous 0..1 phase for ambient cloud drift, asteroid rotation, and ring flow.
- * Freezes cleanly at 0f when reduced motion is enabled.
- */
-@Composable
-fun rememberAmbientPhase(motionEnabled: Boolean = rememberMotionEnabled()): Float {
-    if (!motionEnabled) return 0f
-    val transition = rememberInfiniteTransition(label = "orbitAmbientPhase")
-    val phase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec =
-            infiniteRepeatable(
-                animation = tween(durationMillis = ORBIT_CYCLE_MS, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-        label = "ambientPhaseValue"
-    )
     return phase
 }
 

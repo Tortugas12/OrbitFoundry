@@ -202,8 +202,11 @@ private fun PrestigeSection(gameState: GameState) {
             for ((perk, rank) in gameState.ftlBlueprintPerksUnlocked) {
                 Text(
                     text =
-                        stringResource(ftlPerkNameRes(perk)) + " • " +
-                            stringResource(R.string.ftl_perk_rank, rank, perk.maxRank),
+                        stringResource(
+                            R.string.joined_facts,
+                            stringResource(ftlPerkNameRes(perk)),
+                            stringResource(R.string.ftl_perk_rank, rank, perk.maxRank)
+                        ),
                     style = MaterialTheme.typography.labelSmall,
                     color = tokens.primaryAccent
                 )
