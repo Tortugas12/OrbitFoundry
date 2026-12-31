@@ -63,6 +63,9 @@ object OrbitTestTags {
     const val ARRIVAL_BTN = "arrival_btn"
     const val DISTRICT_OVERDRIVE_BTN = "district_overdrive_btn"
 
+    const val ROCK_NOTE = "rock_note"
+    const val WORLD_SWITCH = "world_switch"
+
     fun tab(entry: TabEntry): String = "tab_${entry.world?.name ?: entry.tab.name}"
 
     fun travelButton(world: BodyId): String = "travel_${world.name}"

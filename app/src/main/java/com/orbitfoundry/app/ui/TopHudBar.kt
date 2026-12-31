@@ -79,7 +79,7 @@ internal fun TopHudBar(
     val hasStockLine = isNarrow || state.bodies.values.count { it.unlocked } > WORLDS_BESIDE_STOCK
     Column(modifier = modifier.fillMaxWidth().testTag(OrbitTestTags.TOP_HUD).background(tokens.surface)) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 8.dp, top = if (hasStockLine) 4.dp else 0.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {

@@ -54,7 +54,8 @@ internal fun BuildingStats(
             power(R.string.now_uses, now.powerUsed, after.powerUsed, mode, moreIsBetter = false) +
             energy(now.storage, after.storage, mode) +
             amount(R.string.now_carries, now.cargo, after.cargo, mode) +
-            help(now.help, after.help) +
+            help(R.string.now_helps, now.help, after.help, sign = "+") +
+            help(R.string.now_saves, now.saves, after.saves, sign = "") +
             amount(R.string.now_cools, now.cooling, after.cooling, mode) +
             heat(now.temperature, after.temperature, settings)
     val shown = if (onlyChanges) lines.filter { it.isChange } else lines
@@ -144,16 +145,17 @@ private fun reachText(reach: OverdriveReach): String {
 internal fun hardTimesLabel(outlook: NightOutlook): String =
     stringResource(if (outlook.isStorm) R.string.storm_speed else R.string.night_speed)
 
-/** What a Robot Hub adds to the factories in its reach. */
+/** What a Robot Hub adds to the factories in its reach, or what a Reclaimer saves them. */
 @Composable
 private fun help(
+    label: Int,
     before: Double,
-    after: Double
+    after: Double,
+    sign: String
 ): List<StatLine> {
     if (before <= 0.0 && after <= 0.0) return emptyList()
-    val label = stringResource(R.string.now_helps)
-    val old = "+" + NumberFormatter.formatPercent(before)
-    return listOf(StatLine(label, old, "+" + NumberFormatter.formatPercent(after), after > before))
+    val old = sign + NumberFormatter.formatPercent(before)
+    return listOf(StatLine(stringResource(label), old, sign + NumberFormatter.formatPercent(after), after > before))
 }
 
 /** What a battery holds. */

@@ -82,6 +82,11 @@ internal object SceneArranger {
                 Neighbors(
                     listOf(DistrictId.MARS_WINDY_RIM, DistrictId.MARS_PORT),
                     listOf(DistrictId.MARS_DUNES, DistrictId.MARS_CANYON)
+                ),
+            BodyId.BELT to
+                Neighbors(
+                    listOf(DistrictId.BELT_DOCK, DistrictId.BELT_FAR_ROCKS),
+                    listOf(DistrictId.BELT_NEAR_ROCKS, DistrictId.BELT_WORKS)
                 )
         )
 

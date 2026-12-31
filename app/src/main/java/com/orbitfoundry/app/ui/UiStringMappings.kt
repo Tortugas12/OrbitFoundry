@@ -13,37 +13,30 @@ import com.orbitfoundry.sim.SupplyKind
 import com.orbitfoundry.sim.TemperatureUnit
 import com.orbitfoundry.sim.ThemeId
 
-@StringRes
-fun districtNameRes(district: DistrictId): Int =
-    when (district) {
-        DistrictId.EARTH_QUARRY -> R.string.district_quarry
-        DistrictId.EARTH_FOUNDRY_ROW -> R.string.district_foundry_row
-        DistrictId.EARTH_POWER_RIDGE -> R.string.district_power_ridge
-        DistrictId.EARTH_SPACEPORT -> R.string.district_spaceport
-        DistrictId.MOON_MARE -> R.string.district_mare
-        DistrictId.MOON_WORKS -> R.string.district_works
-        DistrictId.MOON_BRIGHT_RIDGE -> R.string.district_bright_ridge
-        DistrictId.MARS_DUNES -> R.string.district_dunes
-        DistrictId.MARS_CANYON -> R.string.district_canyon
-        DistrictId.MARS_WINDY_RIM -> R.string.district_windy_rim
-        DistrictId.MARS_PORT -> R.string.district_port
-    }
+private val districtTexts: Map<DistrictId, Pair<Int, Int>> =
+    mapOf(
+        DistrictId.EARTH_QUARRY to (R.string.district_quarry to R.string.district_quarry_desc),
+        DistrictId.EARTH_FOUNDRY_ROW to (R.string.district_foundry_row to R.string.district_foundry_row_desc),
+        DistrictId.EARTH_POWER_RIDGE to (R.string.district_power_ridge to R.string.district_power_ridge_desc),
+        DistrictId.EARTH_SPACEPORT to (R.string.district_spaceport to R.string.district_spaceport_desc),
+        DistrictId.MOON_MARE to (R.string.district_mare to R.string.district_mare_desc),
+        DistrictId.MOON_WORKS to (R.string.district_works to R.string.district_works_desc),
+        DistrictId.MOON_BRIGHT_RIDGE to (R.string.district_bright_ridge to R.string.district_bright_ridge_desc),
+        DistrictId.MARS_DUNES to (R.string.district_dunes to R.string.district_dunes_desc),
+        DistrictId.MARS_CANYON to (R.string.district_canyon to R.string.district_canyon_desc),
+        DistrictId.MARS_WINDY_RIM to (R.string.district_windy_rim to R.string.district_windy_rim_desc),
+        DistrictId.MARS_PORT to (R.string.district_port to R.string.district_port_desc),
+        DistrictId.BELT_NEAR_ROCKS to (R.string.district_near_rocks to R.string.district_near_rocks_desc),
+        DistrictId.BELT_WORKS to (R.string.district_anchor_yard to R.string.district_anchor_yard_desc),
+        DistrictId.BELT_FAR_ROCKS to (R.string.district_far_rocks to R.string.district_far_rocks_desc),
+        DistrictId.BELT_DOCK to (R.string.district_belt_dock to R.string.district_belt_dock_desc)
+    )
 
 @StringRes
-fun districtDescRes(district: DistrictId): Int =
-    when (district) {
-        DistrictId.EARTH_QUARRY -> R.string.district_quarry_desc
-        DistrictId.EARTH_FOUNDRY_ROW -> R.string.district_foundry_row_desc
-        DistrictId.EARTH_POWER_RIDGE -> R.string.district_power_ridge_desc
-        DistrictId.EARTH_SPACEPORT -> R.string.district_spaceport_desc
-        DistrictId.MOON_MARE -> R.string.district_mare_desc
-        DistrictId.MOON_WORKS -> R.string.district_works_desc
-        DistrictId.MOON_BRIGHT_RIDGE -> R.string.district_bright_ridge_desc
-        DistrictId.MARS_DUNES -> R.string.district_dunes_desc
-        DistrictId.MARS_CANYON -> R.string.district_canyon_desc
-        DistrictId.MARS_WINDY_RIM -> R.string.district_windy_rim_desc
-        DistrictId.MARS_PORT -> R.string.district_port_desc
-    }
+fun districtNameRes(district: DistrictId): Int = districtTexts.getValue(district).first
+
+@StringRes
+fun districtDescRes(district: DistrictId): Int = districtTexts.getValue(district).second
 
 @StringRes
 fun resourceNameRes(resource: ResourceType): Int =
@@ -55,6 +48,7 @@ fun resourceNameRes(resource: ResourceType): Int =
         ResourceType.FUEL -> R.string.res_fuel
         ResourceType.HELIUM3 -> R.string.res_helium3
         ResourceType.SILICA -> R.string.res_silica
+        ResourceType.TITANIUM -> R.string.res_titanium
     }
 
 /** A map and not a when, because every world adds some. `TextsTest` checks that none is missing. */
@@ -73,7 +67,9 @@ private val moduleTexts: Map<ModuleType, Pair<Int, Int>> =
         ModuleType.FUSION_REACTOR to (R.string.mod_fusion_reactor to R.string.mod_fusion_reactor_desc),
         ModuleType.SILICA_SIFTER to (R.string.mod_silica_sifter to R.string.mod_silica_sifter_desc),
         ModuleType.WIND_TURBINE to (R.string.mod_wind_turbine to R.string.mod_wind_turbine_desc),
-        ModuleType.ROBOT_HUB to (R.string.mod_robot_hub to R.string.mod_robot_hub_desc)
+        ModuleType.ROBOT_HUB to (R.string.mod_robot_hub to R.string.mod_robot_hub_desc),
+        ModuleType.TITANIUM_MINER to (R.string.mod_titanium_miner to R.string.mod_titanium_miner_desc),
+        ModuleType.RECLAIMER to (R.string.mod_reclaimer to R.string.mod_reclaimer_desc)
     )
 
 @StringRes

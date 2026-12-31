@@ -47,7 +47,9 @@ fun SceneView.lightOn(pad: Int): Color {
 
 internal fun SceneView.lightOnSilo(): Color = light.withLamps(silo)
 
-private fun lampOf(building: BuildingView): Color = if (building.look == BodyId.MOON) coldLight else warmLight
+private val coldLooks = setOf(BodyId.MOON, BodyId.BELT)
+
+private fun lampOf(building: BuildingView): Color = if (building.look in coldLooks) coldLight else warmLight
 
 private fun SceneLight.withLamps(building: BuildingView): Color {
     if (building.isRefitting) return tint
@@ -74,7 +76,7 @@ internal fun marksOnGround(
     light: SceneLight,
     tokens: OrbitColorTokens
 ): OrbitColorTokens =
-    if (tokens.isDark || light.night < DARK_ENOUGH) {
+    if (tokens.isDark || (light.night < DARK_ENOUGH && !light.isInSpace)) {
         tokens
     } else {
         tokens.copy(

@@ -18,6 +18,7 @@ internal fun worldNameRes(id: BodyId): Int =
         BodyId.EARTH -> R.string.world_earth
         BodyId.MOON -> R.string.world_moon
         BodyId.MARS -> R.string.world_mars
+        BodyId.BELT -> R.string.world_belt
     }
 
 /** The world's name as it stands in a sentence. */
@@ -27,6 +28,7 @@ internal fun worldInTextRes(id: BodyId): Int =
         BodyId.EARTH -> R.string.world_earth_in_text
         BodyId.MOON -> R.string.world_moon_in_text
         BodyId.MARS -> R.string.world_mars_in_text
+        BodyId.BELT -> R.string.world_belt_in_text
     }
 
 /** A factory's tab is called after the world it stands on. */
@@ -38,61 +40,113 @@ internal fun tabNameRes(entry: TabEntry): Int =
         GameTab.RESEARCH -> R.string.tab_research
     }
 
-@StringRes
-internal fun projectNameRes(id: ProjectId): Int =
-    when (id) {
-        ProjectId.BETTER_DRILLING -> R.string.project_better_drilling
-        ProjectId.ENGINE_TEST_STAND -> R.string.project_engine_test_stand
-        ProjectId.TEST_ROCKET -> R.string.project_test_rocket
-        ProjectId.SATELLITE -> R.string.project_satellite
-        ProjectId.MOON_LANDING -> R.string.project_moon_landing
-        ProjectId.FUSION -> R.string.project_fusion
-        ProjectId.MARS_LANDING -> R.string.project_mars_landing
-        ProjectId.WEATHER_MAST -> R.string.project_weather_mast
-        ProjectId.ROBOTICS -> R.string.project_robotics
-    }
+private class ProjectText(
+    @StringRes val name: Int,
+    @StringRes val desc: Int,
+    @StringRes val reward: Int,
+    @StringRes val clue: Int
+)
+
+/** A map and not a when, because every world adds some. `TextsTest` checks that none is missing. */
+private val projectTexts: Map<ProjectId, ProjectText> =
+    mapOf(
+        ProjectId.BETTER_DRILLING to
+            ProjectText(
+                R.string.project_better_drilling,
+                R.string.project_better_drilling_desc,
+                R.string.project_better_drilling_reward,
+                R.string.project_better_drilling_clue
+            ),
+        ProjectId.ENGINE_TEST_STAND to
+            ProjectText(
+                R.string.project_engine_test_stand,
+                R.string.project_engine_test_stand_desc,
+                R.string.project_engine_test_stand_reward,
+                R.string.project_engine_test_stand_clue
+            ),
+        ProjectId.TEST_ROCKET to
+            ProjectText(
+                R.string.project_test_rocket,
+                R.string.project_test_rocket_desc,
+                R.string.project_test_rocket_reward,
+                R.string.project_test_rocket_clue
+            ),
+        ProjectId.SATELLITE to
+            ProjectText(
+                R.string.project_satellite,
+                R.string.project_satellite_desc,
+                R.string.project_satellite_reward,
+                R.string.project_satellite_clue
+            ),
+        ProjectId.MOON_LANDING to
+            ProjectText(
+                R.string.project_moon_landing,
+                R.string.project_moon_landing_desc,
+                R.string.project_moon_landing_reward,
+                R.string.project_moon_landing_clue
+            ),
+        ProjectId.FUSION to
+            ProjectText(
+                R.string.project_fusion,
+                R.string.project_fusion_desc,
+                R.string.project_fusion_reward,
+                R.string.project_fusion_clue
+            ),
+        ProjectId.MARS_LANDING to
+            ProjectText(
+                R.string.project_mars_landing,
+                R.string.project_mars_landing_desc,
+                R.string.project_mars_landing_reward,
+                R.string.project_mars_landing_clue
+            ),
+        ProjectId.WEATHER_MAST to
+            ProjectText(
+                R.string.project_weather_mast,
+                R.string.project_weather_mast_desc,
+                R.string.project_weather_mast_reward,
+                R.string.project_weather_mast_clue
+            ),
+        ProjectId.ROBOTICS to
+            ProjectText(
+                R.string.project_robotics,
+                R.string.project_robotics_desc,
+                R.string.project_robotics_reward,
+                R.string.project_robotics_clue
+            ),
+        ProjectId.BELT_LANDING to
+            ProjectText(
+                R.string.project_belt_landing,
+                R.string.project_belt_landing_desc,
+                R.string.project_belt_landing_reward,
+                R.string.project_belt_landing_clue
+            ),
+        ProjectId.PROSPECTOR to
+            ProjectText(
+                R.string.project_prospector,
+                R.string.project_prospector_desc,
+                R.string.project_prospector_reward,
+                R.string.project_prospector_clue
+            ),
+        ProjectId.RECYCLING to
+            ProjectText(
+                R.string.project_recycling,
+                R.string.project_recycling_desc,
+                R.string.project_recycling_reward,
+                R.string.project_recycling_clue
+            )
+    )
 
 @StringRes
-internal fun projectDescRes(id: ProjectId): Int =
-    when (id) {
-        ProjectId.BETTER_DRILLING -> R.string.project_better_drilling_desc
-        ProjectId.ENGINE_TEST_STAND -> R.string.project_engine_test_stand_desc
-        ProjectId.TEST_ROCKET -> R.string.project_test_rocket_desc
-        ProjectId.SATELLITE -> R.string.project_satellite_desc
-        ProjectId.MOON_LANDING -> R.string.project_moon_landing_desc
-        ProjectId.FUSION -> R.string.project_fusion_desc
-        ProjectId.MARS_LANDING -> R.string.project_mars_landing_desc
-        ProjectId.WEATHER_MAST -> R.string.project_weather_mast_desc
-        ProjectId.ROBOTICS -> R.string.project_robotics_desc
-    }
+internal fun projectNameRes(id: ProjectId): Int = projectTexts.getValue(id).name
 
 @StringRes
-internal fun projectRewardRes(id: ProjectId): Int =
-    when (id) {
-        ProjectId.BETTER_DRILLING -> R.string.project_better_drilling_reward
-        ProjectId.ENGINE_TEST_STAND -> R.string.project_engine_test_stand_reward
-        ProjectId.TEST_ROCKET -> R.string.project_test_rocket_reward
-        ProjectId.SATELLITE -> R.string.project_satellite_reward
-        ProjectId.MOON_LANDING -> R.string.project_moon_landing_reward
-        ProjectId.FUSION -> R.string.project_fusion_reward
-        ProjectId.MARS_LANDING -> R.string.project_mars_landing_reward
-        ProjectId.WEATHER_MAST -> R.string.project_weather_mast_reward
-        ProjectId.ROBOTICS -> R.string.project_robotics_reward
-    }
+internal fun projectDescRes(id: ProjectId): Int = projectTexts.getValue(id).desc
 
 @StringRes
-internal fun projectClueRes(id: ProjectId): Int =
-    when (id) {
-        ProjectId.BETTER_DRILLING -> R.string.project_better_drilling_clue
-        ProjectId.ENGINE_TEST_STAND -> R.string.project_engine_test_stand_clue
-        ProjectId.TEST_ROCKET -> R.string.project_test_rocket_clue
-        ProjectId.SATELLITE -> R.string.project_satellite_clue
-        ProjectId.MOON_LANDING -> R.string.project_moon_landing_clue
-        ProjectId.FUSION -> R.string.project_fusion_clue
-        ProjectId.MARS_LANDING -> R.string.project_mars_landing_clue
-        ProjectId.WEATHER_MAST -> R.string.project_weather_mast_clue
-        ProjectId.ROBOTICS -> R.string.project_robotics_clue
-    }
+internal fun projectRewardRes(id: ProjectId): Int = projectTexts.getValue(id).reward
+
+@StringRes
+internal fun projectClueRes(id: ProjectId): Int = projectTexts.getValue(id).clue
 
 @StringRes
 internal fun crewNameRes(member: CrewMember): Int =
@@ -135,7 +189,14 @@ private val crewLines: Map<CrewLine, Int> =
         CrewLine.FIRST_SILICA to R.string.crew_line_first_silica,
         CrewLine.MAST_DONE to R.string.crew_line_mast_done,
         CrewLine.ROBOTS_IDEA to R.string.crew_line_robots_idea,
-        CrewLine.ROBOTS_DONE to R.string.crew_line_robots_done
+        CrewLine.ROBOTS_DONE to R.string.crew_line_robots_done,
+        CrewLine.BELT_IDEA to R.string.crew_line_belt_idea,
+        CrewLine.BELT_DONE to R.string.crew_line_belt_done,
+        CrewLine.FIRST_OLD_ROCK to R.string.crew_line_first_old_rock,
+        CrewLine.FIRST_TITANIUM to R.string.crew_line_first_titanium,
+        CrewLine.PROSPECTOR_DONE to R.string.crew_line_prospector_done,
+        CrewLine.RECYCLING_IDEA to R.string.crew_line_recycling_idea,
+        CrewLine.RECYCLING_DONE to R.string.crew_line_recycling_done
     )
 
 @StringRes
@@ -287,6 +348,26 @@ private val evolutionTexts: Map<Pair<ModuleType, EvolutionTier>, List<EvolutionT
             listOf(
                 EvolutionText(R.string.evo_specialists, R.string.evo_specialists_desc),
                 EvolutionText(R.string.evo_roaming_robots, R.string.evo_roaming_robots_desc)
+            ),
+        (ModuleType.TITANIUM_MINER to EvolutionTier.VERSION) to
+            listOf(
+                EvolutionText(R.string.evo_grinder, R.string.evo_grinder_desc),
+                EvolutionText(R.string.evo_plasma_cutter, R.string.evo_plasma_cutter_desc)
+            ),
+        (ModuleType.TITANIUM_MINER to EvolutionTier.SPECIALTY) to
+            listOf(
+                EvolutionText(R.string.evo_core_miner, R.string.evo_core_miner_desc),
+                EvolutionText(R.string.evo_rubble_sorter, R.string.evo_rubble_sorter_desc)
+            ),
+        (ModuleType.RECLAIMER to EvolutionTier.VERSION) to
+            listOf(
+                EvolutionText(R.string.evo_smelt_ring, R.string.evo_smelt_ring_desc),
+                EvolutionText(R.string.evo_magnet_ring, R.string.evo_magnet_ring_desc)
+            ),
+        (ModuleType.RECLAIMER to EvolutionTier.SPECIALTY) to
+            listOf(
+                EvolutionText(R.string.evo_deep_sort, R.string.evo_deep_sort_desc),
+                EvolutionText(R.string.evo_scrap_drones, R.string.evo_scrap_drones_desc)
             )
     )
 

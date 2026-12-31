@@ -13,6 +13,7 @@ import com.orbitfoundry.sim.BodyProductionStep
 import com.orbitfoundry.sim.BodyState
 import com.orbitfoundry.sim.Catalog
 import com.orbitfoundry.sim.CommonSilo
+import com.orbitfoundry.sim.Deposits
 import com.orbitfoundry.sim.DistrictId
 import com.orbitfoundry.sim.Districts
 import com.orbitfoundry.sim.Evolutions
@@ -33,6 +34,7 @@ import com.orbitfoundry.sim.StatusHealth
 import com.orbitfoundry.sim.ThrottleCalculator
 import com.orbitfoundry.sim.Weather
 import com.orbitfoundry.ui.components.ThermometerReading
+import com.orbitfoundry.ui.scene.BeltLight
 import com.orbitfoundry.ui.scene.BuildingPictures
 import com.orbitfoundry.ui.scene.BuildingView
 import com.orbitfoundry.ui.scene.Camp
@@ -42,6 +44,7 @@ import com.orbitfoundry.ui.scene.DistrictView
 import com.orbitfoundry.ui.scene.LunarLight
 import com.orbitfoundry.ui.scene.MarsLight
 import com.orbitfoundry.ui.scene.ProjectSite
+import com.orbitfoundry.ui.scene.RockView
 import com.orbitfoundry.ui.scene.SceneLight
 import com.orbitfoundry.ui.scene.SceneView
 import com.orbitfoundry.ui.scene.ShipView
@@ -120,18 +123,36 @@ internal fun buildSceneView(
         isMoving = uiState.movingFromPad != null,
         site = projectSite(uiState.gameState).takeIf { body.id == BodyId.EARTH },
         ships = shipsNear(body, uiState.gameState),
-        camp = campOn(body.id, uiState.gameState)
+        camp = campOn(body.id, uiState.gameState),
+        rocks = rocksOf(body, uiState.gameState)
     )
 }
+
+private fun rocksOf(
+    body: BodyState,
+    state: GameState
+): Map<Int, RockView> =
+    body.pads
+        .filter { body.isPadOpen(it.index) }
+        .mapNotNull { pad ->
+            Deposits.rockAt(body, pad.index)?.let { rock ->
+                val arrival = Deposits.arrival(body, state, pad.index)?.toFloat()
+                pad.index to RockView(rock.left.toFloat(), Deposits.isMiner(pad.activeType), arrival)
+            }
+        }.toMap()
+
+/** What the crew builds next to its lander. */
+private val campProjects = mapOf(BodyId.MARS to ProjectId.WEATHER_MAST, BodyId.BELT to ProjectId.PROSPECTOR)
 
 private fun campOn(
     world: BodyId,
     state: GameState
 ): Camp? {
     if (world == BodyId.EARTH) return null
-    val mast = state.journey.projects[ProjectId.WEATHER_MAST]?.takeIf { world == BodyId.MARS }
-    val total = Projects.def(ProjectId.WEATHER_MAST).deliveries.size
-    return Camp(world, mast?.let { it.delivered.toFloat() / total })
+    val project = campProjects[world]
+    val progress = state.journey.projects[project]
+    if (project == null || progress == null) return Camp(world)
+    return Camp(world, project, progress.delivered.toFloat() / Projects.def(project).deliveries.size)
 }
 
 /** The road into space comes first. A side project stands there while the road waits for an idea. */
@@ -222,6 +243,7 @@ internal fun sceneLight(
         BodyId.EARTH -> DayLight(hour)
         BodyId.MOON -> LunarLight((Nights.phaseSec(body, state) / Nights.CYCLE_SEC).toFloat())
         BodyId.MARS -> MarsLight(hour, haze = dustIn(body, state))
+        BodyId.BELT -> BeltLight
     }
 }
 
@@ -287,7 +309,15 @@ internal fun sceneLabels(
     val pads =
         body.pads.map { pad ->
             val type = pad.activeType
-            val place = Districts.districtOf(body.id, pad.index)?.let { stringResource(districtNameRes(it)) }.orEmpty()
+            val district =
+                Districts.districtOf(
+                    body.id,
+                    pad.index
+                )?.let { stringResource(districtNameRes(it)) }.orEmpty()
+            val place =
+                Deposits.rockAt(body, pad.index)?.let {
+                    stringResource(R.string.rock_label, district, NumberFormatter.formatPercent(it.left))
+                } ?: district
             if (type == null) {
                 PadLabel(stringResource(R.string.pad_empty), place, stringResource(R.string.tooltip_empty_pad))
             } else {

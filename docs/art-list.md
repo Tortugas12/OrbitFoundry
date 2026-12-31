@@ -88,13 +88,21 @@ originals are in `art/moon/`. They also stand on Earth once a building there was
 
 Every object of Mars has its real picture. The originals are in `art/mars/`.
 
-## 6. The rest of the home universe
+## 6. The Belt
+
+Every object of the Belt has its real picture. The originals are in `art/belt/`.
+
+## 7. Europa and the Dyson Sphere
+
+All pictures are there and wait for their updates: `art/europa/` holds the buildings, the sorters, the ships, the planet,
+Cryo-Ice and the submarine, and `art/dyson/` the six parts and the finished sphere.
+
+## 8. New worlds
 
 Every world gets its own designs. No building may be a recolored copy of one on another world, so the pictures in
 `art/shelved/` are not used for new worlds. Every world's Launch Pad is based on its own Hull Shipyard.
 
 ## Shelved
 
-`art/shelved/` holds the pictures for the Belt and Europa, the originals of the first Mars buildings, the older backgrounds, and a few buildings from
-before version 3. They are not part of the app.
-The buildings return with their worlds.
+`art/shelved/` holds older pictures for Mars, the Belt and Europa, the older backgrounds, and a few buildings from before
+version 3. They are not part of the app, and no world uses them any more.

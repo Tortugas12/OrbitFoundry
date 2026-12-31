@@ -34,7 +34,6 @@ import com.orbitfoundry.sim.GameState
 import com.orbitfoundry.sim.ModuleType
 import com.orbitfoundry.sim.NumberFormatMode
 import com.orbitfoundry.sim.NumberFormatter
-import com.orbitfoundry.sim.ProjectId
 import com.orbitfoundry.sim.Shipping
 import com.orbitfoundry.sim.SimInputEvent
 import com.orbitfoundry.ui.components.StorageBar
@@ -64,9 +63,8 @@ internal fun ShippingPanel(
         for (world in worlds.filter { it.id != here }) TravelButton(world.id, onTravel)
         // The next world comes before the errands for those the crew has reached.
         val journey = state.journey
-        if (journey.isKnown(ProjectId.MARS_LANDING) && !journey.isDone(ProjectId.MARS_LANDING)) {
-            ProjectCard(state, ProjectId.MARS_LANDING, onAction)
-        }
+        val next = farLandings.values.firstOrNull { journey.isKnown(it) && !journey.isDone(it) }
+        if (next != null) ProjectCard(state, next, onAction)
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 text = stringResource(R.string.shipping_title),

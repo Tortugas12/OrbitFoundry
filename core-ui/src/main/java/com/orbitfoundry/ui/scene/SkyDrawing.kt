@@ -51,6 +51,7 @@ private const val STARS = 40
 private const val MOON_BY_DAY = 0.35f
 private const val GLOW_IN_SKY = 0.8f
 private const val SUN_WITHOUT_AIR = 0.62f
+private const val SUN_FROM_AFAR = 0.38f
 private val airlessTop = Color(0xFF04060F)
 private val airlessLow = Color(0xFF2A3350)
 private val airlessNight = Color(0xFF111833)
@@ -66,6 +67,11 @@ fun DrawScope.drawSceneSky(
     val sky = Size(layout.size.width, layout.horizonY + 1f)
     val radius = layout.horizonY * 0.15f
     val colors = light.sky
+    if (light.isInSpace) {
+        drawDeepSpace(layout, art)
+        light.sun?.let { drawSun(sky.at(it), radius * SUN_FROM_AFAR, light) }
+        return
+    }
     if (colors == null) {
         fillSky(sky, airlessTop, lerp(airlessNight, airlessLow, light.brightness))
         drawStars(sky, strength = 1f)

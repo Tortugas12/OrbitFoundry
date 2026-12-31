@@ -14,6 +14,7 @@ private const val PEAK = 4f
 private const val FULL_TURN = (2.0 * PI).toFloat()
 private val moonDust = Color(0xFFDDE2EC)
 private val marsDust = Color(0xFFE09A66)
+private val beltDust = Color(0xFFB4ABA3)
 
 /** A light on a picture: where it is and how far it reaches, in shares of the picture's sides. */
 private class Light(
@@ -26,11 +27,8 @@ private class Light(
 private val amberLight = Color(0xFFFFB347)
 private val silicaLight = Color(0xFFFFE39A)
 private val heliumLight = Color(0xFFC77DFF)
+private val titaniumLight = Color(0xFFFF5A4F)
 
-private val oreFoot = Offset(0.49f, 0.80f)
-private val marsOreFoot = Offset(0.50f, 0.70f)
-private val heliumFoot = Offset(0.27f, 0.80f)
-private val marsHeliumFoot = Offset(0.195f, 0.518f)
 private const val GRAIN = 0.011f
 
 private val beacon = Light(0.50f, 0.13f, 0.13f)
@@ -73,7 +71,7 @@ private val moonLights: Map<ModuleType, List<Light>> =
             )
     )
 
-/** Pictures that were made for Mars. What isn't here has its lights where the one of the Moon has them. */
+/** The lamps of Mars are warmer than those of the other worlds. */
 private val marsLights: Map<ModuleType, List<Light>> =
     mapOf(
         ModuleType.ORE_EXTRACTOR to
@@ -165,15 +163,144 @@ private val marsLights: Map<ModuleType, List<Light>> =
 
 private fun Light.inAmber() = Light(x, y, reach, if (color == coolLight) amberLight else color)
 
+private val beltLights: Map<ModuleType, List<Light>> =
+    mapOf(
+        ModuleType.LAUNCH_PAD to
+            listOf(
+                Light(0.422f, 0.353f, 0.10f),
+                Light(0.578f, 0.353f, 0.10f),
+                Light(0.308f, 0.693f, 0.09f),
+                Light(0.69f, 0.693f, 0.09f)
+            ),
+        ModuleType.ORE_EXTRACTOR to
+            listOf(
+                Light(0.730f, 0.630f, 0.08f),
+                Light(0.650f, 0.610f, 0.08f),
+                Light(0.375f, 0.610f, 0.08f)
+            ),
+        ModuleType.ALLOY_SMELTER to
+            listOf(
+                Light(0.295f, 0.563f, 0.20f, amberLight),
+                Light(0.510f, 0.525f, 0.09f),
+                Light(0.740f, 0.460f, 0.09f)
+            ),
+        ModuleType.COMPONENT_FAB to
+            listOf(
+                Light(0.500f, 0.310f, 0.11f),
+                Light(0.500f, 0.525f, 0.11f),
+                Light(0.500f, 0.770f, 0.11f),
+                Light(0.660f, 0.310f, 0.08f)
+            ),
+        ModuleType.HULL_SHIPYARD to
+            listOf(
+                Light(0.225f, 0.320f, 0.09f),
+                Light(0.775f, 0.320f, 0.09f),
+                Light(0.410f, 0.475f, 0.09f),
+                Light(0.595f, 0.495f, 0.09f)
+            ),
+        ModuleType.FUEL_REFINERY to
+            listOf(
+                Light(0.563f, 0.110f, 0.12f),
+                Light(0.463f, 0.725f, 0.09f),
+                Light(0.258f, 0.525f, 0.08f)
+            ),
+        ModuleType.SOLAR_ARRAY to
+            listOf(
+                Light(0.495f, 0.760f, 0.09f),
+                Light(0.363f, 0.750f, 0.08f),
+                Light(0.625f, 0.725f, 0.08f)
+            ),
+        ModuleType.RADIATOR_FIN to
+            listOf(
+                Light(0.225f, 0.238f, 0.10f),
+                Light(0.762f, 0.225f, 0.10f),
+                Light(0.225f, 0.550f, 0.10f),
+                Light(0.762f, 0.550f, 0.10f),
+                Light(0.500f, 0.575f, 0.08f)
+            ),
+        ModuleType.HELIUM3_HARVESTER to
+            listOf(
+                Light(0.488f, 0.375f, 0.13f, heliumLight),
+                Light(0.688f, 0.463f, 0.13f, heliumLight),
+                Light(0.225f, 0.325f, 0.08f, amberLight),
+                Light(0.780f, 0.325f, 0.08f, amberLight)
+            ),
+        ModuleType.BATTERY_BANK to
+            listOf(
+                Light(0.580f, 0.510f, 0.22f),
+                Light(0.630f, 0.380f, 0.14f),
+                Light(0.540f, 0.620f, 0.14f)
+            ),
+        ModuleType.FUSION_REACTOR to
+            listOf(
+                Light(0.500f, 0.463f, 0.22f),
+                Light(0.500f, 0.655f, 0.14f),
+                Light(0.500f, 0.250f, 0.10f)
+            ),
+        ModuleType.SILICA_SIFTER to
+            listOf(
+                Light(0.500f, 0.338f, 0.11f, silicaLight),
+                Light(0.500f, 0.600f, 0.10f, silicaLight),
+                Light(0.350f, 0.775f, 0.12f, silicaLight)
+            ),
+        ModuleType.WIND_TURBINE to
+            listOf(
+                Light(0.520f, 0.475f, 0.08f),
+                Light(0.680f, 0.400f, 0.09f),
+                Light(0.425f, 0.480f, 0.10f)
+            ),
+        ModuleType.ROBOT_HUB to
+            listOf(
+                Light(0.500f, 0.230f, 0.11f),
+                Light(0.500f, 0.410f, 0.11f),
+                Light(0.370f, 0.575f, 0.09f),
+                Light(0.640f, 0.575f, 0.09f)
+            ),
+        ModuleType.TITANIUM_MINER to
+            listOf(
+                Light(0.240f, 0.410f, 0.17f, titaniumLight),
+                Light(0.390f, 0.690f, 0.12f, titaniumLight),
+                Light(0.695f, 0.588f, 0.08f)
+            ),
+        ModuleType.RECLAIMER to
+            listOf(
+                Light(0.313f, 0.410f, 0.12f),
+                Light(0.500f, 0.540f, 0.13f),
+                Light(0.700f, 0.410f, 0.12f),
+                Light(0.230f, 0.325f, 0.08f),
+                Light(0.788f, 0.325f, 0.08f)
+            )
+    )
+
+/** A machine that a world doesn't have of its own comes from the next one that has it. */
 private fun lightsOf(building: BuildingView): List<Light> {
-    val moon = moonLights[building.type]
-    val mars = marsLights[building.type]
-    return when {
-        building.look != BodyId.MARS && moon != null -> moon
-        mars != null -> mars
-        else -> (moon ?: listOf(beacon)).map { it.inAmber() }
-    }
+    val own =
+        when (building.look) {
+            BodyId.EARTH, BodyId.MOON -> moonLights
+            BodyId.MARS -> marsLights
+            BodyId.BELT -> beltLights
+        }
+    val type = building.type
+    return own[type] ?: marsLights[type] ?: beltLights[type] ?: listOf(beacon)
 }
+
+/** Where a machine throws up dust, by the world it looks like. */
+private val dustyFeet: Map<Pair<BodyId, ModuleType>, Offset> =
+    mapOf(
+        (BodyId.MOON to ModuleType.ORE_EXTRACTOR) to Offset(0.49f, 0.80f),
+        (BodyId.MOON to ModuleType.HELIUM3_HARVESTER) to Offset(0.27f, 0.80f),
+        (BodyId.MARS to ModuleType.ORE_EXTRACTOR) to Offset(0.50f, 0.70f),
+        (BodyId.MARS to ModuleType.HELIUM3_HARVESTER) to Offset(0.195f, 0.518f),
+        (BodyId.BELT to ModuleType.ORE_EXTRACTOR) to Offset(0.50f, 0.50f),
+        (BodyId.BELT to ModuleType.TITANIUM_MINER) to Offset(0.28f, 0.42f)
+    )
+
+private fun dustOn(look: BodyId): Color =
+    when (look) {
+        BodyId.EARTH, BodyId.MOON -> moonDust
+        BodyId.MARS -> marsDust
+        BodyId.BELT -> beltDust
+    }
 
 /** Without air there is no smoke, so the machines on newer worlds show with their lights that they work. */
 internal fun DrawScope.drawLitWork(
@@ -181,19 +308,13 @@ internal fun DrawScope.drawLitWork(
     moment: WorkMoment,
     frame: Rect
 ) {
-    if (moment.pace < SLOWEST_SHOWN) return
+    val type = building.type
+    if (type == null || moment.pace < SLOWEST_SHOWN) return
     for (light in lightsOf(building)) {
         drawBeat(frame.spot(light.x, light.y), frame, moment, light)
     }
-    val isMars = building.look == BodyId.MARS
-    val foot =
-        when (building.type) {
-            ModuleType.ORE_EXTRACTOR -> if (isMars) marsOreFoot else oreFoot
-            ModuleType.HELIUM3_HARVESTER -> if (isMars) marsHeliumFoot else heliumFoot
-            else -> return
-        }
-    val grain = if (isMars) marsDust else moonDust
-    drawThrownDust(frame.spot(foot.x, foot.y), frame, moment, grain)
+    val foot = dustyFeet[building.look to type] ?: return
+    drawThrownDust(frame.spot(foot.x, foot.y), frame, moment, dustOn(building.look))
 }
 
 private fun DrawScope.drawBeat(

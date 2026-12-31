@@ -98,6 +98,7 @@ internal fun PadPanel(
             modifier = Modifier.weight(1f, fill = false).verticalScroll(scroll),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            RockNote(state, body, pad)
             if (type == null) {
                 BuildMenu(state, body.id, pad.index, suggested) {
                     onAction(SimInputEvent.BuildModule(body.id, pad.index, it))
@@ -182,7 +183,6 @@ private fun speedText(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun WorkSummary(
     body: BodyState,
@@ -204,6 +204,18 @@ private fun WorkSummary(
             color = if (speed >= 1.0 && report?.waitsFor == null) tokens.onSurface else tokens.warningAmber
         )
     }
+    LinkTags(body, pad, usesThings = makesThings && Catalog.moduleDef(type).inputsPerSec.isNotEmpty())
+}
+
+/** What the place and the neighbors do for a building. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LinkTags(
+    body: BodyState,
+    pad: Pad,
+    usesThings: Boolean
+) {
+    val tokens = LocalOrbitColors.current
     val suppliers = DistrictLinks.linksFor(body, pad.index).mapNotNull { body.pads[it.supplierIndex].activeType }
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -219,6 +231,10 @@ private fun WorkSummary(
         val helped = DistrictLinks.helpBonus(body, pad.index)
         if (helped > 0.0) {
             Tag(stringResource(R.string.tag_robots, NumberFormatter.formatPercent(helped)), tokens.primaryAccent)
+        }
+        val saved = 1.0 - DistrictLinks.inputMultiplier(body, pad.index)
+        if (saved > 0.0 && usesThings) {
+            Tag(stringResource(R.string.tag_reclaimer, NumberFormatter.formatPercent(saved)), tokens.primaryAccent)
         }
     }
 }

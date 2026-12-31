@@ -71,6 +71,13 @@ object Deposits {
         return if (rests) (driftSec(state) - checkNotNull(rock).driftSec).coerceAtLeast(0.0) else null
     }
 
+    /** How near the next rock is, from 0 to 1. Null where none is on its way. */
+    fun arrival(
+        body: BodyState,
+        state: GameState,
+        padIndex: Int
+    ): Double? = arrivesInSec(body, state, padIndex)?.let { 1.0 - it / driftSec(state) }
+
     /** True once a miner has got half of a rock out, so everybody has seen what that does. */
     fun hasSeenOldRock(body: BodyState): Boolean = body.unlocked && body.rocks.values.any { it.left <= HALF_EMPTY }
 

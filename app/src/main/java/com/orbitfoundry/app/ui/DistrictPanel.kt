@@ -77,6 +77,13 @@ internal fun DistrictPanel(
                 color = tokens.onSurfaceMuted
             )
         }
+        if (def.hasRocks) {
+            Text(
+                text = stringResource(R.string.district_rocks),
+                style = MaterialTheme.typography.labelMedium,
+                color = tokens.onSurfaceMuted
+            )
+        }
         if (isOpen) {
             HeatMeter(state, body, districtId)
             OverdriveSection(state, districtId, onOverdrive)

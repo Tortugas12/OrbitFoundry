@@ -48,7 +48,14 @@ internal enum class JourneyPicture(
     MARS_SHIP(R.drawable.ship_cargo_mars, Nozzle(0.95f, 0.20f)),
     MARS(R.drawable.planet_mars),
     WEATHER_MAST(R.drawable.prj_weather_mast),
-    ROBOTS(R.drawable.bld_mars_robot_hub)
+    ROBOTS(R.drawable.bld_mars_robot_hub),
+    BELT_ROCKET(R.drawable.prj_belt_ship, Nozzle(0.985f, 0.80f)),
+    BELT_LANDER(R.drawable.prj_belt_lander, Nozzle(0.88f, 0.14f)),
+    BELT_SHIP(R.drawable.ship_cargo_belt, Nozzle(0.92f, 0.22f)),
+    BELT(R.drawable.planet_belt),
+    DRIFT_ROCK(R.drawable.prj_drift_rock),
+    PROSPECTOR(R.drawable.prj_prospector),
+    RECLAIMER(R.drawable.bld_belt_reclaimer)
 }
 
 /** The pictures of rockets, landers, cargo ships, projects and worlds. */
@@ -60,6 +67,7 @@ class JourneyArt internal constructor(private val pictures: Map<JourneyPicture, 
             BodyId.EARTH -> of(JourneyPicture.EARTH)
             BodyId.MOON -> of(JourneyPicture.MOON)
             BodyId.MARS -> of(JourneyPicture.MARS)
+            BodyId.BELT -> of(JourneyPicture.BELT)
         }
 
     companion object {

@@ -135,12 +135,19 @@ private fun DrawScope.drawPassingStars(
     }
 }
 
-/** Where the crew first landed: the lander on its feet, the flag beside it, and on Mars the weather mast. */
+/** Where the crew first landed: the lander on its feet, the flag beside it, and what the crew builds next to it. */
 data class Camp(
     val world: BodyId,
-    /** How much of the mast stands. Null before anybody has thought of one. */
-    val mast: Float? = null
+    /** The weather mast on Mars or the probe in the Belt. Null before anybody has thought of it. */
+    val project: ProjectId? = null,
+    /** How much of it is there, from 0 to 1. */
+    val built: Float = 0f
 )
+
+private const val ROOM_FOR_PROJECT = 0.6f
+
+/** Whether anything fits between the lander and the left edge of the scene. */
+internal fun hasRoomBesideLander(ground: Rect): Boolean = ground.left >= ground.width * ROOM_FOR_PROJECT
 
 internal fun DrawScope.drawCamp(
     art: JourneyArt,
@@ -148,9 +155,11 @@ internal fun DrawScope.drawCamp(
     ground: Rect,
     tint: Color
 ) {
-    camp.mast?.let {
-        val place = ground.translate(Offset(-ground.width * 0.72f, 0f))
-        drawUnfinished(art, ProjectArt.picture(ProjectId.WEATHER_MAST), place, it, tint)
+    camp.project?.let {
+        // On a phone the lander stands at the edge, so there it goes behind the flag.
+        val aside = if (hasRoomBesideLander(ground)) -0.72f else 1.10f
+        val place = ground.translate(Offset(ground.width * aside, 0f))
+        drawUnfinished(art, ProjectArt.picture(it), place, camp.built, tint)
     }
     val filter = ColorFilter.tint(tint, BlendMode.Modulate)
     for (piece in ProjectArt.lander(BodyId.EARTH, camp.world)) drawPiece(art, piece, ground, filter = filter)

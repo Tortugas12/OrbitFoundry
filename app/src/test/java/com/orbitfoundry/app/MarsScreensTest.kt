@@ -71,7 +71,8 @@ class MarsScreensTest {
         fun mast(progress: ProjectState?): Float? {
             val projects = progress?.let { known + (ProjectId.WEATHER_MAST to it) } ?: known
             val state = start.copy(journey = start.journey.copy(projects = projects))
-            return checkNotNull(scene(state, BodyId.MARS).camp).mast
+            val camp = checkNotNull(scene(state, BodyId.MARS).camp)
+            return camp.built.takeIf { camp.project == ProjectId.WEATHER_MAST }
         }
         assertNull("nobody has thought of it yet", mast(null))
         assertEquals(0f, checkNotNull(mast(ProjectState(0))), 0f)

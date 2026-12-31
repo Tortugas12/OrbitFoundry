@@ -12,6 +12,7 @@ private val pearlWhite = Color(0xFFF1EDE4)
 private val hotPink = Color(0xFFFF4FA3)
 private val violet = Color(0xFFA06BFF)
 private val paleGold = Color(0xFFE6CC7A)
+private val crimson = Color(0xFFDC3B4B)
 
 /** The color of power, wherever it shows. */
 val PowerYellow = Color(0xFFFFD23F)
@@ -29,6 +30,7 @@ fun resourceColor(resource: ResourceType): Color =
         ResourceType.FUEL -> hotPink
         ResourceType.HELIUM3 -> violet
         ResourceType.SILICA -> paleGold
+        ResourceType.TITANIUM -> crimson
     }
 
 @DrawableRes
@@ -41,4 +43,5 @@ fun resourcePicture(resource: ResourceType): Int =
         ResourceType.FUEL -> R.drawable.res_fuel
         ResourceType.HELIUM3 -> R.drawable.res_helium3
         ResourceType.SILICA -> R.drawable.res_silica
+        ResourceType.TITANIUM -> R.drawable.res_titanium
     }

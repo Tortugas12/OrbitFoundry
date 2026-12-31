@@ -13,6 +13,7 @@ import com.orbitfoundry.sim.DeterministicRng
 import com.orbitfoundry.ui.scene.JourneyArt
 import com.orbitfoundry.ui.scene.JourneyPicture
 import com.orbitfoundry.ui.scene.drawPicture
+import com.orbitfoundry.ui.scene.noise
 import com.orbitfoundry.ui.theme.OrbitColorTokens
 import kotlin.math.PI
 import kotlin.math.cos
@@ -23,6 +24,7 @@ enum class SkyPlace {
     EARTH,
     MOON,
     MARS,
+    BELT,
     UNKNOWN
 }
 
@@ -35,19 +37,29 @@ private const val FULL_TURN = (2.0 * PI).toFloat()
 private val sunCore = Color(0xFFFFE6A3)
 private val sunEdge = Color(0xFFFFA63D)
 
-private val marsPlace = Offset(0.80f, 0.20f)
 private const val EARTH_SIZE = 0.115f
 private const val NEAR_ORBIT_ALPHA = 0.6f
 private const val FAR_ORBIT_ALPHA = 0.45f
-private const val MARS_SIZE = 0.065f
 
-/** Far worlds, by their place on the map and their size. The map says no more about them yet. */
+/** A world beyond Earth. Until somebody has had the idea to go there it is only a gray dot. */
+private class FarWorld(
+    val place: Offset,
+    val size: Float,
+    val label: SkyPlace,
+    val unknownSize: Float
+)
+
 private val farWorlds =
-    listOf(
-        Offset(0.90f, 0.46f) to 0.030f,
-        Offset(0.82f, 0.76f) to 0.060f
+    mapOf(
+        BodyId.MARS to FarWorld(Offset(0.76f, 0.20f), 0.065f, SkyPlace.MARS, unknownSize = 0.045f),
+        BodyId.BELT to FarWorld(Offset(0.86f, 0.47f), 0.055f, SkyPlace.BELT, unknownSize = 0.030f)
     )
-private const val UNKNOWN_MARS_SIZE = 0.045f
+private const val BELT_ROCKS = 150
+private const val BELT_WIDTH = 0.045f
+
+/** Nobody can say yet what this one is like. */
+private val farthest = Offset(0.90f, 0.79f)
+private const val FARTHEST_SIZE = 0.060f
 
 /** A cargo ship on its way. [flown] goes from 0 to 1. */
 data class ShipOnMap(
@@ -62,7 +74,7 @@ data class SkyNews(
     /** Worlds where the crew's flag stands. */
     val landed: Set<BodyId>,
     /** Somebody has had the idea to go there. */
-    val knowsMars: Boolean,
+    val known: Set<BodyId>,
     val ships: List<ShipOnMap>
 )
 
@@ -90,23 +102,25 @@ fun DrawScope.drawSolarSystem(
     drawCircle(Brush.radialGradient(listOf(sunCore, sunEdge), sun, sunRadius), sunRadius, sun)
     val thin = Stroke(1.2f * density)
     drawCircle(tokens.ringLine, (earth - sun).getDistance(), sun, style = thin)
-    val unknown = if (news.knowsMars) farWorlds else farWorlds + (marsPlace to UNKNOWN_MARS_SIZE)
-    for ((place, share) in unknown) {
-        val spot = Offset(place.x * size.width, place.y * size.height)
-        drawOrbit(spot, sun, tokens)
-        drawCircle(tokens.ringLine, share * short, spot)
-        label(SkyPlace.UNKNOWN, spot + Offset(0f, share * short + LABEL_GAP * density))
+    val far = farWorlds.mapValues { (_, it) -> Spot(it.place.on(size), it.size * short) }
+    drawUnknown(farthest.on(size), FARTHEST_SIZE * short, sun, tokens, label)
+    for ((world, look) in farWorlds) {
+        val place = far.getValue(world).center
+        when {
+            world !in news.known -> drawUnknown(place, look.unknownSize * short, sun, tokens, label)
+            world == BodyId.BELT -> drawRockBelt(place, sun, tokens)
+            else -> drawOrbit(place, sun, tokens)
+        }
     }
-    val mars = Spot(Offset(marsPlace.x * size.width, marsPlace.y * size.height), MARS_SIZE * short)
-    if (news.knowsMars) drawOrbit(mars.center, sun, tokens)
     if (art == null) return
     val moonTurn = -0.7f + seconds * 0.02f
     val moon = Spot(earth + Offset(cos(moonTurn), sin(moonTurn)) * (short * MOON_ORBIT), short * 0.05f)
-    val worlds = mapOf(BodyId.EARTH to Spot(earth, short * EARTH_SIZE), BodyId.MOON to moon, BodyId.MARS to mars)
+    val worlds = far + mapOf(BodyId.EARTH to Spot(earth, short * EARTH_SIZE), BodyId.MOON to moon)
     drawHome(art, worlds, sun, tokens)
-    if (news.knowsMars) {
-        drawWorld(art, BodyId.MARS, mars.center, mars.radius, sun)
-        label(SkyPlace.MARS, mars.center + Offset(0f, mars.radius + LABEL_GAP * density))
+    for (world in news.known) {
+        val spot = worlds.getValue(world)
+        drawWorld(art, world, spot.center, spot.radius, sun)
+        label(farWorlds.getValue(world).label, spot.center + Offset(0f, spot.radius + LABEL_GAP * density))
     }
     for (ship in news.ships) drawShip(ship, worlds, tokens)
     for (spot in news.landed.map { worlds.getValue(it) }) {
@@ -115,6 +129,38 @@ fun DrawScope.drawSolarSystem(
     drawSatellite(art, earth, seconds)
     label(SkyPlace.EARTH, earth + Offset(0f, short * NEAR_ORBIT + LABEL_GAP * density))
     label(SkyPlace.MOON, moon.center + Offset(0f, moon.radius + LABEL_GAP * density))
+}
+
+private fun Offset.on(map: Size) = Offset(x * map.width, y * map.height)
+
+private fun DrawScope.drawUnknown(
+    place: Offset,
+    radius: Float,
+    sun: Offset,
+    tokens: OrbitColorTokens,
+    label: DrawScope.(SkyPlace, Offset) -> Unit
+) {
+    drawOrbit(place, sun, tokens)
+    drawCircle(tokens.ringLine, radius, place)
+    label(SkyPlace.UNKNOWN, place + Offset(0f, radius + LABEL_GAP * density))
+}
+
+/** Countless rocks share one orbit. */
+private fun DrawScope.drawRockBelt(
+    world: Offset,
+    sun: Offset,
+    tokens: OrbitColorTokens
+) {
+    val reach = (world - sun).getDistance()
+    val wide = size.minDimension * BELT_WIDTH
+    val quarter = FULL_TURN / 4f
+    for (nth in 0 until BELT_ROCKS) {
+        val angle = (noise(nth * 1.3f) * 2f - 1f) * quarter
+        val distance = reach + (noise(nth * 4.7f) * 2f - 1f) * wide
+        val rock = (0.6f + 1.5f * noise(nth * 8.1f)) * density
+        val color = tokens.onSurfaceMuted.copy(alpha = 0.35f + 0.45f * noise(nth * 2.9f))
+        drawCircle(color, rock, sun + Offset(cos(angle), sin(angle)) * distance)
+    }
 }
 
 private fun DrawScope.drawOrbit(

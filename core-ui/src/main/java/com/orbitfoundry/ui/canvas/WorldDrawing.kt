@@ -14,6 +14,7 @@ import com.orbitfoundry.ui.scene.drawPicture
 private val air = Color(0xFF38BDF8)
 private val moonshine = Color(0xFFB6C2D9)
 private val thinAir = Color(0xFFE08A5B)
+private val rockShine = Color(0xFFB9A48E)
 private val shade = Color(0xFF040712)
 private const val HALO_REACH = 1.4f
 private const val HALO_ALPHA = 0.30f
@@ -36,6 +37,7 @@ fun DrawScope.drawWorld(
             BodyId.EARTH -> air
             BodyId.MOON -> moonshine
             BodyId.MARS -> thinAir
+            BodyId.BELT -> rockShine
         }
     drawCircle(
         Brush.radialGradient(listOf(glow.copy(alpha = HALO_ALPHA), Color.Transparent), center, halo),
@@ -44,6 +46,8 @@ fun DrawScope.drawWorld(
     )
     val disc = Rect(center, radius)
     drawPicture(art.world(world), disc)
+    // A rock isn't round, and its picture has its own shade.
+    if (world == BodyId.BELT) return
     val toSun = if (sun == null) fromTopLeft else (sun - center) / (sun - center).getDistance().coerceAtLeast(1f)
     val lit = center + toSun * (radius * 0.45f)
     val reach = radius * 1.45f

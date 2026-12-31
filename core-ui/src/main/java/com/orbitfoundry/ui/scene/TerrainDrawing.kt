@@ -26,7 +26,9 @@ import kotlin.math.sign
 import kotlin.math.sin
 
 /** The colors of one world by day. */
-private class Palette(
+private const val OUTLINE_STEP = 1.7f
+
+internal class Palette(
     val far: Color,
     val near: Color,
     val groundTop: Color,
@@ -70,15 +72,28 @@ private val MARS_PALETTE =
         floor = Color(0xFFE9C3A0)
     )
 
+/** There are no hills here and no ground between the rocks, so only the rocks themselves have a color. */
+private val BELT_PALETTE =
+    Palette(
+        far = Color(0xFF4A4650),
+        near = Color(0xFF5B5550),
+        groundTop = Color(0xFF9B9189),
+        groundBottom = Color(0xFF625A54),
+        plantDark = Color(0xFF4B443F),
+        plantLight = Color(0xFFB3A89E),
+        floor = Color(0xFFB9AFA5)
+    )
+
 private fun paletteOf(bodyId: BodyId): Palette =
     when (bodyId) {
         BodyId.EARTH -> EARTH_PALETTE
         BodyId.MOON -> MOON_PALETTE
         BodyId.MARS -> MARS_PALETTE
+        BodyId.BELT -> BELT_PALETTE
     }
 
 /** Each district has its own ground, so it can be recognized without reading its sign. */
-private val districtGround: Map<DistrictId, Pair<Color, Color>> =
+internal val districtGround: Map<DistrictId, Pair<Color, Color>> =
     mapOf(
         DistrictId.EARTH_QUARRY to (Color(0xFFC79A63) to Color(0xFF9C6F43)),
         DistrictId.EARTH_FOUNDRY_ROW to (Color(0xFF9AA3AE) to Color(0xFF6E7885)),
@@ -90,7 +105,11 @@ private val districtGround: Map<DistrictId, Pair<Color, Color>> =
         DistrictId.MARS_DUNES to (Color(0xFFE2A468) to Color(0xFFB87443)),
         DistrictId.MARS_CANYON to (Color(0xFFA5644B) to Color(0xFF7C4334)),
         DistrictId.MARS_WINDY_RIM to (Color(0xFFDDB48F) to Color(0xFFB5835F)),
-        DistrictId.MARS_PORT to (Color(0xFFCDB2A2) to Color(0xFF9C7D6E))
+        DistrictId.MARS_PORT to (Color(0xFFCDB2A2) to Color(0xFF9C7D6E)),
+        DistrictId.BELT_NEAR_ROCKS to (Color(0xFFA2968B) to Color(0xFF6A6058)),
+        DistrictId.BELT_WORKS to (Color(0xFF8F969F) to Color(0xFF5B626B)),
+        DistrictId.BELT_DOCK to (Color(0xFFB3AEA7) to Color(0xFF77726C)),
+        DistrictId.BELT_FAR_ROCKS to (Color(0xFF9A8279) to Color(0xFF5F4C47))
     )
 
 /** Puts a color of the land into the light of the hour. */
@@ -127,6 +146,10 @@ fun DrawScope.drawTerrain(
     light: SceneLight
 ) {
     val palette = paletteOf(bodyId)
+    if (light.isInSpace) {
+        drawRockField(layout, openDistricts, palette)
+        return
+    }
     val tone = Tone(light.tint)
     // Far hills fade into the night sky behind them.
     val dust = tone.of(stormDust)
@@ -192,9 +215,18 @@ internal fun plotOutline(
     plot: DistrictPlot,
     inset: Float = 0f,
     roughness: Float = 1f
+): Path = unevenOutline(plot.bounds, plot.outlineShift, inset, roughness)
+
+internal val DistrictPlot.outlineShift: Float
+    get() = id.ordinal * OUTLINE_STEP
+
+/** Each [shift] gives another edge. */
+internal fun unevenOutline(
+    area: Rect,
+    shift: Float,
+    inset: Float = 0f,
+    roughness: Float = 1f
 ): Path {
-    val area = plot.bounds
-    val shift = plot.id.ordinal * 1.7f
     val squareness = 0.58f
     val fullTurn = (2.0 * PI).toFloat()
     return Path().apply {
@@ -278,7 +310,7 @@ private fun DrawScope.drawPlotMarks(
 }
 
 /** A worn floor around a building, without a hard edge. */
-private fun DrawScope.drawFloor(
+internal fun DrawScope.drawFloor(
     center: Offset,
     radius: Float,
     color: Color
@@ -300,7 +332,7 @@ private fun DrawScope.drawFloor(
 }
 
 /** Small stones and stains, so that the ground doesn't look painted. */
-private fun DrawScope.drawSpecks(
+internal fun DrawScope.drawSpecks(
     plot: DistrictPlot,
     dark: Color,
     light: Color

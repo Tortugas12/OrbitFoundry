@@ -206,6 +206,8 @@ private fun problemText(
             stringResource(R.string.problem_storage, stringResource(resourceNameRes(problem.resource)))
         is Problem.NoSpace ->
             stringResource(R.string.problem_no_space, stringResource(resourceNameRes(problem.resource)))
+        is Problem.EmptyRock ->
+            stringResource(R.string.problem_rock, stringResource(moduleNameRes(problem.miner)))
     }
 
 @Composable

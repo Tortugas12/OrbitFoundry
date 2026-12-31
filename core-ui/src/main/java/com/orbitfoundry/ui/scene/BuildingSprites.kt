@@ -39,7 +39,8 @@ object BuildingSprites {
             ModuleType.LAUNCH_PAD to R.drawable.bld_earth_launch_pad,
             ModuleType.FUSION_REACTOR to R.drawable.bld_moon_fusion_reactor,
             ModuleType.WIND_TURBINE to R.drawable.bld_mars_wind_turbine,
-            ModuleType.ROBOT_HUB to R.drawable.bld_mars_robot_hub
+            ModuleType.ROBOT_HUB to R.drawable.bld_mars_robot_hub,
+            ModuleType.RECLAIMER to R.drawable.bld_belt_reclaimer
         )
 
     private val moon: Map<ModuleType, Int> =
@@ -56,7 +57,8 @@ object BuildingSprites {
             ModuleType.BATTERY_BANK to R.drawable.bld_moon_battery_bank,
             ModuleType.FUSION_REACTOR to R.drawable.bld_moon_fusion_reactor,
             ModuleType.WIND_TURBINE to R.drawable.bld_mars_wind_turbine,
-            ModuleType.ROBOT_HUB to R.drawable.bld_mars_robot_hub
+            ModuleType.ROBOT_HUB to R.drawable.bld_mars_robot_hub,
+            ModuleType.RECLAIMER to R.drawable.bld_belt_reclaimer
         )
 
     private val mars: Map<ModuleType, Int> =
@@ -74,7 +76,28 @@ object BuildingSprites {
             ModuleType.FUSION_REACTOR to R.drawable.bld_mars_fusion_reactor,
             ModuleType.SILICA_SIFTER to R.drawable.bld_mars_silica_sifter,
             ModuleType.WIND_TURBINE to R.drawable.bld_mars_wind_turbine,
-            ModuleType.ROBOT_HUB to R.drawable.bld_mars_robot_hub
+            ModuleType.ROBOT_HUB to R.drawable.bld_mars_robot_hub,
+            ModuleType.RECLAIMER to R.drawable.bld_belt_reclaimer
+        )
+
+    private val belt: Map<ModuleType, Int> =
+        mapOf(
+            ModuleType.ORE_EXTRACTOR to R.drawable.bld_belt_ore_extractor,
+            ModuleType.ALLOY_SMELTER to R.drawable.bld_belt_alloy_smelter,
+            ModuleType.COMPONENT_FAB to R.drawable.bld_belt_component_fabricator,
+            ModuleType.HULL_SHIPYARD to R.drawable.bld_belt_hull_shipyard,
+            ModuleType.FUEL_REFINERY to R.drawable.bld_belt_fuel_refinery,
+            ModuleType.SOLAR_ARRAY to R.drawable.bld_belt_solar_array,
+            ModuleType.RADIATOR_FIN to R.drawable.bld_belt_radiator_fin,
+            ModuleType.HELIUM3_HARVESTER to R.drawable.bld_belt_helium3_harvester,
+            ModuleType.BATTERY_BANK to R.drawable.bld_belt_battery_bank,
+            ModuleType.FUSION_REACTOR to R.drawable.bld_belt_fusion_reactor,
+            ModuleType.SILICA_SIFTER to R.drawable.bld_belt_silica_sifter,
+            ModuleType.WIND_TURBINE to R.drawable.bld_belt_wind_turbine,
+            ModuleType.ROBOT_HUB to R.drawable.bld_belt_robot_hub,
+            ModuleType.TITANIUM_MINER to R.drawable.bld_belt_titanium_miner,
+            ModuleType.RECLAIMER to R.drawable.bld_belt_reclaimer,
+            ModuleType.LAUNCH_PAD to R.drawable.bld_belt_launch_pad
         )
 
     private fun picturesOf(bodyId: BodyId): Map<ModuleType, Int> =
@@ -82,6 +105,7 @@ object BuildingSprites {
             BodyId.EARTH -> earth
             BodyId.MOON -> moon
             BodyId.MARS -> mars
+            BodyId.BELT -> belt
         }
 
     fun resIdFor(

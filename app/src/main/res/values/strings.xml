@@ -31,10 +31,19 @@
   <string name="district_windy_rim_desc">The edge of the canyon, where the air never stands still.</string>
   <string name="district_port">Red Port</string>
   <string name="district_port_desc">The flattest ground around, once the dust has been swept off.</string>
+  <string name="district_near_rocks">Near Rocks</string>
+  <string name="district_near_rocks_desc">A handful of rocks on a short leash, rich in ore and a red metal.</string>
+  <string name="district_anchor_yard">Anchor Yard</string>
+  <string name="district_anchor_yard_desc">One flat rock, held still by a great deal of cable. Now it takes a factory.</string>
+  <string name="district_far_rocks">Far Rocks</string>
+  <string name="district_far_rocks_desc">Farther out they come in thicker. So do the bumps.</string>
+  <string name="district_belt_dock">Belt Dock</string>
+  <string name="district_belt_dock_desc">The calm end of the rock field, with a clear way out.</string>
   <string name="district_pads">%1$d building spots</string>
   <string name="district_pads_free">%1$d of %2$d spots free</string>
   <string name="district_fits">Bonus of %1$s here for: %2$s</string>
   <string name="district_wind">Windy: %1$s of the cooling made here also reaches every other open district.</string>
+  <string name="district_rocks">Every spot here has a rock of its own. A miner gets less out of it as it runs low, but never nothing. Once nobody digs in it, a new rock drifts in. Moving a miner is free.</string>
   <string name="district_open_after">Open %1$s first.</string>
   <string name="district_closed_label">%1$s, not open yet</string>
 
@@ -46,6 +55,7 @@
   <string name="res_fuel">Fuel</string>
   <string name="res_helium3">Helium-3</string>
   <string name="res_silica">Silica</string>
+  <string name="res_titanium">Titanium</string>
 
   <!-- Buildings -->
   <string name="mod_ore_extractor">Ore Extractor</string>
@@ -76,6 +86,10 @@
   <string name="mod_wind_turbine_desc">Makes power, day and night, and cools its district a little. Weak in the thin air of Mars, but strong in a storm.</string>
   <string name="mod_robot_hub">Robot Hub</string>
   <string name="mod_robot_hub_desc">Its robots help every factory in the district to make more. A second hub in reach adds nothing.</string>
+  <string name="mod_titanium_miner">Titanium Miner</string>
+  <string name="mod_titanium_miner_desc">Grinds Titanium out of the rocks of the Belt. Best on a new one.</string>
+  <string name="mod_reclaimer">Reclaimer</string>
+  <string name="mod_reclaimer_desc">Turns scrap back into goods, so every factory in the district needs less. A second one in reach adds nothing.</string>
 
   <!-- Scene -->
   <string name="pad_empty">Empty spot</string>
@@ -115,6 +129,7 @@
   <string name="problem_no_space">No storage space for %1$s</string>
   <string name="problem_dark">The dark is slowing everything down</string>
   <string name="problem_storm">The storm is slowing everything down</string>
+  <string name="problem_rock">The rock under %1$s is nearly empty</string>
   <string name="advice_space">Open the silo to make room</string>
   <string name="advice_build">Build a %1$s</string>
   <string name="advice_upgrade">Upgrade the %1$s</string>
@@ -164,6 +179,7 @@
   <string name="tag_fits">Fits here +%1$s</string>
   <string name="tag_fed_by">Fed by %1$s +%2$s</string>
   <string name="tag_robots">Robots +%1$s</string>
+  <string name="tag_reclaimer">Reclaimer: needs %1$s less</string>
   <string name="speed_full">Running at full speed</string>
   <string name="speed_hot">Running at %1$s: this district is too hot</string>
   <string name="speed_low_power">Running at %1$s: not enough power</string>
@@ -180,6 +196,7 @@
   <string name="now_carries">Each ship carries</string>
   <string name="now_cools">Cooling</string>
   <string name="now_helps">Factories here make</string>
+  <string name="now_saves">Factories here save</string>
   <string name="now_heat">Heat in this district</string>
   <string name="now_planet_speed">Speed of the whole planet</string>
   <string name="now_district_speed">Speed of %1$s</string>
@@ -212,6 +229,8 @@
   <string name="tab_solar_system">Solar System</string>
   <string name="tab_research">Research</string>
   <string name="tab_with_news">%1$s, something is ready</string>
+  <string name="tab_worlds_name">%1$s ▾</string>
+  <string name="tab_worlds">Worlds. You are on: %1$s</string>
 
   <!-- Projects -->
   <string name="research_title">Research</string>
@@ -264,24 +283,39 @@
   <string name="project_robotics_desc">Silica makes fine chips, and fine chips make clever hands.</string>
   <string name="project_robotics_reward">Robot Hubs for every world.</string>
   <string name="project_robotics_clue">There must be a use for all that glittering sand.</string>
+  <string name="project_belt_landing">Belt landing</string>
+  <string name="project_belt_landing_desc">A ship made of tanks and trusses. Pretty is for places with air.</string>
+  <string name="project_belt_landing_reward">a foothold in the Asteroid Belt, and Titanium.</string>
+  <string name="project_belt_landing_clue">Past Mars something glitters, and it is not a planet.</string>
+  <string name="project_prospector">Prospector probe</string>
+  <string name="project_prospector_desc">A small probe with a big drill. It picks the next rock before the last one is empty.</string>
+  <string name="project_prospector_reward">new rocks that drift in twice as fast.</string>
+  <string name="project_prospector_clue">An empty rock is only a problem for whoever waits for the next one.</string>
+  <string name="project_recycling">Recycling</string>
+  <string name="project_recycling_desc">Titanium blades that chew through any scrap, and a ring that sorts what is left.</string>
+  <string name="project_recycling_reward">Reclaimers for every world.</string>
+  <string name="project_recycling_clue">So much of what we dig up ends up on the floor.</string>
 
   <!-- Solar System -->
   <string name="solar_title">Solar System</string>
   <string name="world_earth">Earth</string>
   <string name="world_moon">Moon</string>
   <string name="world_mars">Mars</string>
+  <string name="world_belt">Belt</string>
   <string name="world_earth_in_text">Earth</string>
   <string name="world_moon_in_text">the Moon</string>
   <string name="world_mars_in_text">Mars</string>
+  <string name="world_belt_in_text">the Belt</string>
   <string name="world_unknown">Too far to tell</string>
   <string name="solar_map_description">Map: the Sun, Earth with your satellite, the Moon, and three far worlds</string>
   <string name="solar_map_description_mars">Map: the Sun, Earth with your satellite, the Moon, Mars, and two far worlds</string>
+  <string name="solar_map_description_belt">Map: the Sun, Earth with your satellite, the Moon, Mars, the Asteroid Belt, and one far world</string>
   <string name="action_travel">Go to %1$s</string>
   <string name="shipping_title">Shipping</string>
   <string name="shipping_desc">Each world asks for what it needs. Launch Pads send it by themselves, from the top of the list down.</string>
   <string name="shipping_nothing">Nobody needs anything right now.</string>
   <string name="shipping_to">For %1$s</string>
-  <string name="shipping_no_pad">There is no Launch Pad on %1$s yet, so nothing can leave there.</string>
+  <string name="shipping_no_pad">Nothing can leave %1$s yet. It has no Launch Pad.</string>
   <string name="shipping_pads">%1$s: up to %2$s in each ship, for %3$s Fuel</string>
   <string name="shipping_have">%1$s of %2$s</string>
   <string name="shipping_coming">%1$s on the way</string>
@@ -298,7 +332,7 @@
   <string name="voyage_description">Flying from %1$s to %2$s</string>
   <string name="voyage_next_stop">Next stop: %1$s</string>
   <string name="voyage_skip">Skip</string>
-  <string name="arrival_title">You are on %1$s!</string>
+  <string name="arrival_title">You made it to %1$s!</string>
   <string name="arrival_text">You began with a hole in the ground. Today your crew left its first footprints on a new world.</string>
   <string name="arrival_stats">Day %1$d • %2$d building levels • %3$d launches</string>
   <string name="arrival_cargo">In the lander: %1$s and a %2$s</string>
@@ -318,6 +352,13 @@
   <string name="note_needs_world">This is as far as the technology here goes. The next level needs %1$s from %2$s.</string>
   <string name="note_new_look">%1$s rebuilds it with technology from %2$s.</string>
   <string name="note_in_sunlight">These numbers are for sunlight. In the dark it makes nothing.</string>
+  <string name="rock_title">The rock below</string>
+  <string name="rock_left">%1$s left</string>
+  <string name="rock_working">Miners work at %1$s on it. The fuller the rock, the more they get.</string>
+  <string name="rock_low">Nearly empty. Miners still get %1$s out of it, and more on another rock. Moving is free.</string>
+  <string name="rock_drifting">Nobody digs here, so a new rock is on its way. About %1$d min left.</string>
+  <string name="rock_none">There is only gravel here, so this miner works at %1$s. It gets more out of a rock.</string>
+  <string name="rock_label">%1$s, rock %2$s full</string>
   <string name="action_convert">Turn into a Fusion Reactor</string>
   <string name="note_convert">It keeps its level, burns Helium-3 and doesn\'t need the sun.</string>
 
@@ -438,6 +479,22 @@
   <string name="evo_specialists_desc">Help half as much again, for more power.</string>
   <string name="evo_roaming_robots">Roaming Robots</string>
   <string name="evo_roaming_robots_desc">Help the factories in every open district, but a good deal less.</string>
+  <string name="evo_grinder">Grinder</string>
+  <string name="evo_grinder_desc">Two toothed wheels and no manners. Little power, a lot of heat.</string>
+  <string name="evo_plasma_cutter">Plasma Cutter</string>
+  <string name="evo_plasma_cutter_desc">Cuts clean lines. A lot of power, hardly any heat.</string>
+  <string name="evo_core_miner">Core Miner</string>
+  <string name="evo_core_miner_desc">Goes for the heart of the rock: half as much Titanium again. Takes more power and gets twice as hot.</string>
+  <string name="evo_rubble_sorter">Rubble Sorter</string>
+  <string name="evo_rubble_sorter_desc">Keeps the Ore from the rubble too, but finds less Titanium.</string>
+  <string name="evo_smelt_ring">Smelt Ring</string>
+  <string name="evo_smelt_ring_desc">Melts the scrap down. Little power, a lot of heat.</string>
+  <string name="evo_magnet_ring">Magnet Ring</string>
+  <string name="evo_magnet_ring_desc">Pulls the scrap apart. A lot of power, hardly any heat.</string>
+  <string name="evo_deep_sort">Deep Sort</string>
+  <string name="evo_deep_sort_desc">Saves half as much again, for more power.</string>
+  <string name="evo_scrap_drones">Scrap Drones</string>
+  <string name="evo_scrap_drones_desc">Collect from the factories in every open district, but save a good deal less.</string>
   <string name="evo_deep_vault">Deep Vault</string>
   <string name="evo_deep_vault_desc">Stores far more.</string>
   <string name="evo_quick_depot">Quick Depot</string>
@@ -493,6 +550,13 @@
   <string name="crew_line_mast_done">The mast is up. It sees storms coming, so we can set the sieves in time.</string>
   <string name="crew_line_robots_idea">Silica makes wonderful chips. I would like to build someone who can hold a wrench.</string>
   <string name="crew_line_robots_done">The robot handed me the right wrench before I asked. I may need a new job.</string>
+  <string name="crew_line_belt_idea">There is a whole river of rocks behind Mars, and nobody is flying in it yet. That has to change.</string>
+  <string name="crew_line_belt_done">No ground, no sky, just rocks. I parked on one. It waved. I think it waved.</string>
+  <string name="crew_line_first_old_rock">That rock is running low. Leave it and a new one drifts in. Moving a miner costs nothing, so follow the good rocks.</string>
+  <string name="crew_line_first_titanium">Titanium! Light, strong and red as a fire truck. Earth is going to love this.</string>
+  <string name="crew_line_prospector_done">My little probe already has the next rock on the hook. Good probe.</string>
+  <string name="crew_line_recycling_idea">With Titanium blades I could shred our scrap and use it again. Half the floor is scrap.</string>
+  <string name="crew_line_recycling_done">The Reclaimer turns waste into goods. In theory it even works on Dot\'s old lunch.</string>
 
   <!-- While you were away -->
   <string name="offline_title">While you were away</string>

@@ -57,7 +57,9 @@ internal object ProjectArt {
 
     private val moonLander = listOf(ArtPiece(JourneyPicture.LANDER, height = 0.93f))
     private val marsLander = listOf(ArtPiece(JourneyPicture.MARS_LANDER, height = 0.68f))
+    private val beltLander = listOf(ArtPiece(JourneyPicture.BELT_LANDER, height = 0.62f))
     private val mast = listOf(ArtPiece(JourneyPicture.WEATHER_MAST, height = 1f))
+    private val prospector = listOf(ArtPiece(JourneyPicture.PROSPECTOR, height = 0.76f, bottom = 0.90f))
 
     private val moonRocket =
         listOf(
@@ -70,6 +72,9 @@ internal object ProjectArt {
     private val marsRocket =
         listOf(table(0.30f), ArtPiece(JourneyPicture.MARS_ROCKET, height = 1.50f, bottom = onTable(0.30f)))
 
+    private val beltRocket =
+        listOf(table(0.30f), ArtPiece(JourneyPicture.BELT_ROCKET, height = 1.55f, bottom = onTable(0.30f)))
+
     /** It takes a rocket to leave Earth. Everywhere else the lander is strong enough. */
     fun craft(
         from: BodyId,
@@ -77,15 +82,21 @@ internal object ProjectArt {
     ): List<ArtPiece> =
         when {
             from != BodyId.EARTH -> lander(from, to)
+            to == BodyId.BELT -> beltRocket
             to == BodyId.MARS -> marsRocket
             else -> moonRocket
         }
 
-    /** Landing where there is air takes another lander. */
+    /** Landing where there is air takes another lander, and so does holding on to a rock. */
     fun lander(
         from: BodyId,
         to: BodyId
-    ): List<ArtPiece> = if (from == BodyId.MARS || to == BodyId.MARS) marsLander else moonLander
+    ): List<ArtPiece> =
+        when (maxOf(from, to)) {
+            BodyId.EARTH, BodyId.MOON -> moonLander
+            BodyId.MARS -> marsLander
+            BodyId.BELT -> beltLander
+        }
 
     /** What the project is about, for its card. */
     fun picture(id: ProjectId): List<ArtPiece> =
@@ -99,6 +110,9 @@ internal object ProjectArt {
             ProjectId.MARS_LANDING -> marsLander
             ProjectId.WEATHER_MAST -> mast
             ProjectId.ROBOTICS -> listOf(ArtPiece(JourneyPicture.ROBOTS, height = 1f))
+            ProjectId.BELT_LANDING -> beltLander
+            ProjectId.PROSPECTOR -> prospector
+            ProjectId.RECYCLING -> listOf(ArtPiece(JourneyPicture.RECLAIMER, height = 1f))
         }
 
     /** What stands on the horizon meanwhile. A satellite and a lander travel inside a rocket. */
@@ -108,6 +122,7 @@ internal object ProjectArt {
             ProjectId.SATELLITE -> carrier
             ProjectId.MOON_LANDING -> moonRocket
             ProjectId.MARS_LANDING -> marsRocket
+            ProjectId.BELT_LANDING -> beltRocket
             else -> picture(id)
         }
 }

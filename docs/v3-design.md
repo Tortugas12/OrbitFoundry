@@ -41,17 +41,18 @@ a quarter of their speed while the player is away, for up to 12 hours.
 
 The buildings tell the same story on the way: Earth looks old and used, and each world after it cleaner and finer.
 
-## What exists now (Earth, the Moon and Mars)
+## What exists now (Earth, the Moon, Mars and the Belt)
 
 | Step | Content | State |
 |---|---|---|
 | 1 | New rules, new Earth, new screen | **Done** |
 | 2 | Living scene, thermometers, shuttles, projects, evolutions, first launch, satellite | **Done** |
 | 3 | The Moon: day and night, batteries, fusion, shipping, the flight there | **Done** |
-| 4 | Mars: dust storms, Silica, Wind Turbines, Robot Hubs | **Done**, some pictures are stand-ins |
+| 4 | Mars: dust storms, Silica, Wind Turbines, Robot Hubs | **Done** |
+| 5 | The Belt: rocks that run low, Titanium, Reclaimers | **Done** |
 
-The Belt, Europa and the Dyson Sphere follow as one update each. The app ends on Mars until then, so it should not go
-out as a store release.
+Europa and the Dyson Sphere follow as one update each. The app ends in the Belt until then, so it should not go out as
+a store release.
 
 ### Districts
 
@@ -131,8 +132,8 @@ The plan for the whole solar system:
 | Moon | Silica | Titanium | Cryo-Ice | Cryo-Ice |
 | Mars | Titanium | Cryo-Ice | Cryo-Ice | Cryo-Ice |
 
-The panel says which world a level waits for. Worlds that aren't in the game yet are left out: until the Belt exists,
-Earth uses Silica from 15 on, and Mars has no limit at 10. Each new world also brings machines that are useful on the
+The panel says which world a level waits for. Worlds that aren't in the game yet are left out: until Europa
+exists, Earth uses Titanium from 19 on, and the Belt has no limit at 10. Each new world also brings machines that are useful on the
 older ones.
 
 ### Mars
@@ -154,6 +155,27 @@ older ones.
 - **Weather mast:** a project on Mars. It announces storms and brings a quarter more Silica in each of them.
 - `MarsTest` keeps several ways through a storm close to each other.
 
+### The Belt
+
+| District | Pads | Fits | Price |
+|---|---|---|---|
+| Near Rocks | 5 | Ore Extractor, Titanium Miner | open from the start |
+| Anchor Yard | 4 | Factories | 1,500 Alloys, 400 Components |
+| Belt Dock | 4 | Refinery, Launch Pad, power, Radiator Fin | 7,000 Alloys, 400 Titanium |
+| Far Rocks | 4 | Ore Extractor, Titanium Miner | 9,000 Components, 1,500 Titanium |
+
+- **Rocks that run low** (`Deposits.kt`): every pad of the two rock districts holds a rock. Miners work at 140% on a new
+  one and at 60% on an empty one, and off the rocks too. A rock lasts an hour of full work, whatever the level.
+- Once nobody digs in a rock, a new one drifts in within 30 minutes. Moving is free, so a miner can hop between rocks.
+  Whoever leaves the miners where they are still has a factory that runs.
+- **Titanium Miner:** only in the Belt. Titanium is for levels 19 and up on Earth, 15 on the Moon and 11 on Mars.
+- **Reclaimer:** factories in its district need a quarter less of everything. A second one in reach adds nothing. For
+  every world.
+- **Prospector probe:** a project in the Belt. New rocks drift in twice as fast.
+- There is no ground and no day: the districts are rocks that float among the stars.
+- With more than three worlds they share one tab, which opens a list. The number keys still work.
+- `BeltTest` keeps several ways to run the Belt close to each other.
+
 ### Ideas and projects
 
 `Projects.kt`. Doing things gives the crew ideas, an idea becomes a project, and a project takes 2 to 4 deliveries. It
@@ -169,6 +191,9 @@ takes shape on the horizon. Ideas that haven't come yet are silhouettes with a c
 | Mars landing | Fusion | Mars and Wind Turbines |
 | Weather mast | The first storm | A forecast, more Silica in storms |
 | Robotics | The first Silica | Robot Hubs |
+| Belt landing | Robotics | The Belt and Titanium Miners |
+| Prospector probe | A rock that is half empty | New rocks in half the time |
+| Recycling | The first Titanium | Reclaimers |
 
 Ideas follow from what the player has, so they can come late but can't be missed. They may come while the player is
 away. Deliveries, launches and choices are always the player's.
@@ -275,6 +300,8 @@ Factories leave enough stock in place to afford the next level of whatever makes
 | `FUSION` | The same, and Fusion Reactors can be built |
 | `MARS` | The crew lands on Mars |
 | `ROBOTS` | The same, and Robot Hubs can be built |
+| `BELT` | The crew lands in the Belt |
+| `RECLAIMERS` | The same, and Reclaimers can be built |
 | `LEVEL 1` to `LEVEL 25` | Every building and silo is at this level |
 | `FILL` | Every silo is full |
 | `HOUR` | One hour goes by at full speed |

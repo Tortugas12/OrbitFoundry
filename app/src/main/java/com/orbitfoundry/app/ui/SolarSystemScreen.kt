@@ -47,6 +47,9 @@ import com.orbitfoundry.ui.theme.resourceColor
 
 private const val CARD_SHARE = 0.5f
 
+/** The worlds beyond the Moon with the project that leads to each. */
+internal val farLandings = mapOf(BodyId.MARS to ProjectId.MARS_LANDING, BodyId.BELT to ProjectId.BELT_LANDING)
+
 /** What the satellite sees: home, the worlds the crew knows, and those that are still out of reach. */
 @Composable
 internal fun SolarSystemScreen(
@@ -100,16 +103,23 @@ private fun SolarMap(
             SkyPlace.EARTH to stringResource(R.string.world_earth),
             SkyPlace.MOON to stringResource(R.string.world_moon),
             SkyPlace.MARS to stringResource(R.string.world_mars),
+            SkyPlace.BELT to stringResource(R.string.world_belt),
             SkyPlace.UNKNOWN to stringResource(R.string.world_unknown)
         )
     val news =
         SkyNews(
             landed = state.bodies.values.filter { it.unlocked && it.id != BodyId.EARTH }.map { it.id }.toSet(),
-            knowsMars = state.journey.isKnown(ProjectId.MARS_LANDING),
+            known = farLandings.filterValues { state.journey.isKnown(it) }.keys,
             ships = state.shuttles.map { shipOnMap(it) }
         )
     val description =
-        stringResource(if (news.knowsMars) R.string.solar_map_description_mars else R.string.solar_map_description)
+        stringResource(
+            when (news.known.maxOrNull()) {
+                BodyId.BELT -> R.string.solar_map_description_belt
+                BodyId.MARS -> R.string.solar_map_description_mars
+                else -> R.string.solar_map_description
+            }
+        )
     Box(modifier = modifier.clipToBounds()) {
         Canvas(modifier = Modifier.fillMaxSize().semantics { contentDescription = description }) {
             drawSolarSystem(art, clock.seconds, news, tokens) { place, spot ->

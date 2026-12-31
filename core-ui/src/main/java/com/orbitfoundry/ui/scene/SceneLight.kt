@@ -31,6 +31,10 @@ interface SceneLight {
     val haze: Float
         get() = 0f
 
+    /** Nothing but stars around the factory, above it and below. */
+    val isInSpace: Boolean
+        get() = false
+
     val night: Float
         get() = 1f - brightness
 
