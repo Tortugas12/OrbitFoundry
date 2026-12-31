@@ -17,11 +17,25 @@ sealed interface CloudSyncResult {
 
     data object LocalOnlySkipped : CloudSyncResult
 
+    data class Conflict(val conflict: CloudConflictState) : CloudSyncResult
+
     data class Error(val reason: String) : CloudSyncResult
 }
 
+data class CloudConflictState(
+    val conflictId: String?,
+    val localState: GameState,
+    val cloudState: GameState,
+    val localLabel: String = "",
+    val cloudLabel: String = "",
+    val localTimestampMs: Long = 0L,
+    val cloudTimestampMs: Long = 0L
+)
+
 sealed interface CloudFetchResult {
     data class Found(val state: GameState) : CloudFetchResult
+
+    data class ManualConflict(val conflict: CloudConflictState) : CloudFetchResult
 
     data object Empty : CloudFetchResult
 
@@ -45,6 +59,13 @@ interface GamesServicesAdapter {
     suspend fun uploadSnapshot(state: GameState): CloudSyncResult
 
     suspend fun downloadSnapshot(): CloudFetchResult
+
+    /** Resolves a manual GPGS snapshot conflict by committing the player's chosen save. */
+    suspend fun resolveManualConflict(
+        conflictId: String?,
+        useCloud: Boolean,
+        chosenState: GameState
+    ): CloudSyncResult = uploadSnapshot(chosenState)
 
     suspend fun unlockAchievement(achievementKey: String)
 

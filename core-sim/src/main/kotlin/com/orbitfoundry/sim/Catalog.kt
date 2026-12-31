@@ -39,6 +39,9 @@ object Catalog {
     const val DEFAULT_MAX_MODULE_LEVEL = 10
     const val BASE_STORAGE_CAP = 50_000.0
     const val SILO_STORAGE_PER_LEVEL = 100_000.0
+    const val SILO_HEADROOM_PER_LEVEL = 0.25
+    const val EARTH_ABSOLUTE_MAX_SLOTS = 18
+    const val OUTER_ABSOLUTE_MAX_SLOTS = 12
     const val LEVEL_OUTPUT_STEP = 0.55
     const val LEVEL_UTILITY_STEP = 0.45
     const val COST_GROWTH_FACTOR = 2.5

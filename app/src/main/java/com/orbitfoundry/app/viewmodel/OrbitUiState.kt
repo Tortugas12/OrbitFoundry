@@ -1,10 +1,13 @@
 package com.orbitfoundry.app.viewmodel
 
+import com.orbitfoundry.platform.gpgs.CloudConflictState
 import com.orbitfoundry.platform.gpgs.GamesSignInState
 import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.DysonMilestone
+import com.orbitfoundry.sim.FtlBlueprintPerkId
 import com.orbitfoundry.sim.GameState
 import com.orbitfoundry.sim.OfflineSummary
+import com.orbitfoundry.sim.RetroUpgradeId
 import com.orbitfoundry.sim.SimulationEngine
 
 enum class ZoomLevel {
@@ -19,7 +22,8 @@ enum class ActiveOverlay {
     DYSON_FTL,
     ROUTES,
     OFFLINE_SUMMARY,
-    CLOUD_CONFLICT
+    CLOUD_CONFLICT,
+    FTL_PERK_PICKER
 }
 
 sealed interface StatusMessage {
@@ -50,9 +54,15 @@ sealed interface StatusMessage {
 
     data object ActionRejected : Simple
 
+    data object BoostCapped : Simple
+
     data class FtlArrived(val systemName: String) : StatusMessage
 
     data class MilestoneReached(val milestone: DysonMilestone) : StatusMessage
+
+    data class RetroUnlocked(val upgradeId: RetroUpgradeId) : StatusMessage
+
+    data class FtlPerkChosen(val perkId: FtlBlueprintPerkId) : StatusMessage
 }
 
 data class OrbitUiState(
@@ -65,6 +75,7 @@ data class OrbitUiState(
     val activeOverlay: ActiveOverlay = ActiveOverlay.NONE,
     val offlineSummary: OfflineSummary? = null,
     val conflictCloudState: GameState? = null,
+    val conflictState: CloudConflictState? = null,
     val signInState: GamesSignInState = GamesSignInState.LocalOnly,
     val statusMessage: StatusMessage? = null,
     val initialized: Boolean = false

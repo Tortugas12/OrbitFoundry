@@ -147,7 +147,7 @@ object ActionProcessor {
         events: MutableList<SimEmittedEvent>
     ): GameState {
         val body = requireUnlockedBody(state, event.bodyId, events) ?: return state
-        if (body.slotCount >= Catalog.bodyDef(event.bodyId).maxSlots) {
+        if (body.slotCount >= RetroRingSupport.maxSlotsForBody(event.bodyId, state)) {
             events.add(SimEmittedEvent.ActionRejected(RejectionReason.MAX_SLOTS_REACHED))
             return state
         }
@@ -185,8 +185,12 @@ object ActionProcessor {
                 unlocked = true,
                 stockpiles = addMaps(body.stockpiles, starterKit)
             )
+        val unlockedCount = updatedBodies.values.count { it.unlocked }
         events.add(SimEmittedEvent.BodyUnlocked(event.bodyId))
-        return state.copy(bodies = updatedBodies)
+        return state.copy(
+            bodies = updatedBodies,
+            scaledBaseStorageTier = maxOf(state.scaledBaseStorageTier, unlockedCount)
+        )
     }
 
     fun requireUnlockedBody(

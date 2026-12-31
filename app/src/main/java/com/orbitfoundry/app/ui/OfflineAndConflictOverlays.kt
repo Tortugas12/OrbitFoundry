@@ -158,6 +158,7 @@ private fun ConflictOptionSummary(
     state: GameState
 ) {
     val tokens = LocalOrbitColors.current
+    val unlockedBodies = state.bodies.values.count { it.unlocked }
     Column(
         modifier =
             Modifier
@@ -170,10 +171,13 @@ private fun ConflictOptionSummary(
         Text(
             text =
                 stringResource(
-                    R.string.conflict_summary,
+                    R.string.conflict_summary_v2,
                     state.currentSystem.name,
+                    state.prestige.jumpsCompleted,
+                    unlockedBodies,
                     state.dyson.segmentsCompleted,
                     state.dyson.totalSegments,
+                    state.retroUpgradesUnlocked.size,
                     NumberFormatter.formatDuration(state.simTimeSec.toLong())
                 ),
             style = MaterialTheme.typography.labelSmall,

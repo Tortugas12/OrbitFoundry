@@ -147,8 +147,9 @@ private fun RouteCreatorRow(
 ) {
     val tokens = LocalOrbitColors.current
     val mode = gameState.settings.numberFormatMode
-    val fuelCost = CargoLogisticsStep.launchFuelCost(selectedSource, gameState)
+    val fuelCost = CargoLogisticsStep.launchFuelCost(selectedSource, gameState, selectedDest)
     val destLabel = destinationLabel(selectedDest)
+    val nextRetro = com.orbitfoundry.sim.RetroUpgrades.nextForOrigin(selectedSource, gameState)
     Column(
         modifier =
             Modifier
@@ -160,6 +161,19 @@ private fun RouteCreatorRow(
         SourceSelectorRow(launchBodies, selectedSource, onSelectSource)
         DestinationSelectorRow(destOptions, selectedDest, onSelectDest)
         ResourceSelectorRow(selectedResource, onSelectResource)
+        if (nextRetro != null) {
+            Text(
+                text =
+                    stringResource(
+                        R.string.retro_ship_cue,
+                        stringResource(resourceNameRes(nextRetro.resource)),
+                        stringResource(retroUpgradeNameRes(nextRetro.id)),
+                        stringResource(bodyNameRes(nextRetro.targetBodies.first()))
+                    ),
+                style = MaterialTheme.typography.labelSmall,
+                color = tokens.warningAmber
+            )
+        }
         Text(
             text = stringResource(R.string.routes_fuel_cost, NumberFormatter.format(fuelCost, mode)),
             style = MaterialTheme.typography.labelSmall,
@@ -266,7 +280,8 @@ private fun ActiveRouteRow(
     val mode = gameState.settings.numberFormatMode
     val destName = destinationLabel(route.destination)
     val sourceBody = gameState.bodies.getValue(route.sourceBody)
-    val effectiveBatch = CargoLogisticsStep.payloadCapacity(sourceBody, route.batchSize, gameState.dyson)
+    val effectiveBatch =
+        CargoLogisticsStep.payloadCapacity(sourceBody, route.batchSize, gameState.dyson, gameState)
     Column(
         modifier =
             Modifier

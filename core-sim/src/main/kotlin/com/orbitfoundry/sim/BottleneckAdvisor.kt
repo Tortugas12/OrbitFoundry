@@ -16,6 +16,13 @@ sealed interface Bottleneck {
 
     data object RoutesNeedFuel : Bottleneck
 
+    data class StorageCapBlocked(
+        val moduleType: ModuleType,
+        val resource: ResourceType,
+        val requiredAmount: Double,
+        val currentCap: Double
+    ) : Bottleneck
+
     data class StorageFull(val resource: ResourceType) : Bottleneck
 }
 
@@ -30,10 +37,34 @@ object BottleneckAdvisor {
         if (!body.unlocked) return null
         val budget = ThrottleCalculator.computeBodyBudget(body, state)
         return throttleBottleneck(body, state, budget)
+            ?: storageCapBlocked(body, budget)
             ?: missingInput(body, state)
             ?: Bottleneck.RoutesNeedFuel.takeIf { routesLackFuel(body, state) }
             ?: fullStorage(body, budget)
     }
+
+    private fun storageCapBlocked(
+        body: BodyState,
+        budget: BodyBudget
+    ): Bottleneck.StorageCapBlocked? =
+        body.slots.firstNotNullOfOrNull { slot ->
+            val type = slot.moduleType
+            if (type == null || slot.level <= 0 || slot.level >= Catalog.moduleDef(type).maxLevel) {
+                null
+            } else {
+                val cost = Catalog.moduleCostForLevel(type, slot.level + 1)
+                cost.entries
+                    .firstOrNull { (_, needed) -> needed > budget.storageCap }
+                    ?.let { (resource, needed) ->
+                        Bottleneck.StorageCapBlocked(
+                            moduleType = type,
+                            resource = resource,
+                            requiredAmount = needed,
+                            currentCap = budget.storageCap
+                        )
+                    }
+            }
+        }
 
     private fun throttleBottleneck(
         body: BodyState,

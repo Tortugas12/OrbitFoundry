@@ -57,6 +57,9 @@ jobs:
       - name: Assemble debug APK
         run: ./gradlew :app:assembleDebug --stacktrace
 
+      - name: Verify unsigned release bundle (R8 + lintVital)
+        run: ./gradlew :app:bundleRelease --stacktrace
+
       - name: Upload reports on failure
         if: failure()
         uses: actions/upload-artifact@v4

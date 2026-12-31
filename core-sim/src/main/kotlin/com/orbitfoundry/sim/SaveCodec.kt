@@ -39,12 +39,19 @@ object SaveCodec {
     /** Rejects well-formed JSON that would crash or corrupt the simulation later (hand-edited or damaged saves). */
     private fun findStructuralProblem(state: GameState): String? {
         val bodyProblem = BodyId.entries.firstNotNullOfOrNull { findBodyProblem(it, state.bodies[it]) }
-        val cargo = state.shuttles.map { it.amount } + state.routes.map { it.batchSize } + state.dyson.escrow.values
+        val cargo =
+            state.shuttles.map { it.amount } +
+                state.routes.map { it.batchSize } +
+                state.dyson.escrow.values +
+                state.retroEscrow.values
+        val badPerks = state.ftlBlueprintPerksUnlocked.any { (perk, rank) -> rank !in 1..perk.maxRank }
         return when {
             bodyProblem != null -> bodyProblem
             !cargo.all { isValidAmount(it) } -> "cargo amount out of range"
             !isValidAmount(state.simTimeSec) -> "simTimeSec out of range"
             state.dyson.totalSegments <= 0 || state.dyson.segmentsCompleted < 0 -> "Dyson segments out of range"
+            badPerks -> "FTL perk rank out of range"
+            state.scaledBaseStorageTier < 1 -> "storage tier out of range"
             else -> null
         }
     }
@@ -62,7 +69,8 @@ object SaveCodec {
             else -> null
         }
 
-    private fun slotRange(id: BodyId): IntRange = Catalog.bodyDef(id).let { it.initialSlots..it.maxSlots }
+    private fun slotRange(id: BodyId): IntRange =
+        Catalog.bodyDef(id).initialSlots..RetroRingSupport.absoluteMaxSlots(id)
 
     private fun isValidSlot(
         bodyId: BodyId,
@@ -87,8 +95,27 @@ object SaveCodec {
     ): JsonObject =
         when (schemaVersion) {
             GameState.CURRENT_SCHEMA_VERSION -> root
+            1 -> migrateV1ToV2(root)
             else -> throw SerializationException("Unsupported save schemaVersion: $schemaVersion")
         }
+
+    private fun migrateV1ToV2(root: JsonObject): JsonObject {
+        val bodiesObj = root["bodies"] as? JsonObject
+        val unlockedCount =
+            bodiesObj?.values
+                ?.count { entry ->
+                    ((entry as? JsonObject)?.get("unlocked") as? JsonPrimitive)?.content == "true"
+                }
+                ?.coerceAtLeast(1)
+                ?: 1
+        return JsonObject(
+            root +
+                mapOf(
+                    "schemaVersion" to JsonPrimitive(GameState.CURRENT_SCHEMA_VERSION),
+                    "scaledBaseStorageTier" to JsonPrimitive(unlockedCount)
+                )
+        )
+    }
 
     fun compareDominance(
         local: GameState,

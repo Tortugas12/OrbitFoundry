@@ -1,5 +1,6 @@
 package com.orbitfoundry.app.viewmodel
 
+import com.orbitfoundry.platform.gpgs.CloudConflictState
 import com.orbitfoundry.platform.gpgs.CloudFetchResult
 import com.orbitfoundry.platform.gpgs.CloudSyncResult
 import com.orbitfoundry.platform.gpgs.ConflictResolution
@@ -38,15 +39,23 @@ internal class CloudSession(
 
     suspend fun resolveConflict(useCloud: Boolean) {
         val current = uiState.value
-        val cloudChoice = current.conflictCloudState?.takeIf { useCloud }
+        val activeConflict = current.conflictState
+        val cloudChoice = (activeConflict?.cloudState ?: current.conflictCloudState)?.takeIf { useCloud }
         val chosen = cloudChoice ?: current.gameState
         // The offline summary describes the local save, so it only makes sense if that one is kept.
         val summary = if (cloudChoice == null) current.offlineSummary else null
         if (cloudChoice != null) replaceGameState(cloudChoice)
-        uiState.update { it.copy(conflictCloudState = null, offlineSummary = summary) }
-        openOverlay(if (summary != null) ActiveOverlay.OFFLINE_SUMMARY else ActiveOverlay.NONE)
+        uiState.update { it.copy(conflictCloudState = null, conflictState = null, offlineSummary = summary) }
+        val nextOverlay =
+            when {
+                chosen.pendingFtlPerkChoice -> ActiveOverlay.FTL_PERK_PICKER
+                summary != null -> ActiveOverlay.OFFLINE_SUMMARY
+                else -> ActiveOverlay.NONE
+            }
+        openOverlay(nextOverlay)
         persist(chosen)
-        showStatus(upload(chosen))
+        val syncOutcome = gamesAdapter.resolveManualConflict(activeConflict?.conflictId, useCloud, chosen)
+        handleSyncOutcome(syncOutcome)
     }
 
     private suspend fun sync(announceFailure: Boolean) {
@@ -57,7 +66,8 @@ internal class CloudSession(
         when (val fetch = gamesAdapter.downloadSnapshot()) {
             is CloudFetchResult.Found ->
                 applyResolution(gamesAdapter.resolveConflict(uiState.value.gameState, fetch.state))
-            CloudFetchResult.Empty -> showStatus(upload(uiState.value.gameState))
+            is CloudFetchResult.ManualConflict -> surfaceManualConflict(fetch.conflict)
+            CloudFetchResult.Empty -> handleSyncOutcome(gamesAdapter.uploadSnapshot(uiState.value.gameState))
             CloudFetchResult.LocalOnlySkipped -> showStatus(StatusMessage.CloudLocalOnly)
             // Never upload after a failed read: the cloud may hold a newer save that could not be fetched.
             is CloudFetchResult.Error -> if (announceFailure) showStatus(StatusMessage.CloudSyncFailed)
@@ -72,21 +82,33 @@ internal class CloudSession(
                     persist(resolution.winner)
                     showStatus(StatusMessage.CloudSynced)
                 } else {
-                    showStatus(upload(resolution.winner))
+                    handleSyncOutcome(gamesAdapter.uploadSnapshot(resolution.winner))
                 }
             is ConflictResolution.NeedsUserPick -> {
-                uiState.update { it.copy(conflictCloudState = resolution.cloud) }
-                openOverlay(ActiveOverlay.CLOUD_CONFLICT)
+                surfaceManualConflict(
+                    CloudConflictState(
+                        conflictId = null,
+                        localState = resolution.local,
+                        cloudState = resolution.cloud
+                    )
+                )
             }
         }
     }
 
-    private suspend fun upload(state: GameState): StatusMessage =
-        when (gamesAdapter.uploadSnapshot(state)) {
-            CloudSyncResult.Synced -> StatusMessage.CloudSynced
-            CloudSyncResult.LocalOnlySkipped -> StatusMessage.CloudLocalOnly
-            is CloudSyncResult.Error -> StatusMessage.CloudSyncFailed
+    private fun surfaceManualConflict(conflict: CloudConflictState) {
+        uiState.update { it.copy(conflictCloudState = conflict.cloudState, conflictState = conflict) }
+        openOverlay(ActiveOverlay.CLOUD_CONFLICT)
+    }
+
+    private fun handleSyncOutcome(result: CloudSyncResult) {
+        when (result) {
+            CloudSyncResult.Synced -> showStatus(StatusMessage.CloudSynced)
+            CloudSyncResult.LocalOnlySkipped -> showStatus(StatusMessage.CloudLocalOnly)
+            is CloudSyncResult.Conflict -> surfaceManualConflict(result.conflict)
+            is CloudSyncResult.Error -> showStatus(StatusMessage.CloudSyncFailed)
         }
+    }
 
     private fun showStatus(message: StatusMessage) {
         uiState.update { it.copy(statusMessage = message) }

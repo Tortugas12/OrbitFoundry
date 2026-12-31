@@ -92,8 +92,8 @@ class OrbitViewModel(
         tickerJob = null
         val now = clockProvider.nowEpochSeconds()
         pausedAtEpochSec = now
-        // Until the save is loaded the state is only a placeholder; writing it would destroy the player's progress.
-        if (!_uiState.value.initialized) return
+        // Until the save is loaded or a cloud conflict is answered, do not overwrite local storage.
+        if (!_uiState.value.initialized || _uiState.value.activeOverlay == ActiveOverlay.CLOUD_CONFLICT) return
         val snapshot = _uiState.value.gameState.copy(lastSavedEpochSec = now)
         _uiState.update { it.copy(gameState = snapshot) }
         persist(snapshot)
@@ -115,7 +115,9 @@ class OrbitViewModel(
             focusBody(BodyId.EARTH)
             dismissOverlay()
         }
-        persist(result.state.copy(lastSavedEpochSec = clockProvider.nowEpochSeconds()))
+        if (_uiState.value.activeOverlay != ActiveOverlay.CLOUD_CONFLICT) {
+            persist(result.state.copy(lastSavedEpochSec = clockProvider.nowEpochSeconds()))
+        }
     }
 
     /** Finishes the write even if the activity is closing and the ViewModel scope is about to be cancelled. */
@@ -188,7 +190,12 @@ class OrbitViewModel(
     fun dismissOverlay() {
         savedStateHandle[KEY_OVERLAY] = ActiveOverlay.NONE.name
         _uiState.update {
-            it.copy(activeOverlay = ActiveOverlay.NONE, offlineSummary = null, conflictCloudState = null)
+            it.copy(
+                activeOverlay = ActiveOverlay.NONE,
+                offlineSummary = null,
+                conflictCloudState = null,
+                conflictState = null
+            )
         }
     }
 
@@ -241,7 +248,13 @@ class OrbitViewModel(
                 loaded is SaveLoadResult.Corrupted -> StatusMessage.SaveUnreadable
                 else -> null
             }
-        _uiState.update { it.copy(gameState = baseState, statusMessage = loadMessage, initialized = true) }
+        _uiState.update {
+            it.copy(
+                gameState = baseState,
+                statusMessage = loadMessage,
+                initialized = true
+            )
+        }
         if (loaded is SaveLoadResult.Loaded && baseState.lastSavedEpochSec > 0L) {
             applyOfflineCatchUp(baseState.lastSavedEpochSec)
         }

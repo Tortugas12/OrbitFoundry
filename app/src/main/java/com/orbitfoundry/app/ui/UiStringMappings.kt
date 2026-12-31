@@ -5,10 +5,12 @@ import com.orbitfoundry.app.R
 import com.orbitfoundry.app.viewmodel.StatusMessage
 import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.DysonMilestone
+import com.orbitfoundry.sim.FtlBlueprintPerkId
 import com.orbitfoundry.sim.FtueStep
 import com.orbitfoundry.sim.ModuleType
 import com.orbitfoundry.sim.NumberFormatMode
 import com.orbitfoundry.sim.ResourceType
+import com.orbitfoundry.sim.RetroUpgradeId
 import com.orbitfoundry.sim.StatusHealth
 import com.orbitfoundry.sim.TechChoiceId
 import com.orbitfoundry.sim.TechPairId
@@ -121,6 +123,50 @@ fun milestoneDescRes(milestone: DysonMilestone): Int =
     }
 
 @StringRes
+fun retroUpgradeNameRes(id: RetroUpgradeId): Int =
+    when (id) {
+        RetroUpgradeId.COMPACT_FUSION -> R.string.retro_compact_fusion
+        RetroUpgradeId.MASS_ASSISTED_LAUNCHES -> R.string.retro_mass_assisted_launches
+        RetroUpgradeId.HIGH_OUTPUT_SOLAR_GLASS -> R.string.retro_high_output_solar_glass
+        RetroUpgradeId.SHORT_HOP_MASS_DRIVERS -> R.string.retro_short_hop_mass_drivers
+        RetroUpgradeId.EXPANDED_RING_FRAMES -> R.string.retro_expanded_ring_frames
+        RetroUpgradeId.HEAVY_FREIGHTERS -> R.string.retro_heavy_freighters
+        RetroUpgradeId.SUPERCOOLED_RADIATORS -> R.string.retro_supercooled_radiators
+    }
+
+@StringRes
+fun retroUpgradeDescRes(id: RetroUpgradeId): Int =
+    when (id) {
+        RetroUpgradeId.COMPACT_FUSION -> R.string.retro_compact_fusion_desc
+        RetroUpgradeId.MASS_ASSISTED_LAUNCHES -> R.string.retro_mass_assisted_launches_desc
+        RetroUpgradeId.HIGH_OUTPUT_SOLAR_GLASS -> R.string.retro_high_output_solar_glass_desc
+        RetroUpgradeId.SHORT_HOP_MASS_DRIVERS -> R.string.retro_short_hop_mass_drivers_desc
+        RetroUpgradeId.EXPANDED_RING_FRAMES -> R.string.retro_expanded_ring_frames_desc
+        RetroUpgradeId.HEAVY_FREIGHTERS -> R.string.retro_heavy_freighters_desc
+        RetroUpgradeId.SUPERCOOLED_RADIATORS -> R.string.retro_supercooled_radiators_desc
+    }
+
+@StringRes
+fun ftlPerkNameRes(id: FtlBlueprintPerkId): Int =
+    when (id) {
+        FtlBlueprintPerkId.ORBITAL_HEAD_START -> R.string.perk_orbital_head_start
+        FtlBlueprintPerkId.EXPRESS_TRANSIT -> R.string.perk_express_transit
+        FtlBlueprintPerkId.ZERO_WASTE_REFINERIES -> R.string.perk_zero_waste_refineries
+        FtlBlueprintPerkId.SOLAR_SYNERGY -> R.string.perk_solar_synergy
+        FtlBlueprintPerkId.MULTIPLICATIVE_RELIC_SCALING -> R.string.perk_multiplicative_relic_scaling
+    }
+
+@StringRes
+fun ftlPerkDescRes(id: FtlBlueprintPerkId): Int =
+    when (id) {
+        FtlBlueprintPerkId.ORBITAL_HEAD_START -> R.string.perk_orbital_head_start_desc
+        FtlBlueprintPerkId.EXPRESS_TRANSIT -> R.string.perk_express_transit_desc
+        FtlBlueprintPerkId.ZERO_WASTE_REFINERIES -> R.string.perk_zero_waste_refineries_desc
+        FtlBlueprintPerkId.SOLAR_SYNERGY -> R.string.perk_solar_synergy_desc
+        FtlBlueprintPerkId.MULTIPLICATIVE_RELIC_SCALING -> R.string.perk_multiplicative_relic_scaling_desc
+    }
+
+@StringRes
 fun techPairRes(pairId: TechPairId): Int =
     when (pairId) {
         TechPairId.ENERGY_DOCTRINE -> R.string.tech_pair_energy
@@ -185,4 +231,5 @@ fun statusMessageRes(message: StatusMessage.Simple): Int =
         StatusMessage.SaveUnreadable -> R.string.msg_save_unreadable
         StatusMessage.InsufficientResources -> R.string.msg_rejected_insufficient
         StatusMessage.ActionRejected -> R.string.msg_rejected_generic
+        StatusMessage.BoostCapped -> R.string.msg_boost_capped
     }

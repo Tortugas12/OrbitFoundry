@@ -39,16 +39,20 @@ import com.orbitfoundry.app.R
 import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.BodyRules
 import com.orbitfoundry.sim.GameState
+import com.orbitfoundry.sim.RetroUpgrades
+import com.orbitfoundry.sim.RouteDestination
 import com.orbitfoundry.sim.ThrottleCalculator
 import com.orbitfoundry.ui.canvas.DysonPanel
 import com.orbitfoundry.ui.canvas.DysonShellGeometry
 import com.orbitfoundry.ui.canvas.SolarSystemGeometry
 import com.orbitfoundry.ui.canvas.SolarSystemLayout
 import com.orbitfoundry.ui.canvas.drawDustStorm
+import com.orbitfoundry.ui.canvas.drawRetroRouteChevron
 import com.orbitfoundry.ui.canvas.drawStarfield
 import com.orbitfoundry.ui.canvas.drawStatusShapeOnCanvas
 import com.orbitfoundry.ui.canvas.drawStylizedBody
 import com.orbitfoundry.ui.canvas.drawSunAndDysonShell
+import com.orbitfoundry.ui.canvas.rememberAmbientPhase
 import com.orbitfoundry.ui.components.HoverTooltipCard
 import com.orbitfoundry.ui.components.colorForStatus
 import com.orbitfoundry.ui.theme.LocalOrbitColors
@@ -91,13 +95,24 @@ fun SolarSystemView(
             val hoverTarget = hoveredBody
             if (hoverTarget != null) {
                 val unlocked = gameState.bodies.getValue(hoverTarget).unlocked
+                val nextRetro = RetroUpgrades.nextForOrigin(hoverTarget, gameState)
+                val detail =
+                    if (nextRetro != null) {
+                        stringResource(
+                            R.string.retro_ship_cue,
+                            stringResource(resourceNameRes(nextRetro.resource)),
+                            stringResource(retroUpgradeNameRes(nextRetro.id)),
+                            stringResource(bodyNameRes(nextRetro.targetBodies.first()))
+                        )
+                    } else {
+                        stringResource(
+                            if (unlocked) R.string.tooltip_body_unlocked else R.string.tooltip_body_locked
+                        )
+                    }
                 HoverTooltipCard(
                     title = stringResource(bodyNameRes(hoverTarget)),
                     subtitle = stringResource(bodyDescRes(hoverTarget)),
-                    detailLine =
-                        stringResource(
-                            if (unlocked) R.string.tooltip_body_unlocked else R.string.tooltip_body_locked
-                        ),
+                    detailLine = detail,
                     modifier = Modifier.tooltipNear(hoverPos)
                 )
             }
@@ -126,6 +141,7 @@ private fun SolarSystemCanvas(
     val latestClick by rememberUpdatedState(onBodyClicked)
     val latestInspect by rememberUpdatedState(onBodyInspect)
     val latestZoomIn by rememberUpdatedState(onZoomIn)
+    val animPhase = rememberAmbientPhase()
     var pan by remember { mutableStateOf(Offset.Zero) }
     val totalSegments = gameState.dyson.totalSegments
     val panels = remember(totalSegments) { DysonShellGeometry.panels(totalSegments) }
@@ -156,7 +172,7 @@ private fun SolarSystemCanvas(
         drawStarfield(tokens)
         val layout = SolarSystemGeometry.computeLayout(size)
         translate(pan.x, pan.y) {
-            drawSystemScene(layout, gameState, selectedBody, panels, tokens)
+            drawSystemScene(layout, gameState, selectedBody, panels, tokens, animPhase)
         }
     }
     SolarTrafficLayer(gameState = gameState, panels = panels, pan = pan, tokens = tokens)
@@ -171,7 +187,8 @@ private fun DrawScope.drawSystemScene(
     gameState: GameState,
     selectedBody: BodyId,
     panels: List<DysonPanel>,
-    tokens: OrbitColorTokens
+    tokens: OrbitColorTokens,
+    animPhase: Float
 ) {
     drawSunAndDysonShell(
         center = layout.sunCenter,
@@ -199,7 +216,15 @@ private fun DrawScope.drawSystemScene(
                 style = Stroke(width = 3f)
             )
         }
-        drawStylizedBody(node.bodyId, node.center, node.nodeRadius, body.unlocked, tokens)
+        drawStylizedBody(
+            bodyId = node.bodyId,
+            center = node.center,
+            radius = node.nodeRadius,
+            unlocked = body.unlocked,
+            tokens = tokens,
+            animPhase = animPhase,
+            sunCenter = layout.sunCenter
+        )
         if (node.bodyId == BodyId.MARS && BodyRules.marsForecast(gameState).active) {
             drawDustStorm(node.center, node.nodeRadius, tokens)
         }
@@ -237,6 +262,15 @@ private fun DrawScope.drawRouteLines(
                 strokeWidth = 2f,
                 pathEffect = dash
             )
+            val dest = route.destination
+            val isRetro =
+                dest is RouteDestination.BodyTarget &&
+                    RetroUpgrades.forOrigin(route.sourceBody).any {
+                        it.resource == route.resource && dest.bodyId in it.targetBodies
+                    }
+            if (isRetro) {
+                drawRetroRouteChevron(start, end, tokens)
+            }
         }
     }
 }

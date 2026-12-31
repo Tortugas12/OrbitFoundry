@@ -139,11 +139,15 @@ private fun AdaptiveGameScaffold(
     ) {
         val windowLayout = WindowLayout.forWidth(maxWidth)
         val isExpanded = windowLayout == WindowLayout.EXPANDED
-        val hasModalOverlay = uiState.activeOverlay != ActiveOverlay.NONE
+        val hasPendingPerk = uiState.gameState.pendingFtlPerkChoice && uiState.activeOverlay == ActiveOverlay.NONE
+        val hasModalOverlay = uiState.activeOverlay != ActiveOverlay.NONE || hasPendingPerk
         val showCompactInspector = !isExpanded && uiState.selectedSlotIndex != null && !hasModalOverlay
         val showNavigation = !hasModalOverlay && !showCompactInspector
         val useNavRail = windowLayout == WindowLayout.MEDIUM
-        val canStepBack = hasModalOverlay || uiState.selectedSlotIndex != null || uiState.movingFromSlot != null
+        val canStepBack =
+            uiState.activeOverlay != ActiveOverlay.NONE ||
+                uiState.selectedSlotIndex != null ||
+                uiState.movingFromSlot != null
         BackHandler(enabled = canStepBack) { stepBack(viewModel) }
 
         Column(modifier = Modifier.fillMaxSize()) {
@@ -177,28 +181,54 @@ private fun AdaptiveGameScaffold(
             }
         }
 
-        if (showCompactInspector) {
-            OverlayBackdrop(
-                onDismiss = { viewModel.selectSlot(null) },
-                contentAlignment = Alignment.BottomCenter
-            ) {
-                InspectorForSelection(
-                    uiState = uiState,
-                    viewModel = viewModel,
-                    onClose = { viewModel.selectSlot(null) }
-                )
-            }
-        }
-        if (hasModalOverlay) {
-            ActiveOverlayHost(
-                uiState = uiState,
-                viewModel = viewModel,
-                onExportJson = onExportJson,
-                onImportJson = onImportJson
-            )
-        }
+        ModalOverlaysLayer(
+            uiState = uiState,
+            showCompactInspector = showCompactInspector,
+            hasPendingPerk = hasPendingPerk,
+            viewModel = viewModel,
+            onExportJson = onExportJson,
+            onImportJson = onImportJson
+        )
         uiState.statusMessage?.let { msg ->
             StatusToastPill(message = msg, modifier = Modifier.align(Alignment.TopCenter).padding(top = 84.dp))
+        }
+    }
+}
+
+@Composable
+private fun ModalOverlaysLayer(
+    uiState: OrbitUiState,
+    showCompactInspector: Boolean,
+    hasPendingPerk: Boolean,
+    viewModel: OrbitViewModel,
+    onExportJson: () -> Unit,
+    onImportJson: () -> Unit
+) {
+    if (showCompactInspector) {
+        OverlayBackdrop(
+            onDismiss = { viewModel.selectSlot(null) },
+            contentAlignment = Alignment.BottomCenter
+        ) {
+            InspectorForSelection(
+                uiState = uiState,
+                viewModel = viewModel,
+                onClose = { viewModel.selectSlot(null) }
+            )
+        }
+    }
+    if (uiState.activeOverlay != ActiveOverlay.NONE) {
+        ActiveOverlayHost(
+            uiState = uiState,
+            viewModel = viewModel,
+            onExportJson = onExportJson,
+            onImportJson = onImportJson
+        )
+    } else if (hasPendingPerk) {
+        OverlayBackdrop(onDismiss = {}) {
+            FtlPerkPickerDialog(
+                gameState = uiState.gameState,
+                onSelectPerk = { perk -> viewModel.dispatch(SimInputEvent.SelectFtlPerk(perk)) }
+            )
         }
     }
 }
@@ -331,12 +361,17 @@ private fun ActiveOverlayHost(
             ActiveOverlay.CLOUD_CONFLICT ->
                 uiState.conflictCloudState?.let { cloud ->
                     CloudConflictDialog(
-                        localState = uiState.gameState,
+                        localState = uiState.conflictState?.localState ?: uiState.gameState,
                         cloudState = cloud,
                         onPickLocal = { viewModel.resolveCloudConflict(useCloud = false) },
                         onPickCloud = { viewModel.resolveCloudConflict(useCloud = true) }
                     )
                 }
+            ActiveOverlay.FTL_PERK_PICKER ->
+                FtlPerkPickerDialog(
+                    gameState = uiState.gameState,
+                    onSelectPerk = { perk -> viewModel.dispatch(SimInputEvent.SelectFtlPerk(perk)) }
+                )
             ActiveOverlay.NONE -> Unit
         }
     }
@@ -389,6 +424,10 @@ private fun StatusToastPill(
             is StatusMessage.FtlArrived -> stringResource(R.string.msg_ftl_complete, message.systemName)
             is StatusMessage.MilestoneReached ->
                 stringResource(R.string.msg_milestone, stringResource(milestoneNameRes(message.milestone)))
+            is StatusMessage.RetroUnlocked ->
+                stringResource(R.string.msg_retro_unlocked, stringResource(retroUpgradeNameRes(message.upgradeId)))
+            is StatusMessage.FtlPerkChosen ->
+                stringResource(R.string.msg_ftl_perk_chosen, stringResource(ftlPerkNameRes(message.perkId)))
             is StatusMessage.Simple -> stringResource(statusMessageRes(message))
         }
     Row(

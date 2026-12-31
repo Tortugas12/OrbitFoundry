@@ -43,7 +43,6 @@ import com.orbitfoundry.app.R
 import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.BodyRules
 import com.orbitfoundry.sim.BodyState
-import com.orbitfoundry.sim.Catalog
 import com.orbitfoundry.sim.GameState
 import com.orbitfoundry.sim.ModuleType
 import com.orbitfoundry.sim.NumberFormatter
@@ -53,11 +52,14 @@ import com.orbitfoundry.sim.ThrottleCalculator
 import com.orbitfoundry.ui.canvas.PlanetRingGeometry
 import com.orbitfoundry.ui.canvas.PlanetRingLayout
 import com.orbitfoundry.ui.canvas.drawDustStorm
+import com.orbitfoundry.ui.canvas.drawGlowingRingArcs
+import com.orbitfoundry.ui.canvas.drawModuleSilhouette
 import com.orbitfoundry.ui.canvas.drawSlotLink
 import com.orbitfoundry.ui.canvas.drawStarfield
 import com.orbitfoundry.ui.canvas.drawStatusShapeOnCanvas
 import com.orbitfoundry.ui.canvas.drawStylizedBody
 import com.orbitfoundry.ui.canvas.drawVeinGauge
+import com.orbitfoundry.ui.canvas.rememberAmbientPhase
 import com.orbitfoundry.ui.components.HoverTooltipCard
 import com.orbitfoundry.ui.components.colorForStatus
 import com.orbitfoundry.ui.theme.LocalOrbitColors
@@ -129,7 +131,7 @@ fun PlanetRingView(
                 thermalRatio = budget.thermalRatio,
                 throttle = budget.throttleFactor,
                 slotCount = body.slotCount,
-                maxSlots = Catalog.bodyDef(body.id).maxSlots,
+                maxSlots = com.orbitfoundry.sim.RetroRingSupport.maxSlotsForBody(body.id, gameState),
                 modifier = Modifier.align(Alignment.TopStart)
             )
             val hoverIdx = hoveredSlot
@@ -158,6 +160,7 @@ private fun PlanetRingCanvas(
     val latestHover by rememberUpdatedState(onPointerHover)
     val latestZoomOut by rememberUpdatedState(onZoomOutGesture)
     val latestCount by rememberUpdatedState(body.slotCount)
+    val animPhase = rememberAmbientPhase()
     var pan by remember { mutableStateOf(Offset.Zero) }
     val textMeasurer = rememberTextMeasurer()
     val labels = body.slots.map { slot -> slot.moduleType?.let { stringResource(moduleShortNameRes(it)) } }
@@ -167,6 +170,7 @@ private fun PlanetRingCanvas(
             status = status,
             holdingCargo = gameState.routes.any { it.sourceBody == body.id && it.holding },
             storming = body.id == BodyId.MARS && BodyRules.marsForecast(gameState).active,
+            animPhase = animPhase,
             veinFractions =
                 if (body.id == BodyId.ASTEROID_BELT) {
                     body.slots.map { BodyRules.veinRemainingFraction(body, gameState, it.index).toFloat() }
@@ -213,6 +217,7 @@ private class RingScene(
     val status: StatusHealth,
     val holdingCargo: Boolean,
     val storming: Boolean,
+    val animPhase: Float,
     val veinFractions: List<Float>
 )
 
@@ -253,7 +258,21 @@ private fun DrawScope.drawRingScene(
         center = layout.center,
         style = Stroke(width = if (throttled) 5f else 3f)
     )
-    drawStylizedBody(body.id, layout.center, layout.planetRadius, body.unlocked, tokens)
+    drawGlowingRingArcs(
+        center = layout.center,
+        ringRadius = layout.ringRadius,
+        throttled = throttled,
+        tokens = tokens,
+        animPhase = scene.animPhase
+    )
+    drawStylizedBody(
+        bodyId = body.id,
+        center = layout.center,
+        radius = layout.planetRadius,
+        unlocked = body.unlocked,
+        tokens = tokens,
+        animPhase = scene.animPhase
+    )
     if (scene.storming) {
         drawDustStorm(layout.center, layout.planetRadius, tokens)
     }
@@ -279,7 +298,7 @@ private fun DrawScope.drawRingScene(
             center = layout.slotCenters[idx],
             radius = layout.slotRadius,
             isSelected = scene.selectedSlotIndex == idx,
-            occupied = moduleType != null,
+            moduleType = moduleType,
             badgeStatus = badgeStatus,
             throttled = throttled,
             tokens = tokens
@@ -294,11 +313,12 @@ private fun DrawScope.drawSlotNode(
     center: Offset,
     radius: Float,
     isSelected: Boolean,
-    occupied: Boolean,
+    moduleType: ModuleType?,
     badgeStatus: StatusHealth,
     throttled: Boolean,
     tokens: OrbitColorTokens
 ) {
+    val occupied = moduleType != null
     val fill = if (occupied) tokens.surfaceElevated else tokens.surface.copy(alpha = 0.85f)
     val stroke =
         when {
@@ -309,11 +329,22 @@ private fun DrawScope.drawSlotNode(
         }
     drawCircle(color = fill, radius = radius, center = center)
     drawCircle(color = stroke, radius = radius, center = center, style = Stroke(width = if (isSelected) 4f else 2f))
-    if (occupied) {
+    if (moduleType != null) {
+        val silhouetteLift = radius * BADGE_LIFT * 0.5f
+        val silhouetteRadius = radius * BADGE_RATIO * 1.4f
+        val silhouetteAlpha = 0.55f
+        val badgeOffset = radius * 0.55f
+        val badgeRadius = radius * BADGE_RATIO * 0.85f
+        drawModuleSilhouette(
+            moduleType = moduleType,
+            center = Offset(center.x, center.y - silhouetteLift),
+            radius = silhouetteRadius,
+            color = tokens.primaryAccent.copy(alpha = silhouetteAlpha)
+        )
         drawStatusShapeOnCanvas(
             status = badgeStatus,
-            center = Offset(center.x, center.y - radius * BADGE_LIFT),
-            radius = radius * BADGE_RATIO,
+            center = Offset(center.x + badgeOffset, center.y - badgeOffset),
+            radius = badgeRadius,
             color = colorForStatus(badgeStatus, tokens)
         )
     }

@@ -5,7 +5,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.DeterministicRng
 import com.orbitfoundry.sim.StatusHealth
@@ -37,52 +36,27 @@ fun DrawScope.drawStarfield(tokens: OrbitColorTokens) {
     }
 }
 
-private const val CONTINENT_OFFSET_X = 0.22f
-private const val CONTINENT_OFFSET_Y = 0.14f
 private const val SQUARE_HALF_SCALE = 0.85f
 private const val SQUARE_FULL_SCALE = 1.7f
-private const val EARTH_CONTINENT_RATIO = 0.38f
-private const val BELT_RING_RATIO = 1.25f
 
 fun DrawScope.drawStylizedBody(
     bodyId: BodyId,
     center: Offset,
     radius: Float,
     unlocked: Boolean,
-    tokens: OrbitColorTokens
+    tokens: OrbitColorTokens,
+    animPhase: Float = 0f,
+    sunCenter: Offset? = null
 ) {
-    val baseColor =
-        when (bodyId) {
-            BodyId.EARTH -> Color(0xFF3B82F6)
-            BodyId.MOON -> Color(0xFFB8C4D4)
-            BodyId.MARS -> Color(0xFFD96B43)
-            BodyId.ASTEROID_BELT -> Color(0xFF9CA3AF)
-            BodyId.EUROPA -> Color(0xFF7DD3FC)
-        }
-    val drawColor = if (unlocked) baseColor else baseColor.copy(alpha = 0.35f)
-    if (unlocked) {
-        drawCircle(
-            color = drawColor.copy(alpha = 0.22f),
-            radius = radius * 1.38f,
-            center = center
-        )
-    }
-    drawCircle(color = drawColor, radius = radius, center = center)
-    if (bodyId == BodyId.EARTH && unlocked) {
-        drawCircle(
-            color = tokens.balanced.copy(alpha = 0.72f),
-            radius = radius * EARTH_CONTINENT_RATIO,
-            center = Offset(center.x - radius * CONTINENT_OFFSET_X, center.y - radius * CONTINENT_OFFSET_Y)
-        )
-    }
-    if (bodyId == BodyId.ASTEROID_BELT) {
-        drawCircle(
-            color = drawColor.copy(alpha = 0.65f),
-            radius = radius * BELT_RING_RATIO,
-            center = center,
-            style = Stroke(width = 2.5f)
-        )
-    }
+    drawProceduralBody(
+        bodyId = bodyId,
+        center = center,
+        radius = radius,
+        unlocked = unlocked,
+        tokens = tokens,
+        animPhase = animPhase,
+        sunCenter = sunCenter
+    )
 }
 
 fun DrawScope.drawStatusShapeOnCanvas(
