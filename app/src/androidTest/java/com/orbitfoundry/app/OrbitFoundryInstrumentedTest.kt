@@ -111,6 +111,7 @@ class OrbitFoundryInstrumentedTest {
         val last = types.last { composeRule.onAllNodesWithTag(it).fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithTag(last).performScrollTo()
         composeRule.onNodeWithTag(OrbitTestTags.THERMOMETER).assertIsDisplayed()
+        composeRule.onNodeWithTag(OrbitTestTags.PLANET_POWER).assertIsDisplayed()
     }
 
     @Test

@@ -48,7 +48,7 @@ import com.orbitfoundry.ui.theme.LocalOrbitColors
 
 /**
  * For an empty pad, what can be built there. For a building, how it does and what can be done with it. The district's
- * temperature stays in view while the rest scrolls.
+ * temperature and the planet's power stay in view while the rest scrolls.
  */
 @Composable
 internal fun PadPanel(
@@ -83,6 +83,7 @@ internal fun PadPanel(
             val next = effect?.temperature?.get(districtId)?.after
             DistrictThermometer(it, state.settings.temperatureUnit, next = next)
         }
+        PlanetPower(budget, state.settings.numberFormatMode, next = effect)
         Column(
             modifier = Modifier.weight(1f, fill = false).verticalScroll(scroll),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -104,7 +105,7 @@ internal fun PadPanel(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     BuildingNow(state, pad, report, effect)
-                    UpgradeSection(state, body, pad, budget, effect, onAction)
+                    UpgradeSection(state, body, pad, effect, onAction)
                 }
                 EvolutionSection(state, body, pad, onAction)
                 Rearrange(state, body, pad, onAction, onMove)
@@ -194,7 +195,6 @@ private fun UpgradeSection(
     state: GameState,
     body: BodyState,
     pad: Pad,
-    budget: BodyBudget,
     effect: ActionEffect?,
     onAction: (SimInputEvent) -> Unit
 ) {
@@ -207,10 +207,7 @@ private fun UpgradeSection(
     val price = Price(ActionProcessor.costOf(state, action), body.stockpiles, state.settings.numberFormatMode)
     val choice = remember(state, pad.index) { ActionPreview.growthChoice(state, body.id, pad.index) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        effect?.let {
-            SpeedChanges(it)
-            PowerPreview(budget, it)
-        }
+        effect?.let { SpeedChanges(it) }
         PriceButton(
             label = stringResource(R.string.action_upgrade, pad.level + 1),
             price = price,
