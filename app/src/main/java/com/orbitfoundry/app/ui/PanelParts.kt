@@ -26,10 +26,13 @@ import com.orbitfoundry.app.R
 import com.orbitfoundry.sim.ActionEffect
 import com.orbitfoundry.sim.ActionProcessor
 import com.orbitfoundry.sim.BodyBudget
+import com.orbitfoundry.sim.GameState
+import com.orbitfoundry.sim.Modernization
 import com.orbitfoundry.sim.NumberFormatMode
 import com.orbitfoundry.sim.NumberFormatter
 import com.orbitfoundry.sim.ResourceType
 import com.orbitfoundry.sim.SettingsState
+import com.orbitfoundry.sim.SimInputEvent
 import com.orbitfoundry.ui.components.PowerBar
 import com.orbitfoundry.ui.components.PowerReading
 import com.orbitfoundry.ui.theme.LocalOrbitColors
@@ -155,7 +158,7 @@ internal fun PowerPreview(
     effect: ActionEffect
 ) {
     if (NumberFormatter.shownPowerChange(effect.sparePower) == 0.0) return
-    val made = budget.powerProduced
+    val made = budget.powerFromAll
     val needed = budget.powerDemand
     PowerBar(PowerReading.of(made, needed, made + effect.powerProduced, needed + effect.powerNeeded))
 }
@@ -190,6 +193,11 @@ private fun effectLines(
     if (effect.storage != 0.0) {
         val label = stringResource(R.string.effect_storage)
         lines += EffectLine("${signed(effect.storage, mode)} $label", effect.storage > 0.0)
+    }
+    if (effect.battery != 0.0) {
+        val sign = if (effect.battery > 0.0) "+" else ""
+        val label = stringResource(R.string.effect_battery)
+        lines += EffectLine("$sign${energyText(effect.battery, mode)} $label", effect.battery > 0.0)
     }
     return lines
 }
@@ -228,6 +236,32 @@ private fun EffectLines(
             )
         }
     }
+}
+
+/** Why the next level takes Helium-3, for a building on Earth that hasn't had any yet. */
+@Composable
+internal fun HeliumNote(
+    state: GameState,
+    upgrade: SimInputEvent,
+    isModern: Boolean
+) {
+    if (isModern || ResourceType.HELIUM3 !in ActionProcessor.costOf(state, upgrade)) return
+    val tokens = LocalOrbitColors.current
+    val canGet = Modernization.isWithinReach(state, upgrade)
+    Text(
+        text = stringResource(if (canGet) R.string.note_modern else R.string.note_needs_moon),
+        style = MaterialTheme.typography.labelMedium,
+        color = if (canGet) tokens.balanced else tokens.warningAmber
+    )
+}
+
+@Composable
+internal fun SunlightNote() {
+    Text(
+        text = stringResource(R.string.note_in_sunlight),
+        style = MaterialTheme.typography.labelSmall,
+        color = LocalOrbitColors.current.onSurfaceMuted
+    )
 }
 
 @Composable

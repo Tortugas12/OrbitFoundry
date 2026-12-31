@@ -48,10 +48,23 @@ private val farWorlds =
         Offset(0.82f, 0.76f) to 0.060f
     )
 
+/** A cargo ship on its way. [fromEarth] is 0 at Earth and 1 at the Moon. */
+data class ShipOnMap(
+    val fromEarth: Float,
+    val color: Color
+)
+
+/** What orbits Earth or flies there. */
+private class Home(
+    val hasLanded: Boolean,
+    val ships: List<ShipOnMap>
+)
+
 /** [label] is asked to write below each world. */
 fun DrawScope.drawSolarSystem(
     seconds: Float,
     hasLanded: Boolean,
+    ships: List<ShipOnMap>,
     tokens: OrbitColorTokens,
     label: DrawScope.(SkyPlace, Offset) -> Unit
 ) {
@@ -73,14 +86,14 @@ fun DrawScope.drawSolarSystem(
         val below = Offset(0f, share * short + 4f * density)
         label(SkyPlace.UNKNOWN, spot + below)
     }
-    drawHome(earth, sun, seconds, hasLanded, tokens, label)
+    drawHome(earth, sun, seconds, Home(hasLanded, ships), tokens, label)
 }
 
 private fun DrawScope.drawHome(
     earth: Offset,
     sun: Offset,
     seconds: Float,
-    hasLanded: Boolean,
+    home: Home,
     tokens: OrbitColorTokens,
     label: DrawScope.(SkyPlace, Offset) -> Unit
 ) {
@@ -98,7 +111,15 @@ private fun DrawScope.drawHome(
     val moon = earth + Offset(cos(moonTurn), sin(moonTurn)) * moonOrbit
     val moonRadius = short * 0.05f
     drawProceduralBody(BodyId.MOON, moon, moonRadius, unlocked = true, tokens = tokens, sunCenter = sun)
-    if (hasLanded) drawFlag(moon - Offset(0f, moonRadius), moonRadius, tokens)
+    val way = moon - earth
+    val dot = short * 0.011f
+    val rim = dot * 1.7f
+    for (ship in home.ships) {
+        val gone = radius / moonOrbit + ship.fromEarth * (1f - (radius + moonRadius) / moonOrbit)
+        drawCircle(tokens.background, rim, earth + way * gone)
+        drawCircle(ship.color, dot, earth + way * gone)
+    }
+    if (home.hasLanded) drawFlag(moon - Offset(0f, moonRadius), moonRadius, tokens)
     val turn = 2.4f + seconds * 0.35f
     val satelliteReach = short * 0.022f
     drawTinySatellite(earth + Offset(cos(turn), sin(turn)) * nearOrbit, satelliteReach, turn, tokens)

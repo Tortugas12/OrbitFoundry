@@ -20,7 +20,10 @@ class SimulationRulesTest {
         val offline = OfflineCatchUpEngine.simulateOffline(start, seconds.toLong()).state
         // A shipment can be loaded just before or just after the last tick, so one load may be in either place.
         val slack =
-            start.bodies.values.flatMap { body -> body.pads.map { Shipping.cargoOf(body, it) } }.max().coerceAtLeast(5.0)
+            start.bodies.values.flatMap {
+                    body ->
+                body.pads.map { Shipping.cargoOf(body, it) }
+            }.max().coerceAtLeast(5.0)
         for (body in BodyId.entries) {
             for (resource in ResourceType.entries) {
                 val a = online.body(body).stock(resource)

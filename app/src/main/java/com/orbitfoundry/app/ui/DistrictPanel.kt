@@ -99,7 +99,7 @@ private fun HeatMeter(
         style = MaterialTheme.typography.labelMedium,
         color = tokens.onSurfaceMuted
     )
-    PlanetPower(planet, state.settings.numberFormatMode)
+    PlanetPower(state, body, planet)
 }
 
 @Composable

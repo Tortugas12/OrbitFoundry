@@ -50,7 +50,13 @@ object Shipping {
             val need = maxOf(needs.getValue(resource), firstLevels[resource] ?: 0.0)
             val key = CargoKey(body.id, resource)
             val coming = state.shuttles.filter { it.target == body.id && it.resource == resource }.sumOf { it.amount }
-            CargoRequest(key, body.stock(resource), min(need * STOCK_AHEAD, space), coming, key in state.shipping.paused)
+            CargoRequest(
+                key,
+                body.stock(resource),
+                min(need * STOCK_AHEAD, space),
+                coming,
+                key in state.shipping.paused
+            )
                 .takeIf { it.wanted - it.have >= SMALLEST_LOAD }
         }
     }
@@ -135,7 +141,8 @@ object Shipping {
                 val have = target.stock(moved.resource)
                 val room = (CommonSilo.spaceFor(target.silo, moved.resource) - have).coerceAtLeast(0.0)
                 val unloaded = min(room, moved.amount)
-                current = current.withBody(target.copy(stockpiles = target.stockpiles + (moved.resource to have + unloaded)))
+                val stock = target.stockpiles + (moved.resource to have + unloaded)
+                current = current.withBody(target.copy(stockpiles = stock))
                 if (unloaded >= moved.amount) {
                     events.add(SimEmittedEvent.ShuttleDelivered(moved))
                     null
@@ -158,20 +165,34 @@ object Shipping {
             if (pads.isEmpty()) continue
             val budget = ThrottleCalculator.computeBodyBudget(body, state)
             for (pad in pads) {
-                val def = Evolutions.workingDef(pad) ?: continue
                 val before = state.shipping.waits.firstOrNull { it.bodyId == body.id && it.padIndex == pad.index }
                 val speed = Districts.districtOf(body.id, pad.index)?.let { budget.throttleFor(it) } ?: 1.0
-                var wait = (before?.sec ?: 0.0) - deltaSec * speed
-                var launches = 0
-                while (wait <= 0.0 && launches < MAX_LAUNCHES_PER_TICK) {
-                    current = launchOne(current, body.id, pad, events) ?: break
-                    wait += def.launchSec
-                    launches += 1
-                }
-                waits += LaunchWait(body.id, pad.index, wait.coerceAtLeast(0.0))
+                val wait = LaunchWait(body.id, pad.index, (before?.sec ?: 0.0) - deltaSec * speed)
+                val (after, left) = launchFrom(current, pad, wait, events)
+                current = after
+                waits += left
             }
         }
         return current.copy(shipping = current.shipping.copy(waits = waits))
+    }
+
+    /** All the ships that this pad has got ready in the meantime. */
+    private fun launchFrom(
+        state: GameState,
+        pad: Pad,
+        ready: LaunchWait,
+        events: MutableList<SimEmittedEvent>
+    ): Pair<GameState, LaunchWait> {
+        val pause = Evolutions.workingDef(pad)?.launchSec ?: return state to ready
+        var current = state
+        var wait = ready.sec
+        var launches = 0
+        while (wait <= 0.0 && launches < MAX_LAUNCHES_PER_TICK) {
+            current = launchOne(current, ready.bodyId, pad, events) ?: break
+            wait += pause
+            launches += 1
+        }
+        return current to ready.copy(sec = wait.coerceAtLeast(0.0))
     }
 
     /** Sends the first thing on the list that can go. Null when there is nothing to send or no fuel. */

@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.isSpecified
 import com.orbitfoundry.sim.ProjectId
 import kotlin.math.PI
 import kotlin.math.cos
@@ -29,6 +30,7 @@ private val orange = Color(0xFFF08A3C)
 private val gold = Color(0xFFE9B949)
 private val glass = Color(0xFF58C7E8)
 private val panelBlue = Color(0xFF3E6FD0)
+private val violet = Color(0xFF9B7BFF)
 
 private const val DISC_CORNERS = 24
 
@@ -104,7 +106,7 @@ object ProjectArt {
             ArtPart(3, gold, corners(0.40f, 0.30f, 0.40f, 0.14f, 0.50f, 0.02f, 0.60f, 0.14f, 0.60f, 0.30f))
         )
 
-    private val moonRocket =
+    internal val moonRocket =
         listOf(
             table,
             ArtPart(1, white, box(0.37f, 0.60f, 0.63f, 0.93f)),
@@ -137,7 +139,7 @@ object ProjectArt {
             ArtPart(3, glass, disc(0.50f, 0.41f, 0.045f))
         )
 
-    private val lander =
+    internal val lander =
         listOf(
             ArtPart(1, steel, corners(0.26f, 0.62f, 0.32f, 0.62f, 0.14f, 0.96f, 0.08f, 0.96f)),
             ArtPart(1, steel, corners(0.74f, 0.62f, 0.68f, 0.62f, 0.86f, 0.96f, 0.92f, 0.96f)),
@@ -160,6 +162,42 @@ object ProjectArt {
             ArtPart(4, orange, disc(0.50f, 0.05f, 0.03f))
         )
 
+    private val reactor =
+        listOf(
+            ArtPart(1, concrete, corners(0.10f, 1f, 0.20f, 0.84f, 0.80f, 0.84f, 0.90f, 1f)),
+            ArtPart(1, darkSteel, box(0.26f, 0.74f, 0.74f, 0.84f)),
+            ArtPart(2, steel, disc(0.50f, 0.45f, 0.36f)),
+            ArtPart(2, darkSteel, disc(0.50f, 0.45f, 0.27f)),
+            ArtPart(2, orange, box(0.455f, 0.04f, 0.545f, 0.17f)),
+            ArtPart(2, orange, box(0.455f, 0.73f, 0.545f, 0.86f)),
+            ArtPart(2, orange, box(0.09f, 0.405f, 0.22f, 0.495f)),
+            ArtPart(2, orange, box(0.78f, 0.405f, 0.91f, 0.495f)),
+            ArtPart(3, violet, disc(0.50f, 0.45f, 0.19f)),
+            ArtPart(3, white, disc(0.50f, 0.45f, 0.09f))
+        )
+
+    /** A plain ship for goods. Its container has no color yet. */
+    private val freighter: List<ArtPart> =
+        listOf(
+            ArtPart(1, darkSteel, corners(0.30f, 0.80f, 0.36f, 0.80f, 0.22f, 1f, 0.14f, 1f)),
+            ArtPart(1, darkSteel, corners(0.70f, 0.80f, 0.64f, 0.80f, 0.78f, 1f, 0.86f, 1f)),
+            ArtPart(1, darkSteel, corners(0.43f, 0.84f, 0.57f, 0.84f, 0.62f, 0.95f, 0.38f, 0.95f)),
+            ArtPart(1, white, box(0.30f, 0.76f, 0.70f, 0.85f)),
+            ArtPart(1, Color.Unspecified, box(0.27f, 0.36f, 0.73f, 0.76f)),
+            ArtPart(1, white, box(0.27f, 0.54f, 0.73f, 0.58f)),
+            ArtPart(1, darkSteel, box(0.47f, 0.36f, 0.53f, 0.76f)),
+            ArtPart(
+                1,
+                white,
+                corners(0.30f, 0.36f, 0.33f, 0.20f, 0.44f, 0.06f, 0.56f, 0.06f, 0.67f, 0.20f, 0.70f, 0.36f)
+            ),
+            ArtPart(1, glass, corners(0.40f, 0.24f, 0.45f, 0.13f, 0.55f, 0.13f, 0.60f, 0.24f))
+        )
+
+    /** The ship with a container in the color of what is in it. */
+    internal fun freighter(cargo: Color): List<ArtPart> =
+        freighter.map { if (it.color.isSpecified) it else ArtPart(it.stage, cargo, it.corners) }
+
     /** What the project is about, for its card. */
     internal fun picture(id: ProjectId): List<ArtPart> =
         when (id) {
@@ -168,6 +206,7 @@ object ProjectArt {
             ProjectId.TEST_ROCKET -> testRocket
             ProjectId.SATELLITE -> satellite
             ProjectId.MOON_LANDING -> lander
+            ProjectId.FUSION -> reactor
         }
 
     /** What stands on the horizon meanwhile. A satellite and a lander travel inside a rocket. */

@@ -35,12 +35,16 @@ import com.orbitfoundry.sim.Catalog
 import com.orbitfoundry.sim.CommonSilo
 import com.orbitfoundry.sim.DistrictLinks
 import com.orbitfoundry.sim.Districts
+import com.orbitfoundry.sim.Fusion
 import com.orbitfoundry.sim.GameState
 import com.orbitfoundry.sim.GrowthChoice
+import com.orbitfoundry.sim.Modernization
 import com.orbitfoundry.sim.ModuleType
+import com.orbitfoundry.sim.Nights
 import com.orbitfoundry.sim.NumberFormatter
 import com.orbitfoundry.sim.Pad
 import com.orbitfoundry.sim.ResourceType
+import com.orbitfoundry.sim.Shipping
 import com.orbitfoundry.sim.SimInputEvent
 import com.orbitfoundry.sim.ThrottleCalculator
 import com.orbitfoundry.sim.WaitReason
@@ -58,6 +62,7 @@ internal fun PadPanel(
     suggested: ModuleType?,
     onAction: (SimInputEvent) -> Unit,
     onMove: () -> Unit,
+    onOpenShipping: () -> Unit,
     onClose: () -> Unit
 ) {
     val type = pad.activeType
@@ -83,7 +88,7 @@ internal fun PadPanel(
             val next = effect?.temperature?.get(districtId)?.after
             DistrictThermometer(it, state.settings.temperatureUnit, next = next)
         }
-        PlanetPower(budget, state.settings.numberFormatMode, next = effect)
+        PlanetPower(state, body, budget, next = effect)
         Column(
             modifier = Modifier.weight(1f, fill = false).verticalScroll(scroll),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -93,7 +98,10 @@ internal fun PadPanel(
                     onAction(SimInputEvent.BuildModule(body.id, pad.index, it))
                 }
             } else {
-                val report = remember(state, pad.index) { BuildingReport.of(state, body.id, pad.index) }
+                val inShade = isInShade(state, body, pad.index, type)
+                val shown = remember(state, inShade) { if (inShade) Nights.byDay(state, body.id) else state }
+                val report = remember(shown, pad.index) { BuildingReport.of(shown, body.id, pad.index) }
+                val next = remember(shown, pad.index) { ActionPreview.of(shown, body.id, raise) }
                 WorkSummary(body, pad, type, budget, report)
                 Column(
                     modifier =
@@ -104,9 +112,12 @@ internal fun PadPanel(
                             .padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    BuildingNow(state, pad, report, effect)
+                    BuildingNow(state, pad, report, next)
+                    if (inShade) SunlightNote()
+                    if (type == ModuleType.LAUNCH_PAD) LaunchPadNote(state, body, pad, onOpenShipping)
                     UpgradeSection(state, body, pad, effect, onAction)
                 }
+                if (type == ModuleType.SOLAR_ARRAY) FusionSection(state, body, pad, onAction)
                 EvolutionSection(state, body, pad, onAction)
                 Rearrange(state, body, pad, onAction, onMove)
             }
@@ -217,7 +228,11 @@ private fun UpgradeSection(
         )
         val notes =
             listOfNotNull(
-                stringResource(R.string.note_storage).takeIf { !fitsIntoSilo(body, price.cost) },
+                if (Modernization.isWithinReach(state, action)) {
+                    stringResource(R.string.note_storage).takeIf { !fitsIntoSilo(body, price.cost) }
+                } else {
+                    null
+                },
                 Catalog.nextMilestone(pad.level)?.let { stringResource(R.string.note_milestone, it) },
                 when (choice) {
                     GrowthChoice.UPGRADE -> stringResource(R.string.note_upgrade_better)
@@ -229,6 +244,7 @@ private fun UpgradeSection(
                     null -> null
                 }
             )
+        HeliumNote(state, action, isModern = Modernization.isModern(pad, body.id))
         for (note in notes) {
             Text(text = note, style = MaterialTheme.typography.labelSmall, color = tokens.onSurfaceMuted)
         }
@@ -239,6 +255,54 @@ private fun fitsIntoSilo(
     body: BodyState,
     cost: Map<ResourceType, Double>
 ): Boolean = cost.all { (resource, amount) -> amount <= CommonSilo.spaceFor(body.silo, resource) }
+
+@Composable
+private fun LaunchPadNote(
+    state: GameState,
+    body: BodyState,
+    pad: Pad,
+    onOpenShipping: () -> Unit
+) {
+    val fuel = NumberFormatter.format(Shipping.fuelFor(body, pad), state.settings.numberFormatMode)
+    Text(
+        text = stringResource(R.string.note_launch_fuel, fuel),
+        style = MaterialTheme.typography.bodyMedium,
+        color = LocalOrbitColors.current.onSurfaceMuted
+    )
+    OutlinedButton(onClick = onOpenShipping, modifier = Modifier.fillMaxWidth().testTag(OrbitTestTags.SHIPPING_BTN)) {
+        Text(stringResource(R.string.action_shipping_list), style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+/** Offered once the crew knows how. */
+@Composable
+private fun FusionSection(
+    state: GameState,
+    body: BodyState,
+    pad: Pad,
+    onAction: (SimInputEvent) -> Unit
+) {
+    if (!Catalog.isAvailable(ModuleType.FUSION_REACTOR, body.id, state)) return
+    val tokens = LocalOrbitColors.current
+    val action = SimInputEvent.ConvertToFusion(body.id, pad.index)
+    val effect = remember(state, pad.index) { ActionPreview.of(state, body.id, action) }
+    val price = Price(Fusion.conversionCost, body.stockpiles, state.settings.numberFormatMode)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        PriceButton(
+            label = stringResource(R.string.action_convert),
+            price = price,
+            enabled = price.isAffordable,
+            tag = OrbitTestTags.CONVERT_BTN,
+            onClick = { onAction(action) }
+        )
+        effect?.let { EffectSummary(it, state.settings) }
+        Text(
+            text = stringResource(R.string.note_convert),
+            style = MaterialTheme.typography.labelSmall,
+            color = tokens.onSurfaceMuted
+        )
+    }
+}
 
 /** None of this costs anything, so there is no price to show. */
 @Composable

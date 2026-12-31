@@ -129,9 +129,9 @@ private fun PowerMeter(
 ) {
     val tokens = LocalOrbitColors.current
     val mode = state.settings.numberFormatMode
-    val budget = remember(state) { ThrottleCalculator.computeBodyBudget(state.body(bodyId), state) }
+    val budget = remember(state, bodyId) { ThrottleCalculator.computeBodyBudget(state.body(bodyId), state) }
     val isLow = budget.powerRatio < 1.0
-    val made = stringResource(R.string.hud_power_made, NumberFormatter.formatPowerTotal(budget.powerProduced, mode))
+    val made = stringResource(R.string.hud_power_made, NumberFormatter.formatPowerTotal(budget.powerFromAll, mode))
     val needed = stringResource(R.string.hud_power_needed, NumberFormatter.formatPowerTotal(budget.powerDemand, mode))
     val name = stringResource(R.string.hud_power_label)
     val low = if (isLow) stringResource(R.string.hud_low) else ""
@@ -158,7 +158,7 @@ private fun PowerMeter(
                 Text(text = made, style = style, color = color)
                 Text(text = needed, style = style, color = color)
             }
-            PowerBar(PowerReading.of(budget.powerProduced, budget.powerDemand))
+            PowerBar(PowerReading.of(budget.powerFromAll, budget.powerDemand))
         }
     }
 }
@@ -171,7 +171,8 @@ private fun StockChips(
     onOpenSilo: () -> Unit
 ) {
     val body = state.body(bodyId)
-    val rates = remember(state) { BodyProductionStep.observedRatesPerSec(body, state) }
+    BatteryChip(state, body)
+    val rates = remember(state, bodyId) { BodyProductionStep.observedRatesPerSec(body, state) }
     for (resource in body.silo.known) {
         StockChip(
             resource = resource,

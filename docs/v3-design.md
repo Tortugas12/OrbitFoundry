@@ -30,15 +30,15 @@ The game never punishes. A poor setup runs slowly, nothing breaks, and being awa
 
 The buildings tell the same story on the way: Earth looks old and used, and each world after it cleaner and finer.
 
-## What exists now (Milestone 1, steps 1 and 2: Earth, up to the first landing)
+## What exists now (Milestone 1: Earth and the Moon)
 
 | Step | Content | State |
 |---|---|---|
 | 1 | New rules, new Earth, new screen | **Done** |
 | 2 | Living scene, thermometers, shuttles, projects, evolutions, first launch, satellite | **Done** |
-| 3 | The Moon: day and night, batteries, fusion, shipping | Next |
+| 3 | The Moon: day and night, batteries, fusion, shipping, the flight there | **Done**, to be played before Milestone 2 |
 
-Until step 3 is done the app ends on Earth, so it should not go out as a store release.
+The app ends on the Moon until Milestone 2, so it should not go out as a store release.
 
 ### Districts
 
@@ -82,6 +82,25 @@ moved or taken down, and there are no others.
   Turns are curves. A sorter stands only where three or four belts meet, with an open front if a belt comes out there.
 - `BeltTraffic.kt` sends goods as often as they are really made and used. In a big factory one picture stands for many.
 
+A resource gets some space by itself the first time something can make it or bring it (`StoragePlanner.withRoomFor`). It
+comes from space nobody needs, and from everyone only where there is too little of that. No goods are lost.
+
+### The Moon
+
+- **Night:** an hour of light, then an hour of dark (`Nights.kt`), in game time, so it goes on while the player is away.
+  Solar makes nothing in the dark. The factory slows down to its floor and nothing breaks.
+- **Several good answers:** Battery Banks, the two always sunny pads on Bright Ridge, versions that need little power, or
+  slow nights. `MoonTest` keeps them close to each other.
+- The Moon has its own silo and its own split. The first lander brings a small kit and a Solar Array (`Landing.kt`).
+- **Shipping** (`Shipping.kt`): each world asks for what it needs and can't make. The player picks what goes first and
+  what stays. Ships start by themselves from Launch Pads and need fuel.
+- **Fusion:** Helium-3 shipped home finishes the project. A Solar Array then converts into a Fusion Reactor and keeps its
+  level. It burns Helium-3, and still makes a little without.
+- **Helium-3 on Earth** (`Modernization.kt`): from level 11 on every upgrade there needs some, that of the silo too. The
+  first one rebuilds the building, and from then on it looks like its counterpart on the Moon. The sorters follow the silo.
+- Every change between two worlds is flown: a liftoff, the way through space, a landing. The first trip to a world is
+  longer and ends with a celebration. It can always be skipped.
+
 ### Ideas and projects
 
 `Projects.kt`. Doing things gives the crew ideas, an idea becomes a project, and a project takes 2 to 4 deliveries. It
@@ -93,7 +112,7 @@ takes shape on the horizon. Ideas that haven't come yet are silhouettes with a c
 | Engine test stand | The Spaceport and 400 Fuel | The first engine test |
 | Test rocket | The engine test | The first launch. It falls short half the time, and the next try always works |
 | Satellite | The test rocket | The Solar System |
-| Moon landing | The satellite and Hulls in stock | Step 3 |
+| Moon landing | The satellite and Hulls in stock | The Moon |
 
 Ideas follow from what the player has, so they can come late but can't be missed. They may come while the player is
 away. Deliveries, launches and choices are always the player's.
@@ -157,7 +176,7 @@ Factories leave enough stock in place to afford the next level of whatever makes
   device, everything stands still.
 - Touch: tap, drag, pinch. Mouse: click, right-click to upgrade, wheel to zoom, hover for names. Keyboard: Tab, arrows
   and Enter to pick, Space for Overdrive, C to catch the shuttle, Esc to step back.
-- Tabs: Factory, Solar System, Research, or keys 1 to 3. Each appears once there is something in it.
+- Tabs: one per world, then Solar System and Research, or keys 1 to 4. Each appears once there is something in it.
 
 ### Saves
 

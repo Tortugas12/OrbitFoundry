@@ -55,7 +55,7 @@ object BottleneckAdvisor {
         return when {
             budget.powerRatio < 1.0 && budget.powerRatio <= (hottest?.thermalRatio ?: 1.0) -> Problem.LowPower
             hottest != null -> Problem.Overheating(hottest.id)
-            Nights.isDark(body, state) && isSlowAtNight(body, calm) -> Problem.DarkNight
+            Nights.isDark(body, state) && Nights.slowsDown(body, calm) -> Problem.DarkNight
             else -> missingInput(body, calm) ?: storageTooSmall(body, calm)
         }
     }
@@ -65,11 +65,6 @@ object BottleneckAdvisor {
         state: GameState,
         bodyId: BodyId
     ): GameState = Nights.byDay(state.copy(overdrive = OverdriveState()), bodyId)
-
-    private fun isSlowAtNight(
-        body: BodyState,
-        state: GameState
-    ): Boolean = Nights.outlook(body, state)?.let { it.speed < 1.0 } == true
 
     private data class Fix(
         val action: SimInputEvent,
@@ -87,7 +82,7 @@ object BottleneckAdvisor {
         problem: Problem
     ): SimInputEvent? {
         val fixes =
-            candidates(body, state, problem).mapNotNull { action ->
+            candidates(body, state, problem).filter { Modernization.isWithinReach(state, it) }.mapNotNull { action ->
                 val gain = ActionPreview.of(state, body.id, action)?.let { improvement(it, problem) } ?: 0.0
                 if (gain <= MIN_IMPROVEMENT) {
                     null
@@ -112,10 +107,11 @@ object BottleneckAdvisor {
     ): List<SimInputEvent> =
         when (problem) {
             Problem.LowPower ->
-                addOrRaise(body, ModuleType.SOLAR_ARRAY, body.freePads(), swaps = true) + reactors(body, state)
+                addOrRaise(body, ModuleType.SOLAR_ARRAY, body.freePads(), swaps = true) + Fusion.waysToGrow(body, state)
             Problem.DarkNight ->
                 addOrRaise(body, ModuleType.BATTERY_BANK, body.freePads(), swaps = false) +
-                    addOrRaise(body, ModuleType.SOLAR_ARRAY, body.freePads(), swaps = false) + reactors(body, state)
+                    addOrRaise(body, ModuleType.SOLAR_ARRAY, body.freePads(), swaps = false) +
+                    Fusion.waysToGrow(body, state)
             is Problem.Overheating -> {
                 val here = Districts.padIndices(problem.district).toSet()
                 val cooler = addOrRaise(body, ModuleType.RADIATOR_FIN, body.pads.filter { it.index in here }, true)
@@ -129,16 +125,6 @@ object BottleneckAdvisor {
             }
             is Problem.StorageTooSmall -> roomier(body, state, problem.resource, problem.needed)
         }
-
-    private fun reactors(
-        body: BodyState,
-        state: GameState
-    ): List<SimInputEvent> {
-        val raises = body.pads.filter { it.activeType == ModuleType.FUSION_REACTOR }
-        val converts = body.pads.filter { it.activeType == ModuleType.SOLAR_ARRAY && TechId.FUSION in state.knowledge }
-        return raises.map { SimInputEvent.UpgradeModule(body.id, it.index) } +
-            converts.map { SimInputEvent.ConvertToFusion(body.id, it.index) }
-    }
 
     private fun roomier(
         body: BodyState,

@@ -48,6 +48,18 @@ class SaveFormatTest {
     }
 
     @Test
+    fun `a save from before the Moon loads with everything in place`() {
+        val now = Json.parseToJsonElement(SaveCodec.encode(state)).jsonObject
+        val bodies =
+            now.getValue("bodies").jsonObject.mapValues { (_, value) ->
+                val body = value.jsonObject
+                val silo = JsonObject(body.getValue("silo").jsonObject - "isModern")
+                JsonObject(body - setOf("landedAtSec", "charge", "requests") + ("silo" to silo))
+            }
+        assertEquals(state, SaveCodec.decode(JsonObject(now + ("bodies" to JsonObject(bodies))).toString()))
+    }
+
+    @Test
     fun `silos from before the common one are refunded and nothing is lost`() {
         val stock = mapOf(ResourceType.ORE to 48_000.0, ResourceType.ALLOYS to 70_000.0)
         val body =

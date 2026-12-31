@@ -18,7 +18,9 @@ import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.Density
+import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.DistrictId
+import com.orbitfoundry.sim.Districts
 import com.orbitfoundry.sim.EvolutionOption
 import com.orbitfoundry.sim.GoodsRoute
 import com.orbitfoundry.sim.ModuleType
@@ -44,12 +46,12 @@ data class BuildingView(
     /** 1 at full speed, 0 while it stands still. */
     val activity: Float,
     val sprite: ImageBitmap?,
-    /** Whether the moving parts are drawn. They fit the pictures of Earth only. */
-    val isAnimated: Boolean = true,
     val version: EvolutionOption? = null,
     /** Waits for the player to pick a version or a specialty. */
     val hasOpenChoice: Boolean = false,
-    val isRefitting: Boolean = false
+    val isRefitting: Boolean = false,
+    /** Raised with Helium-3, or built away from Earth. It looks the part. */
+    val isModern: Boolean = false
 )
 
 data class DistrictView(
@@ -69,6 +71,8 @@ data class SignTemperature(
 
 /** Worked out once per game step instead of once per frame. */
 data class SceneView(
+    val world: BodyId,
+    val light: SceneLight,
     /** Null marks an empty pad. */
     val buildings: List<BuildingView?>,
     val silo: BuildingView,
@@ -83,11 +87,21 @@ data class SceneView(
     /** While a building is being moved, every pad it can go to is lit. */
     val isMoving: Boolean = false,
     val site: ProjectSite? = null,
-    /** Null on a world without a day of its own. */
-    val light: DayLight? = null,
     /** The day and the time, for the sign in the sky. */
-    val dateText: String? = null
-)
+    val dateText: String? = null,
+    /** Cargo ships close enough to be seen. */
+    val ships: List<ShipView> = emptyList(),
+    /** The lander that the crew came with stays where it touched down. */
+    val hasLander: Boolean = false,
+    /** Off while the scene is only something to look at. */
+    val showsMarks: Boolean = true
+) {
+    /** The pads that the dark falls on. */
+    internal val shadyPads: Set<Int> by lazy {
+        val sunny = districts.filter { Districts.def(it.id).isAlwaysSunny }.flatMap { Districts.padIndices(it.id) }
+        buildings.indices.toSet() - sunny.toSet()
+    }
+}
 
 /** Values that change from frame to frame. */
 data class SceneMotion(
@@ -102,6 +116,7 @@ class SceneTools(
     val art: SceneArt?,
     val plan: BeltPlan,
     val traffic: BeltTraffic,
+    val ships: ShipTraffic,
     val text: SceneText,
     val tokens: OrbitColorTokens
 )
@@ -164,9 +179,13 @@ fun DrawScope.drawSceneLife(
 ) {
     val tokens = tools.tokens
     if (motion.launch != null) drawLaunch(motion.launch, layout, motion.clock.seconds, tokens)
+    if (view.hasLander) drawCamp(layout.site, flag = 1f, tint = Tone(view.light.tint))
     inLight(layout, view.light) { drawFactory(layout, view, motion, tools) }
-    view.light?.let { drawLamps(layout, view, it) }
+    drawSunnyPads(layout, view, motion, tools)
+    drawLamps(layout, view, view.light)
+    drawCargoShips(layout, view.world, tools.ships.all, motion.clock.seconds)
     drawBuildersAtWork(layout, motion.growth, tools.art)
+    if (!view.showsMarks) return
     // Last and in full light, so that they can always be read.
     drawMarks(layout, view, motion, tools)
     for (plot in layout.plots) drawSign(plot, view.districts.first { it.id == plot.id }, tools.text, tokens)
@@ -191,6 +210,18 @@ private fun DrawScope.drawFactory(
     drawSilo(layout, view, motion, tools)
     drawBelts(tools, isInFront = true) { drawSiloGates(layout, view, motion, tools) }
     drawPads(layout.plots - behind.toSet(), layout, view, motion, tools)
+}
+
+/** What stands in the sun while it is dark everywhere else. */
+private fun DrawScope.drawSunnyPads(
+    layout: SceneLayout,
+    view: SceneView,
+    motion: SceneMotion,
+    tools: SceneTools
+) {
+    if (view.light.night > 0f) {
+        drawPads(layout.plots.filter { Districts.def(it.id).isAlwaysSunny }, layout, view, motion, tools)
+    }
 }
 
 /** The levels, and what can be done with a building. */
@@ -372,18 +403,6 @@ private fun DrawScope.drawSignGauge(
     drawLine(tokens.onSurface, from, to, needle, StrokeCap.Round)
 }
 
-private fun DrawScope.drawPadlock(
-    center: Offset,
-    color: Color
-) {
-    val body = Size(9f, 7f)
-    drawRoundRect(color, center - Offset(body.width / 2f, 1f), body, CornerRadius(LINE))
-    val shackle = Size(5.6f, 7f)
-    val top = center - Offset(shackle.width / 2f, 5f)
-    val half = 180f
-    drawArc(color, half, half, useCenter = false, topLeft = top, size = shackle, style = Stroke(LINE))
-}
-
 private fun DrawScope.drawPad(
     index: Int,
     layout: SceneLayout,
@@ -413,7 +432,10 @@ private fun DrawScope.drawPad(
     val side = radius * SPRITE_SIDE * growth
     val frame = Rect(Offset(center.x - side / 2f, center.y + radius * SceneGeometry.DROP - side), Size(side, side))
     drawSprite(building.sprite, frame, growing.flash(), if (building.isRefitting) REFIT_ALPHA else 1f)
-    if (building.isAnimated && motion.clock.isMoving) drawWork(building, WorkMoment(index, motion.clock), frame)
+    if (motion.clock.isMoving) {
+        val moment = WorkMoment(index, motion.clock)
+        if (building.isModern) drawMoonWork(building, moment, frame) else drawWork(building, moment, frame)
+    }
     if (burst > 0f && burst < 1f) drawSparks(center, radius, burst, tokens)
 }
 

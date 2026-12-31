@@ -4,6 +4,8 @@ import android.view.KeyEvent
 import com.orbitfoundry.app.viewmodel.ActiveOverlay
 import com.orbitfoundry.app.viewmodel.GameTab
 import com.orbitfoundry.app.viewmodel.OrbitViewModel
+import com.orbitfoundry.app.viewmodel.TabEntry
+import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.Districts
 import com.orbitfoundry.sim.Overdrive
 import com.orbitfoundry.sim.SimInputEvent
@@ -13,27 +15,35 @@ internal fun handleGameShortcut(
     event: KeyEvent,
     viewModel: OrbitViewModel
 ): Boolean {
-    if (event.action != KeyEvent.ACTION_DOWN || event.repeatCount > 0) return false
     val state = viewModel.uiState.value
+    val isNew = event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0
+    // A trip has keys of its own.
+    if (!isNew || state.voyage != null) return false
     val overlayOpen = state.activeOverlay != ActiveOverlay.NONE
-    val canCatch = state.gameState.supply.flight != null && !overlayOpen
+    val canCatch = state.gameState.supply.flight != null && state.selectedBody == BodyId.EARTH && !overlayOpen
     return when {
         event.keyCode == KeyEvent.KEYCODE_ESCAPE -> stepBack(viewModel)
         event.keyCode == KeyEvent.KEYCODE_SPACE && !overlayOpen -> {
             pushSelectedDistrict(viewModel)
             true
         }
-        event.keyCode in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9 && !overlayOpen -> {
-            val tab = GameTab.available(state.gameState).getOrNull(event.keyCode - KeyEvent.KEYCODE_1)
-            tab?.let { viewModel.navigation.selectTab(it) }
-            tab != null
-        }
+        event.keyCode in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9 && !overlayOpen ->
+            openTab(event.keyCode - KeyEvent.KEYCODE_1, viewModel)
         event.keyCode == KeyEvent.KEYCODE_C && canCatch -> {
             viewModel.dispatch(SimInputEvent.CatchSupplyShuttle)
             true
         }
         else -> false
     }
+}
+
+private fun openTab(
+    place: Int,
+    viewModel: OrbitViewModel
+): Boolean {
+    val entry = TabEntry.available(viewModel.uiState.value.gameState).getOrNull(place) ?: return false
+    viewModel.navigation.selectEntry(entry)
+    return true
 }
 
 /** Overdrive for the district the player is looking at, or for the one that gets the most out of it. */

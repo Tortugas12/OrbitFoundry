@@ -164,11 +164,19 @@ class MoonTest {
                 "batteries" to harvest(3 to sun, 5 to sun, 4 to ModuleType.BATTERY_BANK),
                 "the ridge" to harvest(8 to sun),
                 "low power" to
-                    harvest(3 to sun, 4 to ModuleType.BATTERY_BANK, 5 to ModuleType.RADIATOR_FIN, version = EvolutionOption.FIRST)
+                    harvest(
+                        3 to sun,
+                        4 to ModuleType.BATTERY_BANK,
+                        5 to ModuleType.RADIATOR_FIN,
+                        version = EvolutionOption.FIRST
+                    )
             )
         val patient = harvest(3 to sun)
         assertTrue("$ways", ways.values.min() >= ways.values.max() * 0.75)
-        assertTrue("just waiting is slower but fine: $patient of $ways", patient in ways.values.min() * 0.5..ways.values.min())
+        assertTrue(
+            "just waiting is slower but fine: $patient of $ways",
+            patient in ways.values.min() * 0.5..ways.values.min()
+        )
     }
 
     @Test
@@ -179,8 +187,9 @@ class MoonTest {
         state = state.copy(simTimeSec = 4_000.0)
         var steps = 0
         while (steps < 40) {
-            val advice = BottleneckAdvisor.advise(state.body(BodyId.MOON), state) ?: break
-            if (advice.problem is Problem.MissingInput || advice.problem is Problem.StorageTooSmall) break
+            val advice =
+                BottleneckAdvisor.advise(state.body(BodyId.MOON), state)
+                    ?.takeIf { it.problem !is Problem.MissingInput && it.problem !is Problem.StorageTooSmall } ?: break
             val action = checkNotNull(advice.action) { "no way out of $advice" }
             val result = TestStates.send(state, action)
             assertNull("$action", TestStates.rejection(result))

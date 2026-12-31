@@ -44,6 +44,7 @@ internal class GameFeedback(
             is SimEmittedEvent.EvolutionChosen,
             is SimEmittedEvent.SiloUpgraded,
             is SimEmittedEvent.SiloVersionChosen,
+            is SimEmittedEvent.ConvertedToFusion,
             is SimEmittedEvent.ProjectDone -> playFeedback(SoundCue.UPGRADE, HapticCue.MILESTONE, settings)
             is SimEmittedEvent.ModuleDismantled -> playFeedback(SoundCue.DISMANTLE, HapticCue.TAP, settings)
             is SimEmittedEvent.OverdriveActivated,

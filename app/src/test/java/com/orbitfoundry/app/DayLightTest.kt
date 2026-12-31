@@ -38,9 +38,9 @@ class DayLightTest {
         assertNotNull(DayLight(12f).sun)
         assertNull(DayLight(0f).sun)
         assertTrue(aDay.filter { it.brightness > 0f }.all { it.sun != null })
-        assertTrue(aDay.filter { it.brightness < 1f }.all { it.moon != null })
+        assertTrue(aDay.filter { it.brightness < 1f }.all { it.neighbor != null })
         for (light in aDay) {
-            for (spot in listOfNotNull(light.sun, light.moon)) {
+            for (spot in listOfNotNull(light.sun, light.neighbor)) {
                 assertTrue("at ${light.hour}", spot.x in 0f..1f && spot.y in 0f..1f)
             }
         }
@@ -48,6 +48,6 @@ class DayLightTest {
 
     @Test
     fun `the Moon can be seen when a new game begins`() {
-        assertNotNull(DayLight(8f).moon)
+        assertNotNull(DayLight(8f).neighbor)
     }
 }

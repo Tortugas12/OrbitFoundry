@@ -59,7 +59,13 @@ class CasualPlayer(
         best = now.indices.map { maxOf(now[it], best[it]) }
         val events =
             state.body(BodyId.MOON).let { moon ->
-                if (moon.unlocked) moon.openDistricts.map { it.name } + moon.builtPads().map { "MOON_${it.activeType}" } else emptyList()
+                if (moon.unlocked) {
+                    moon.openDistricts.map {
+                        it.name
+                    } + moon.builtPads().map { "MOON_${it.activeType}" }
+                } else {
+                    emptyList()
+                }
             } + earth.openDistricts.map { it.name } +
                 earth.builtPads().mapNotNull { it.activeType?.name } +
                 Catalog.milestoneLevels.filter { top >= it }.map { "LEVEL_$it" } +

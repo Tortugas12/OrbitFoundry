@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.orbitfoundry.app.R
 import com.orbitfoundry.app.viewmodel.GameTab
+import com.orbitfoundry.app.viewmodel.TabEntry
 import com.orbitfoundry.sim.ActionProcessor
 import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.GameState
@@ -46,10 +47,10 @@ internal fun GameTabs(
     state: GameState,
     bodyId: BodyId,
     selected: GameTab,
-    onSelect: (GameTab) -> Unit,
+    onSelect: (TabEntry) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val tabs = GameTab.available(state)
+    val tabs = TabEntry.available(state)
     if (tabs.size < 2) return
     val tokens = LocalOrbitColors.current
     val shape = RoundedCornerShape(10.dp)
@@ -58,19 +59,19 @@ internal fun GameTabs(
         horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        for (tab in tabs) {
-            val isSelected = tab == selected
-            val name = stringResource(tabNameRes(tab, bodyId))
-            val hasNews = tab == GameTab.RESEARCH && isProjectWaiting(state)
+        for (entry in tabs) {
+            val isSelected = entry.tab == selected && (entry.world == null || entry.world == bodyId)
+            val name = stringResource(tabNameRes(entry))
+            val hasNews = entry.tab == GameTab.RESEARCH && isProjectWaiting(state)
             val description = if (hasNews) stringResource(R.string.tab_with_news, name) else name
             Box(
                 modifier =
                     Modifier
                         .heightIn(min = 40.dp)
-                        .testTag(OrbitTestTags.tab(tab.name))
+                        .testTag(OrbitTestTags.tab(entry))
                         .clip(shape)
                         .background(if (isSelected) tokens.surfaceElevated else tokens.surface)
-                        .selectable(selected = isSelected, role = Role.Tab) { onSelect(tab) }
+                        .selectable(selected = isSelected, role = Role.Tab) { onSelect(entry) }
                         .semantics { contentDescription = description }
                         .padding(horizontal = 11.dp),
                 contentAlignment = Alignment.Center

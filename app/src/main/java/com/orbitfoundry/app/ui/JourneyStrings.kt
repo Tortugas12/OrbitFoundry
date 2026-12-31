@@ -3,6 +3,7 @@ package com.orbitfoundry.app.ui
 import androidx.annotation.StringRes
 import com.orbitfoundry.app.R
 import com.orbitfoundry.app.viewmodel.GameTab
+import com.orbitfoundry.app.viewmodel.TabEntry
 import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.CrewLine
 import com.orbitfoundry.sim.CrewMember
@@ -18,14 +19,19 @@ internal fun worldNameRes(id: BodyId): Int =
         BodyId.MOON -> R.string.world_moon
     }
 
-/** The factory's tab is called after the world it stands on. */
+/** The world's name as it stands in a sentence. */
 @StringRes
-internal fun tabNameRes(
-    tab: GameTab,
-    world: BodyId
-): Int =
-    when (tab) {
-        GameTab.FACTORY -> worldNameRes(world)
+internal fun worldInTextRes(id: BodyId): Int =
+    when (id) {
+        BodyId.EARTH -> R.string.world_earth_in_text
+        BodyId.MOON -> R.string.world_moon_in_text
+    }
+
+/** A factory's tab is called after the world it stands on. */
+@StringRes
+internal fun tabNameRes(entry: TabEntry): Int =
+    when (entry.tab) {
+        GameTab.FACTORY -> worldNameRes(entry.world ?: BodyId.EARTH)
         GameTab.SOLAR_SYSTEM -> R.string.tab_solar_system
         GameTab.RESEARCH -> R.string.tab_research
     }
@@ -38,6 +44,7 @@ internal fun projectNameRes(id: ProjectId): Int =
         ProjectId.TEST_ROCKET -> R.string.project_test_rocket
         ProjectId.SATELLITE -> R.string.project_satellite
         ProjectId.MOON_LANDING -> R.string.project_moon_landing
+        ProjectId.FUSION -> R.string.project_fusion
     }
 
 @StringRes
@@ -48,6 +55,7 @@ internal fun projectDescRes(id: ProjectId): Int =
         ProjectId.TEST_ROCKET -> R.string.project_test_rocket_desc
         ProjectId.SATELLITE -> R.string.project_satellite_desc
         ProjectId.MOON_LANDING -> R.string.project_moon_landing_desc
+        ProjectId.FUSION -> R.string.project_fusion_desc
     }
 
 @StringRes
@@ -58,6 +66,7 @@ internal fun projectRewardRes(id: ProjectId): Int =
         ProjectId.TEST_ROCKET -> R.string.project_test_rocket_reward
         ProjectId.SATELLITE -> R.string.project_satellite_reward
         ProjectId.MOON_LANDING -> R.string.project_moon_landing_reward
+        ProjectId.FUSION -> R.string.project_fusion_reward
     }
 
 @StringRes
@@ -68,6 +77,7 @@ internal fun projectClueRes(id: ProjectId): Int =
         ProjectId.TEST_ROCKET -> R.string.project_test_rocket_clue
         ProjectId.SATELLITE -> R.string.project_satellite_clue
         ProjectId.MOON_LANDING -> R.string.project_moon_landing_clue
+        ProjectId.FUSION -> R.string.project_fusion_clue
     }
 
 @StringRes
@@ -98,7 +108,13 @@ private val crewLines: Map<CrewLine, Int> =
         CrewLine.ROCKET_DONE to R.string.crew_line_rocket_done,
         CrewLine.SATELLITE_DONE to R.string.crew_line_satellite_done,
         CrewLine.MOON_IDEA to R.string.crew_line_moon_idea,
-        CrewLine.MOON_DONE to R.string.crew_line_moon_done
+        CrewLine.MOON_DONE to R.string.crew_line_moon_done,
+        CrewLine.FIRST_NIGHT to R.string.crew_line_first_night,
+        CrewLine.FIRST_HELIUM to R.string.crew_line_first_helium,
+        CrewLine.FIRST_CARGO to R.string.crew_line_first_cargo,
+        CrewLine.FUSION_IDEA to R.string.crew_line_fusion_idea,
+        CrewLine.FUSION_DONE to R.string.crew_line_fusion_done,
+        CrewLine.FIRST_MODERN to R.string.crew_line_first_modern
     )
 
 @StringRes
@@ -180,6 +196,46 @@ private val evolutionTexts: Map<Pair<ModuleType, EvolutionTier>, List<EvolutionT
             listOf(
                 EvolutionText(R.string.evo_focused, R.string.evo_focused_desc),
                 EvolutionText(R.string.evo_heat_pipe, R.string.evo_heat_pipe_desc)
+            ),
+        (ModuleType.LAUNCH_PAD to EvolutionTier.VERSION) to
+            listOf(
+                EvolutionText(R.string.evo_rocket_pad, R.string.evo_rocket_pad_desc),
+                EvolutionText(R.string.evo_rail_launcher, R.string.evo_rail_launcher_desc)
+            ),
+        (ModuleType.LAUNCH_PAD to EvolutionTier.SPECIALTY) to
+            listOf(
+                EvolutionText(R.string.evo_heavy_lifter, R.string.evo_heavy_lifter_desc),
+                EvolutionText(R.string.evo_express, R.string.evo_express_desc)
+            ),
+        (ModuleType.HELIUM3_HARVESTER to EvolutionTier.VERSION) to
+            listOf(
+                EvolutionText(R.string.evo_sun_baker, R.string.evo_sun_baker_desc),
+                EvolutionText(R.string.evo_magnetic_sieve, R.string.evo_magnetic_sieve_desc)
+            ),
+        (ModuleType.HELIUM3_HARVESTER to EvolutionTier.SPECIALTY) to
+            listOf(
+                EvolutionText(R.string.evo_deep_plow, R.string.evo_deep_plow_desc),
+                EvolutionText(R.string.evo_dust_sorter, R.string.evo_dust_sorter_desc)
+            ),
+        (ModuleType.BATTERY_BANK to EvolutionTier.VERSION) to
+            listOf(
+                EvolutionText(R.string.evo_molten_salt, R.string.evo_molten_salt_desc),
+                EvolutionText(R.string.evo_flywheels, R.string.evo_flywheels_desc)
+            ),
+        (ModuleType.BATTERY_BANK to EvolutionTier.SPECIALTY) to
+            listOf(
+                EvolutionText(R.string.evo_big_bank, R.string.evo_big_bank_desc),
+                EvolutionText(R.string.evo_trickle_cells, R.string.evo_trickle_cells_desc)
+            ),
+        (ModuleType.FUSION_REACTOR to EvolutionTier.VERSION) to
+            listOf(
+                EvolutionText(R.string.evo_hot_core, R.string.evo_hot_core_desc),
+                EvolutionText(R.string.evo_wide_ring, R.string.evo_wide_ring_desc)
+            ),
+        (ModuleType.FUSION_REACTOR to EvolutionTier.SPECIALTY) to
+            listOf(
+                EvolutionText(R.string.evo_baseload, R.string.evo_baseload_desc),
+                EvolutionText(R.string.evo_reserve, R.string.evo_reserve_desc)
             )
     )
 

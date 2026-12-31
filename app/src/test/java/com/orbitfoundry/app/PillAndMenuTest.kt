@@ -20,6 +20,7 @@ import com.orbitfoundry.sim.SiloInputEvent
 import com.orbitfoundry.sim.SimInputEvent
 import com.orbitfoundry.sim.SimulationEngine
 import com.orbitfoundry.sim.StatusHealth
+import com.orbitfoundry.ui.scene.BuildingPictures
 import com.orbitfoundry.ui.scene.SceneView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -115,7 +116,11 @@ class PillAndMenuTest {
                 SimInputEvent.OpenDistrict(DistrictId.EARTH_FOUNDRY_ROW),
                 build(0, ModuleType.SOLAR_ARRAY),
                 build(1, ModuleType.SOLAR_ARRAY),
-                build(5, ModuleType.COMPONENT_FAB)
+                build(5, ModuleType.COMPONENT_FAB),
+                SiloInputEvent.AssignSpace(
+                    BodyId.EARTH,
+                    mapOf(ResourceType.ORE to 0.5, ResourceType.ALLOYS to 0.5, ResourceType.COMPONENTS to 0.0)
+                )
             )
         val topic = PillLogic.topic(built, BodyId.EARTH)
         assertEquals(Problem.NoSpace(ResourceType.COMPONENTS), (topic as PillTopic.Fix).advice.problem)
@@ -154,6 +159,20 @@ class PillAndMenuTest {
 
     private fun scene(state: GameState): SceneView {
         val temperatures = names.mapValues { "${it.value} degrees" }
-        return buildSceneView(OrbitUiState(gameState = state), names, temperatures, emptyMap())
+        return buildSceneView(OrbitUiState(gameState = state), names, temperatures, BuildingPictures())
+    }
+
+    @Test
+    fun onlyWhatWasRaisedWithHeliumLooksModernOnEarth() {
+        val start = stocked(5_000.0).act(build(1, ModuleType.ORE_EXTRACTOR), build(2, ModuleType.ALLOY_SMELTER))
+        val earth = start.body(BodyId.EARTH)
+        val pads = earth.pads.map { if (it.index == 1) it.copy(level = 10) else it }
+        val rich = ResourceType.entries.associateWith { 1e6 }
+        val ready = start.withBody(earth.copy(pads = pads, stockpiles = rich))
+        assertFalse(checkNotNull(scene(ready).buildings[1]).isModern)
+        val raised = scene(ready.act(SimInputEvent.UpgradeModule(BodyId.EARTH, 1)))
+        assertTrue(checkNotNull(raised.buildings[1]).isModern)
+        assertFalse(checkNotNull(raised.buildings[2]).isModern)
+        assertFalse(raised.silo.isModern)
     }
 }

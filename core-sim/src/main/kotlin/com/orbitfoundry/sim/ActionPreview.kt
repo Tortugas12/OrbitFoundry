@@ -100,7 +100,7 @@ object ActionPreview {
             places.maxOfOrNull { gain(state, bodyId, type, home, SimInputEvent.BuildModule(bodyId, it.index, type)) }
         val raise = gain(state, bodyId, type, home, SimInputEvent.UpgradeModule(bodyId, padIndex))
         // Every level costs the same mix of goods, so the price ratio is a plain number.
-        val raisePrice = Catalog.moduleCostForLevel(type, pad.level + 1).values.sum()
+        val raisePrice = Modernization.costForLevel(type, pad.level + 1, bodyId).values.sum()
         val newPrice = Catalog.moduleCostForLevel(type, 1).values.sum()
         return when {
             best == null -> null

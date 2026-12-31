@@ -24,6 +24,10 @@ object Landing {
                 silo = CommonSilo.start.copy(shares = CommonSilo.evenShares(starterKit.keys)),
                 landedAtSec = state.simTimeSec
             )
-        return state.withBody(settled).copy(knowledge = state.knowledge + TechId.ROCKETRY)
+        return makeRoomAtHome(state.withBody(settled)).copy(knowledge = state.knowledge + TechId.ROCKETRY)
     }
+
+    /** From now on Earth can use what the Moon has. */
+    private fun makeRoomAtHome(state: GameState): GameState =
+        state.withBody(StoragePlanner.withRoomFor(state.body(BodyId.EARTH), state, listOf(ResourceType.HELIUM3)))
 }

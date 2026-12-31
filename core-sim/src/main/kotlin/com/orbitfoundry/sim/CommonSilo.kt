@@ -13,7 +13,9 @@ data class SiloState(
     val version: EvolutionOption? = null,
     val refitSec: Double = 0.0,
     /** Which part of the space each resource has. What is not in here has not been unlocked yet. */
-    val shares: Map<ResourceType, Double> = emptyMap()
+    val shares: Map<ResourceType, Double> = emptyMap(),
+    /** Has been raised with Helium-3, see [Modernization]. */
+    val isModern: Boolean = false
 ) {
     val isRefitting: Boolean
         get() = refitSec > 0.0
@@ -25,9 +27,9 @@ data class SiloState(
 /** Space is split between the resources as the player likes. It never costs anything, but less space holds less. */
 object CommonSilo {
     const val START_CAPACITY = 100_000.0
-    private const val CAPACITY_GROWTH = 1.3
-    private const val CAPACITY_STEP = 10_000.0
-    private const val SHARE_TOLERANCE = 1e-6
+    internal const val CAPACITY_GROWTH = 1.3
+    internal const val CAPACITY_STEP = 10_000.0
+    internal const val SHARE_TOLERANCE = 1e-6
 
     /** What every resource had to itself before there was a common silo. */
     private const val OLD_SPACE = 50_000.0
@@ -72,20 +74,21 @@ object CommonSilo {
     ): Boolean = !silo.isRefitting && silo.version?.let { versions.getValue(it).perk } == perk
 
     /**
-     * A resource a new building makes gets a place without any space, and so does one that has to come from another
-     * world. The player decides who makes room.
+     * What a building of the kind [type] needs space for on [body]: what nobody made before, and what has to come from
+     * elsewhere. A resource that someone already makes keeps the space that the player gave it, even if that is none.
      */
-    fun withGoodsOf(
-        silo: SiloState,
+    fun newGoodsOf(
+        body: BodyState,
         type: ModuleType
-    ): SiloState {
+    ): Set<ResourceType> {
         val brought =
             when (type) {
                 ModuleType.LAUNCH_PAD -> setOf(ResourceType.FUEL)
                 ModuleType.FUSION_REACTOR -> setOf(ResourceType.HELIUM3)
                 else -> emptySet()
             }
-        return withPlacesFor(silo, Catalog.moduleDef(type).outputsPerSec.keys + brought)
+        val made = body.builtPads().flatMap { Evolutions.workingDef(it)?.outputsPerSec?.keys.orEmpty() }
+        return (Catalog.moduleDef(type).outputsPerSec.keys - made.toSet()) + brought.filter { it !in body.silo.shares }
     }
 
     fun withPlacesFor(
@@ -127,12 +130,6 @@ object CommonSilo {
     fun isValid(silo: SiloState): Boolean =
         silo.level in 1..Catalog.MAX_LEVEL && silo.refitSec in 0.0..Evolutions.REFIT_SEC && isValidSplit(silo.shares)
 
-    private fun plainCapacity(level: Int): Double {
-        val exact = START_CAPACITY * CAPACITY_GROWTH.pow(level.coerceAtLeast(1) - 1)
-        // Rounded up to numbers that are easy to split.
-        return ceil(exact / CAPACITY_STEP - SHARE_TOLERANCE) * CAPACITY_STEP
-    }
-
     /** All of the space always belongs to someone. */
     internal fun isValidSplit(shares: Map<ResourceType, Double>): Boolean =
         shares.values.all { it in 0.0..1.0 } && abs(shares.values.sum() - 1.0) <= SHARE_TOLERANCE
@@ -147,4 +144,10 @@ object CommonSilo {
             else -> silo.copy(shares = silo.shares.mapValues { (_, share) -> share / used })
         }
     }
+}
+
+private fun plainCapacity(level: Int): Double {
+    val exact = CommonSilo.START_CAPACITY * CommonSilo.CAPACITY_GROWTH.pow(level.coerceAtLeast(1) - 1)
+    // Rounded up to numbers that are easy to split.
+    return ceil(exact / CommonSilo.CAPACITY_STEP - CommonSilo.SHARE_TOLERANCE) * CommonSilo.CAPACITY_STEP
 }

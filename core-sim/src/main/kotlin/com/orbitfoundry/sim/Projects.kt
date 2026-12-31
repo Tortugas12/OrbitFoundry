@@ -163,7 +163,8 @@ object Projects {
         return fresh.fold(known) { current, id ->
             val body = current.body(def(id).district.bodyId)
             val goods = def(id).deliveries.flatMap { it.keys }.distinct()
-            current.withBody(body.copy(silo = CommonSilo.withPlacesFor(body.silo, goods)))
+            val new = goods.filter { it !in body.silo.shares }
+            current.withBody(StoragePlanner.withRoomFor(body, current, new))
         }
     }
 

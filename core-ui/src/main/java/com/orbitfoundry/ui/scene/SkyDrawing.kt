@@ -14,35 +14,36 @@ import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.DeterministicRng
 import com.orbitfoundry.ui.canvas.drawProceduralBody
 import com.orbitfoundry.ui.theme.DeepSpaceIndigoTokens
-import com.orbitfoundry.ui.theme.OrbitColorTokens
 
 private const val STAR_SEED = 40127L
 private const val STARS = 40
 private const val MOON_BY_DAY = 0.35f
 private const val GLOW_IN_SKY = 0.8f
-private val neighborSpot = Offset(0.86f, 0.30f)
+private const val SUN_WITHOUT_AIR = 0.62f
 private val dayTop = Color(0xFF4C9FD8)
 private val dayLow = Color(0xFFB4E3F0)
 private val nightTop = Color(0xFF070B1F)
 private val nightLow = Color(0xFF24335F)
 private val glowTop = Color(0xFF5B5794)
 private val glowLow = Color(0xFFF59A62)
+private val airlessTop = Color(0xFF04060F)
 private val airlessLow = Color(0xFF2A3350)
+private val airlessNight = Color(0xFF111833)
 private val highSun = Color(0xFFFFF3C4)
 private val lowSun = Color(0xFFFFB169)
 
-/** The sky with what stands in it. [light] is null on a world without a day of its own. */
+/** The sky with what stands in it. */
 fun DrawScope.drawSceneSky(
     layout: SceneLayout,
-    light: DayLight?,
-    tokens: OrbitColorTokens
+    light: SceneLight
 ) {
     val sky = Size(layout.size.width, layout.horizonY + 1f)
     val radius = layout.horizonY * 0.15f
-    if (light == null) {
-        fillSky(sky, tokens.background, Tone(tokens, null).of(airlessLow))
+    if (!light.hasAir) {
+        fillSky(sky, airlessTop, lerp(airlessNight, airlessLow, light.brightness))
         drawStars(sky, strength = 1f)
-        drawProceduralBody(BodyId.EARTH, sky.at(neighborSpot), radius, unlocked = true, tokens = tokens)
+        light.sun?.let { drawSun(sky.at(it), radius * SUN_WITHOUT_AIR, light) }
+        light.neighbor?.let { drawNeighbor(light.neighborWorld, sky.at(it), radius, strength = 1f) }
         return
     }
     val glow = light.glow * GLOW_IN_SKY
@@ -53,7 +54,9 @@ fun DrawScope.drawSceneSky(
     )
     drawStars(sky, light.night)
     light.sun?.let { drawSun(sky.at(it), radius, light) }
-    light.moon?.let { drawMoon(sky.at(it), radius, light) }
+    // Pale by day, bright at night.
+    val strength = MOON_BY_DAY + (1f - MOON_BY_DAY) * light.night
+    light.neighbor?.let { drawNeighbor(light.neighborWorld, sky.at(it), radius, strength) }
 }
 
 private fun Size.at(share: Offset) = Offset(share.x * width, share.y * height)
@@ -67,7 +70,7 @@ private fun DrawScope.fillSky(
 private fun DrawScope.drawSun(
     center: Offset,
     radius: Float,
-    light: DayLight
+    light: SceneLight
 ) {
     val color = lerp(highSun, lowSun, light.glow)
     val halo = radius * 3.4f
@@ -78,16 +81,16 @@ private fun DrawScope.drawSun(
     drawCircle(color, disc, center)
 }
 
-/** Pale by day, bright at night. */
-private fun DrawScope.drawMoon(
+private fun DrawScope.drawNeighbor(
+    world: BodyId,
     center: Offset,
     radius: Float,
-    light: DayLight
+    strength: Float
 ) {
-    val paint = Paint().apply { alpha = MOON_BY_DAY + (1f - MOON_BY_DAY) * light.night }
+    val paint = Paint().apply { alpha = strength }
     drawIntoCanvas { canvas ->
         canvas.withSaveLayer(Rect(center, radius * 2f), paint) {
-            drawProceduralBody(BodyId.MOON, center, radius, unlocked = true, tokens = DeepSpaceIndigoTokens)
+            drawProceduralBody(world, center, radius, unlocked = true, tokens = DeepSpaceIndigoTokens)
         }
     }
 }

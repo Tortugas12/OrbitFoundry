@@ -74,7 +74,7 @@ internal object PillLogic {
         return if (advice != null && (advice.affordable || advice.problem is Problem.NoSpace)) {
             PillTopic.Fix(advice)
         } else {
-            GoalTracker.current(state)?.let { PillTopic.Next(it) }
+            GoalTracker.current(state, bodyId)?.let { PillTopic.Next(it) }
         }
     }
 
@@ -112,6 +112,7 @@ internal object PillLogic {
             is SimInputEvent.UpgradeModule -> action.padIndex
             is SimInputEvent.SwapModule -> action.padIndex
             is SimInputEvent.MoveModule -> action.fromPad
+            is SimInputEvent.ConvertToFusion -> action.padIndex
             else -> null
         }
 
@@ -196,6 +197,7 @@ private fun badgeFor(problem: Problem): StatusHealth =
 private fun problemText(problem: Problem): String =
     when (problem) {
         Problem.LowPower -> stringResource(R.string.problem_low_power)
+        Problem.DarkNight -> stringResource(R.string.problem_dark)
         is Problem.Overheating ->
             stringResource(R.string.problem_heat, stringResource(districtNameRes(problem.district)))
         is Problem.MissingInput ->
@@ -236,6 +238,7 @@ private fun actionText(
             val place = district?.let { stringResource(districtNameRes(it)) }.orEmpty()
             stringResource(R.string.advice_move, nameAt(body, action.fromPad), place)
         }
+        is SimInputEvent.ConvertToFusion -> stringResource(R.string.advice_convert)
         is SiloInputEvent.Upgrade -> stringResource(R.string.advice_upgrade, stringResource(R.string.silo_name))
         is SiloInputEvent.AssignSpace -> stringResource(R.string.advice_space)
         else -> ""

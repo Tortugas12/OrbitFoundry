@@ -25,6 +25,7 @@ import com.orbitfoundry.sim.Catalog
 import com.orbitfoundry.sim.CommonSilo
 import com.orbitfoundry.sim.EvolutionOption
 import com.orbitfoundry.sim.GameState
+import com.orbitfoundry.sim.Modernization
 import com.orbitfoundry.sim.NumberFormatter
 import com.orbitfoundry.sim.SiloInputEvent
 import com.orbitfoundry.sim.SiloState
@@ -126,5 +127,6 @@ private fun SiloUpgrade(
             tag = OrbitTestTags.UPGRADE_BTN,
             onClick = { onAction(action) }
         )
+        HeliumNote(state, action, isModern = Modernization.isModern(body))
     }
 }

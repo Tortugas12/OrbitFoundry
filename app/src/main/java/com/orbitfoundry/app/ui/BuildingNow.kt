@@ -27,6 +27,8 @@ import com.orbitfoundry.sim.SettingsState
 import com.orbitfoundry.sim.ThrottleCalculator
 import com.orbitfoundry.ui.theme.LocalOrbitColors
 
+private const val SECONDS_PER_HOUR = 3_600.0
+
 /**
  * What a building makes, what it uses and what it does to the temperature. With an action on offer also what that would
  * turn each of them into. [onlyChanges] leaves out what stays as it is.
@@ -45,6 +47,8 @@ internal fun BuildingStats(
             power(R.string.now_makes, now.powerMade, after.powerMade, mode, moreIsBetter = true) +
             amounts(R.string.now_uses, now.used, after.used, mode, moreIsBetter = false) +
             power(R.string.now_uses, now.powerUsed, after.powerUsed, mode, moreIsBetter = false) +
+            energy(now.storage, after.storage, mode) +
+            cargo(now.cargo, after.cargo, mode) +
             heat(now.temperature, after.temperature, settings)
     val shown = if (onlyChanges) lines.filter { it.isChange } else lines
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -56,12 +60,50 @@ internal fun BuildingStats(
 @Composable
 internal fun SpeedChanges(effect: ActionEffect) {
     val planet = stringResource(R.string.now_planet_speed)
+    val night =
+        effect.night?.let {
+            speed(stringResource(R.string.night_speed), Change(it.before.speed, it.after.speed))
+        }
     val lines =
-        listOf(speed(planet, effect.power)) +
+        listOfNotNull(speed(planet, effect.power), night) +
             effect.heat.map { (district, change) ->
                 speed(stringResource(R.string.now_district_speed, stringResource(districtNameRes(district))), change)
             }
     for (line in lines) if (line.isChange) StatRow(line)
+}
+
+/** What a battery holds. */
+@Composable
+private fun energy(
+    before: Double,
+    after: Double,
+    mode: NumberFormatMode
+): List<StatLine> {
+    if (before <= 0.0 && after <= 0.0) return emptyList()
+    val label = stringResource(R.string.now_stores)
+    return listOf(
+        StatLine(label, energyText(before, mode), energyText(after, mode), after > before, symbol = Symbol.POWER)
+    )
+}
+
+/** Power that lasts for an hour. */
+@Composable
+internal fun energyText(
+    stored: Double,
+    mode: NumberFormatMode
+): String = stringResource(R.string.energy, NumberFormatter.formatPowerTotal(stored / SECONDS_PER_HOUR, mode))
+
+@Composable
+private fun cargo(
+    before: Double,
+    after: Double,
+    mode: NumberFormatMode
+): List<StatLine> {
+    if (before <= 0.0 && after <= 0.0) return emptyList()
+    val label = stringResource(R.string.now_carries)
+    return listOf(
+        StatLine(label, NumberFormatter.format(before, mode), NumberFormatter.format(after, mode), after > before)
+    )
 }
 
 private enum class Symbol {

@@ -39,7 +39,8 @@ enum class CrewLine(val speaker: CrewMember) {
     FIRST_HELIUM(CrewMember.DOT),
     FIRST_CARGO(CrewMember.JUNO),
     FUSION_IDEA(CrewMember.ELLIS),
-    FUSION_DONE(CrewMember.DOT)
+    FUSION_DONE(CrewMember.DOT),
+    FIRST_MODERN(CrewMember.DOT)
 }
 
 /** Which lines have been said, oldest first, so they can be read again. */
@@ -75,18 +76,16 @@ object Crew {
             CrewLine.FIRST_HEAT -> ThrottleCalculator.computeBodyBudget(earth, state).hotDistricts.isNotEmpty()
             CrewLine.LOW_POWER -> ThrottleCalculator.computeBodyBudget(earth, state).powerRatio < 1.0
             CrewLine.FIRST_CHOICE -> earth.pads.any { Evolutions.openChoice(state, it) != null }
-            CrewLine.FIRST_NIGHT -> Nights.hasSeenDark(state.body(BodyId.MOON), state)
-            CrewLine.FIRST_HELIUM -> state.body(BodyId.MOON).stock(ResourceType.HELIUM3) >= 1.0
-            CrewLine.FIRST_CARGO -> state.nextShuttleSeq > 1L
-            else -> isProjectLineDue(state.journey, line)
+            else -> isProjectLineDue(state, line)
         }
     }
 
     private fun isProjectLineDue(
-        journey: JourneyState,
+        state: GameState,
         line: CrewLine
-    ): Boolean =
-        when (line) {
+    ): Boolean {
+        val journey = state.journey
+        return when (line) {
             CrewLine.DRILLING_IDEA -> journey.isKnown(ProjectId.BETTER_DRILLING)
             CrewLine.DRILLING_DONE -> journey.isDone(ProjectId.BETTER_DRILLING)
             CrewLine.ENGINE_IDEA -> journey.isKnown(ProjectId.ENGINE_TEST_STAND)
@@ -95,10 +94,29 @@ object Crew {
             CrewLine.ROCKET_SHORT -> (journey.projects[ProjectId.TEST_ROCKET]?.shortFlights ?: 0) > 0
             CrewLine.ROCKET_DONE -> journey.isDone(ProjectId.TEST_ROCKET)
             CrewLine.SATELLITE_DONE -> journey.isDone(ProjectId.SATELLITE)
+            else -> isMoonLineDue(state, line)
+        }
+    }
+
+    private fun isMoonLineDue(
+        state: GameState,
+        line: CrewLine
+    ): Boolean {
+        val journey = state.journey
+        return when (line) {
+            CrewLine.FIRST_NIGHT -> Nights.hasSeenDark(state.body(BodyId.MOON), state)
+            CrewLine.FIRST_HELIUM -> state.body(BodyId.MOON).stock(ResourceType.HELIUM3) >= 1.0
+            CrewLine.FIRST_CARGO -> state.nextShuttleSeq > 1L
+            CrewLine.FIRST_MODERN -> hasModern(state.body(BodyId.EARTH))
+
             CrewLine.MOON_IDEA -> journey.isKnown(ProjectId.MOON_LANDING)
             CrewLine.MOON_DONE -> journey.isDone(ProjectId.MOON_LANDING)
             CrewLine.FUSION_IDEA -> journey.isKnown(ProjectId.FUSION)
             CrewLine.FUSION_DONE -> journey.isDone(ProjectId.FUSION)
             else -> false
         }
+    }
+
+    private fun hasModern(body: BodyState): Boolean =
+        Modernization.isModern(body) || body.pads.any { Modernization.isModern(it, body.id) }
 }

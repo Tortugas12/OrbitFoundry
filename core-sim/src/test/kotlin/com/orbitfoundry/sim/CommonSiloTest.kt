@@ -36,18 +36,45 @@ class CommonSiloTest {
         assertEquals(50_000.0, space(body, alloys), delta)
     }
 
-    @Test
-    fun `a new product gets a place but no space, and nobody else loses any`() {
-        val body = factory(CommonSilo.start, mapOf(alloys to 5_000.0))
+    private fun afterFab(stock: Map<ResourceType, Double>): BodyState {
         val build = SimInputEvent.BuildModule(BodyId.EARTH, 5, ModuleType.COMPONENT_FAB)
-        val built = earth(TestStates.send(TestStates.stateWith(body), build).state)
-        assertEquals(0.0, built.silo.shares.getValue(components), delta)
-        assertEquals(50_000.0, space(built, ore), delta)
+        return earth(TestStates.send(TestStates.stateWith(factory(CommonSilo.start, stock)), build).state)
+    }
+
+    @Test
+    fun `a new product gets space that nobody needs, and is made right away`() {
+        val built = afterFab(mapOf(alloys to 5_000.0))
+        assertTrue(space(built, components) >= 100_000.0 / 6 - 1.0)
+        assertTrue(CommonSilo.isValid(built.silo))
+        val powered = built.pads.map { if (it.index == 0) Pad(0, ModuleType.SOLAR_ARRAY, level = 5) else it }
+        val later = SimulationEngine.step(TestStates.stateWith(built.copy(pads = powered)), 60.0).state
+        assertTrue(earth(later).stock(components) > 0.0)
+    }
+
+    @Test
+    fun `a new product gets space in a full silo too, and no goods are lost`() {
+        val cost = Catalog.moduleCostForLevel(ModuleType.COMPONENT_FAB, 1)
+        val built = afterFab(mapOf(ore to 50_000.0, alloys to 50_000.0))
+        assertTrue(space(built, components) >= 5_000.0 - delta)
+        assertTrue(CommonSilo.isValid(built.silo))
+        val later = earth(SimulationEngine.step(TestStates.stateWith(built), 60.0).state)
+        for (resource in listOf(ore, alloys)) {
+            assertEquals(50_000.0 - (cost[resource] ?: 0.0), built.stock(resource), delta)
+            assertTrue(later.stock(resource) >= built.stock(resource) - 1_000.0)
+        }
+    }
+
+    @Test
+    fun `a second factory leaves the space as the player set it`() {
+        val silo = SiloState(level = 1, shares = mapOf(ore to 0.5, alloys to 0.5, components to 0.0))
+        val body = factory(silo, mapOf(alloys to 5_000.0), 4 to ModuleType.COMPONENT_FAB)
+        val build = SimInputEvent.BuildModule(BodyId.EARTH, 5, ModuleType.COMPONENT_FAB)
+        assertEquals(silo, earth(TestStates.send(TestStates.stateWith(body), build).state).silo)
     }
 
     @Test
     fun `a factory without space for its product waits and uses nothing up`() {
-        val silo = CommonSilo.withGoodsOf(CommonSilo.start, ModuleType.COMPONENT_FAB)
+        val silo = CommonSilo.withPlacesFor(CommonSilo.start, listOf(components))
         val pads = arrayOf(0 to ModuleType.SOLAR_ARRAY, 5 to ModuleType.COMPONENT_FAB)
         val state = TestStates.stateWith(factory(silo, mapOf(alloys to 5_000.0), *pads))
         val later = SimulationEngine.step(state, 60.0).state
@@ -88,7 +115,7 @@ class CommonSiloTest {
     fun `at any size of the silo, making room for free comes before a bigger silo`() {
         val pads = arrayOf(0 to ModuleType.SOLAR_ARRAY, 5 to ModuleType.COMPONENT_FAB)
         for (level in 1 until Catalog.MAX_LEVEL) {
-            val silo = CommonSilo.withGoodsOf(CommonSilo.start.copy(level = level), ModuleType.COMPONENT_FAB)
+            val silo = CommonSilo.withPlacesFor(CommonSilo.start.copy(level = level), listOf(components))
             val state = TestStates.stateWith(factory(silo, mapOf(ore to 1e4, alloys to 1e4), *pads))
             val advice = checkNotNull(BottleneckAdvisor.advise(earth(state), state))
             assertTrue("level $level: $advice", advice.action is SiloInputEvent.AssignSpace)
@@ -97,7 +124,7 @@ class CommonSiloTest {
 
     @Test
     fun `when nobody can spare any space, a bigger silo is the way out`() {
-        val silo = CommonSilo.withGoodsOf(CommonSilo.start, ModuleType.COMPONENT_FAB)
+        val silo = CommonSilo.withPlacesFor(CommonSilo.start, listOf(components))
         val pads = arrayOf(0 to ModuleType.SOLAR_ARRAY, 5 to ModuleType.COMPONENT_FAB)
         val state = TestStates.stateWith(factory(silo, mapOf(ore to 5e4, alloys to 5e4), *pads))
         val advice = checkNotNull(BottleneckAdvisor.advise(earth(state), state))

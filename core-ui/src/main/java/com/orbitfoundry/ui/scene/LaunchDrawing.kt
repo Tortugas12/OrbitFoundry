@@ -113,14 +113,14 @@ internal fun DrawScope.drawLaunch(
         if (pose.flame > 0f) {
             val nozzle = Offset(craft.center.x, craft.top + craft.height * nozzleShare)
             val jet = Size(site.width * 0.16f, site.height * 0.42f * pose.flame)
-            drawFlame(nozzle, jet.width, jet.height, seconds)
+            drawJet(nozzle, jet.width, jet.height, seconds)
         }
         for (part in flying) drawPart(part, craft, part.color, isBuilt = true, ghost = tokens.onSurface)
         if (pose.hasParachute) drawParachute(craft)
     }
 }
 
-private fun DrawScope.drawFlame(
+internal fun DrawScope.drawJet(
     nozzle: Offset,
     width: Float,
     length: Float,
@@ -138,10 +138,11 @@ private fun DrawScope.drawFlame(
     drawPath(jet, Brush.verticalGradient(listOf(flameCore, flameEdge, Color.Transparent), nozzle.y, tip))
 }
 
-private fun DrawScope.drawSteam(
+internal fun DrawScope.drawSteam(
     progress: Float,
     base: Offset,
-    width: Float
+    width: Float,
+    color: Color = steam
 ) {
     val puffs = 9
     val fade = (minOf(progress * 6f, (1f - progress) * 2f)).coerceIn(0f, 1f)
@@ -151,7 +152,7 @@ private fun DrawScope.drawSteam(
         val spot = base + Offset(side * width * spread, -width * 0.05f * (puff % 3))
         val size = width * (0.10f + 0.10f * progress + 0.03f * (puff % 2))
         val alpha = 0.5f * fade
-        drawCircle(steam.copy(alpha = alpha), size, spot)
+        drawCircle(color.copy(alpha = alpha), size, spot)
     }
 }
 

@@ -129,7 +129,11 @@ private fun BuildRow(
                 } else {
                     EffectSummary(effect, state.settings)
                 }
-                PowerPreview(budget, effect)
+                if (option.isInShade) {
+                    SunlightNote()
+                } else {
+                    PowerPreview(budget, effect)
+                }
                 for (change in effect.temperature.values) {
                     if (shownDegrees(change, state.settings.temperatureUnit) == 0L) continue
                     Thermometer(ThermometerReading.of(budget.bodyId, change.before, change.after), isSlim = true)

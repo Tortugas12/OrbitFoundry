@@ -75,6 +75,31 @@ data class LaunchInProgress(
     val reachedGoal: Boolean
 )
 
+/** A trip that the player is watching. */
+data class Voyage(
+    val from: BodyId,
+    val to: BodyId,
+    /** Nobody has been there before. */
+    val isFirst: Boolean
+)
+
+/** One tab in the bar. Each world that has been reached has its own. */
+data class TabEntry(
+    val tab: GameTab,
+    val world: BodyId? = null
+) {
+    companion object {
+        fun available(state: GameState): List<TabEntry> =
+            GameTab.available(state).flatMap { tab ->
+                if (tab == GameTab.FACTORY) {
+                    state.bodies.values.filter { it.unlocked }.map { TabEntry(tab, it.id) }
+                } else {
+                    listOf(TabEntry(tab))
+                }
+            }
+    }
+}
+
 /** What the player just got out of a supply shuttle. */
 data class SupplyCatch(
     val number: Long,
@@ -102,6 +127,7 @@ data class OrbitUiState(
     val lastCatch: SupplyCatch? = null,
     val selectedTab: GameTab = GameTab.FACTORY,
     val launch: LaunchInProgress? = null,
+    val voyage: Voyage? = null,
     /** Said just now and not shown yet, oldest first. */
     val crewLines: List<CrewLine> = emptyList(),
     val initialized: Boolean = false

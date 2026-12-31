@@ -33,6 +33,10 @@ data class BodyBudget(
     val sparePower: Double
         get() = powerProduced - powerDemand
 
+    /** With what comes out of the batteries. */
+    val powerFromAll: Double
+        get() = powerProduced + (-batteryFlow).coerceAtLeast(0.0)
+
     val hotDistricts: List<DistrictId>
         get() = districts.values.filter { it.isHot }.map { it.id }
 

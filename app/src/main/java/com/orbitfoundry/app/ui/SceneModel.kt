@@ -19,23 +19,34 @@ import com.orbitfoundry.sim.GameClock
 import com.orbitfoundry.sim.GameState
 import com.orbitfoundry.sim.GameTime
 import com.orbitfoundry.sim.GoodsFlows
+import com.orbitfoundry.sim.Modernization
 import com.orbitfoundry.sim.ModuleType
+import com.orbitfoundry.sim.Nights
 import com.orbitfoundry.sim.NumberFormatter
 import com.orbitfoundry.sim.Overdrive
 import com.orbitfoundry.sim.Pad
 import com.orbitfoundry.sim.ProjectId
 import com.orbitfoundry.sim.Projects
+import com.orbitfoundry.sim.ResourceType
 import com.orbitfoundry.sim.StatusHealth
 import com.orbitfoundry.sim.ThrottleCalculator
 import com.orbitfoundry.ui.components.ThermometerReading
+import com.orbitfoundry.ui.scene.BuildingPictures
 import com.orbitfoundry.ui.scene.BuildingView
+import com.orbitfoundry.ui.scene.CargoFlight
 import com.orbitfoundry.ui.scene.DayLight
 import com.orbitfoundry.ui.scene.DistrictView
+import com.orbitfoundry.ui.scene.LunarLight
 import com.orbitfoundry.ui.scene.ProjectSite
+import com.orbitfoundry.ui.scene.SceneLight
 import com.orbitfoundry.ui.scene.SceneView
+import com.orbitfoundry.ui.scene.ShipView
 import com.orbitfoundry.ui.scene.SignTemperature
+import com.orbitfoundry.ui.scene.rememberBuildingPictures
+import kotlin.math.ceil
 
 private const val TEN = 10
+private const val SECONDS_PER_MINUTE = 60.0
 private const val TENS_PER_HOUR = 6
 
 /** What a pad is called in tooltips and by screen readers. */
@@ -58,12 +69,14 @@ internal fun buildSceneView(
     uiState: OrbitUiState,
     names: Map<DistrictId, String>,
     temperatures: Map<DistrictId, String>,
-    sprites: Map<ModuleType, ImageBitmap>
+    pictures: BuildingPictures
 ): SceneView {
     val body = uiState.gameState.body(uiState.selectedBody)
     val budget = ThrottleCalculator.computeBodyBudget(body, uiState.gameState)
     val activity = BodyProductionStep.activity(body, uiState.gameState)
     return SceneView(
+        world = body.id,
+        light = sceneLight(body, uiState.gameState),
         buildings =
             body.pads.map { pad ->
                 pad.activeType?.let {
@@ -71,7 +84,7 @@ internal fun buildSceneView(
                         uiState.gameState,
                         body,
                         pad,
-                        sprites[it],
+                        pictures.of(it, Modernization.isModern(pad, body.id)),
                         activity[pad.index] ?: 0.0
                     )
                 }
@@ -100,7 +113,9 @@ internal fun buildSceneView(
         routes = GoodsFlows.of(body, uiState.gameState),
         connectedPads = GoodsFlows.connectedPads(body),
         isMoving = uiState.movingFromPad != null,
-        site = projectSite(uiState.gameState).takeIf { body.id == BodyId.EARTH }
+        site = projectSite(uiState.gameState).takeIf { body.id == BodyId.EARTH },
+        ships = shipsNear(body, uiState.gameState),
+        hasLander = body.id != BodyId.EARTH
     )
 }
 
@@ -111,6 +126,11 @@ internal fun projectSite(state: GameState): ProjectSite? {
     return ProjectSite(shown, state.journey.projects.getValue(shown).delivered)
 }
 
+private fun isAffordable(
+    body: BodyState,
+    cost: Map<ResourceType, Double>
+): Boolean = ActionProcessor.canAfford(body.stockpiles, cost)
+
 private fun siloView(body: BodyState): BuildingView {
     val silo = body.silo
     val canGrow = silo.level < Catalog.MAX_LEVEL
@@ -119,12 +139,13 @@ private fun siloView(body: BodyState): BuildingView {
         level = silo.level,
         milestones = Catalog.milestoneLevels.count { it <= silo.level },
         affordable =
-            canGrow && ActionProcessor.canAfford(body.stockpiles, CommonSilo.costForLevel(silo.level + 1)),
+            canGrow && isAffordable(body, Modernization.siloCostForLevel(silo.level + 1, body.id)),
         activity = 1f,
         sprite = null,
         version = silo.version,
         hasOpenChoice = CommonSilo.canPickVersion(silo) && silo.version == null,
-        isRefitting = silo.isRefitting
+        isRefitting = silo.isRefitting,
+        isModern = Modernization.isModern(body)
     )
 }
 
@@ -142,20 +163,20 @@ private fun buildingView(
         level = pad.level,
         milestones = Catalog.milestoneLevels.count { it <= pad.level },
         affordable =
-            !isMax && ActionProcessor.canAfford(body.stockpiles, Catalog.moduleCostForLevel(type, pad.level + 1)),
+            !isMax && isAffordable(body, Modernization.costForLevel(type, pad.level + 1, body.id)),
         activity = activity.toFloat(),
         sprite = sprite,
-        isAnimated = body.id == BodyId.EARTH,
         version = pad.version,
         hasOpenChoice = Evolutions.openChoice(state, pad) != null,
-        isRefitting = pad.isRefitting
+        isRefitting = pad.isRefitting,
+        isModern = Modernization.isModern(pad, body.id)
     )
 }
 
 @Composable
 internal fun rememberSceneView(
     uiState: OrbitUiState,
-    sprites: Map<ModuleType, ImageBitmap>
+    pictures: BuildingPictures
 ): SceneView {
     val names = Districts.forBody(uiState.selectedBody).associate { it.id to stringResource(districtNameRes(it.id)) }
     val state = uiState.gameState
@@ -164,10 +185,46 @@ internal fun rememberSceneView(
     val unit = state.settings.temperatureUnit
     val temperatures = budget.districts.mapValues { temperatureText(it.value.temperature, unit) }
     val view =
-        remember(uiState, sprites, names, temperatures) { buildSceneView(uiState, names, temperatures, sprites) }
-    if (body.id != BodyId.EARTH) return view
-    val now = GameClock.of(state.simTimeSec)
-    return view.copy(light = DayLight(now.hour.toFloat()), dateText = dateText(now))
+        remember(uiState, pictures, names, temperatures) { buildSceneView(uiState, names, temperatures, pictures) }
+    val hasNights = Catalog.bodyDef(body.id).hasNights
+    val sign = if (hasNights) sunText(body, state) else dateText(GameClock.of(state.simTimeSec))
+    return view.copy(dateText = sign)
+}
+
+private fun sceneLight(
+    body: BodyState,
+    state: GameState
+): SceneLight =
+    if (Catalog.bodyDef(body.id).hasNights) {
+        LunarLight((Nights.phaseSec(body, state) / Nights.CYCLE_SEC).toFloat())
+    } else {
+        DayLight(GameClock.of(state.simTimeSec).hour.toFloat())
+    }
+
+/** The ships that have just left this world and those that are about to land. Each keeps to one Launch Pad. */
+internal fun shipsNear(
+    body: BodyState,
+    state: GameState
+): List<ShipView> {
+    val pads = body.pads.filter { it.activeType == ModuleType.LAUNCH_PAD }.map { it.index }
+    return state.shuttles.mapIndexedNotNull { nth, shuttle ->
+        val isLeaving = shuttle.source == body.id
+        val sec = if (isLeaving) shuttle.totalSec - shuttle.remainingSec else shuttle.remainingSec
+        if ((!isLeaving && shuttle.target != body.id) || sec > CargoFlight.SHOWN_SEC) return@mapIndexedNotNull null
+        val number = shuttle.id.substringAfterLast('_').toIntOrNull() ?: nth
+        val pad = if (pads.isEmpty()) null else pads[number % pads.size]
+        ShipView(shuttle.id, shuttle.resource, isLeaving, pad, sec.toFloat())
+    }
+}
+
+/** On a world with nights it matters more how long the light lasts than what day it is on Earth. */
+@Composable
+private fun sunText(
+    body: BodyState,
+    state: GameState
+): String {
+    val minutes = ceil(Nights.changesInSec(body, state) / SECONDS_PER_MINUTE).toInt()
+    return stringResource(if (Nights.isDark(body, state)) R.string.sunrise_in else R.string.sunset_in, minutes)
 }
 
 /** The minutes go by in tens, so that the sign doesn't flicker. */
@@ -216,3 +273,8 @@ internal fun sceneLabels(
     val silo = PadLabel(siloTitle, siloRoom, stringResource(R.string.tooltip_building))
     return SceneLabels(pads, districts, silo, site)
 }
+
+/** The pictures that a world needs as it is now. */
+@Composable
+internal fun rememberPictures(body: BodyState): BuildingPictures =
+    rememberBuildingPictures(body.id, body.pads.any { Modernization.isModern(it, body.id) })

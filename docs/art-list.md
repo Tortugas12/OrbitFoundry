@@ -83,18 +83,17 @@ The common silo has two versions as well: `bld_earth_common_silo_vault.png` (the
 `bld_earth_common_silo_depot.png` (the same silo with robot arms and open racks). The four conveyor openings must stay
 where they are.
 
-## 4. For step 3: the Moon
+## 4. The Moon
+
+The silo, Hull Shipyard, Fuel Refinery, Helium-3 Harvester, Battery Bank and both sorters are in the game. The originals
+are in `art/moon/`. They also stand on Earth once a building there was raised with Helium-3.
 
 | File | Prompt |
 |---|---|
-| `bld_moon_common_silo.png` | As on Earth, in Moon colors, with the four conveyor openings in the same places |
-| `bld_moon_hull_shipyard.png` | As on Earth, in Moon colors |
-| `bld_moon_fuel_refinery.png` | As on Earth, in Moon colors |
-| `bld_moon_helium3_harvester.png` | A wide harvester scooping grey dust, with a glowing cyan tank |
-| `bld_moon_battery_bank.png` | A block of large battery cells with cyan charge lights |
+| `bld_moon_launch_pad.png` | The ship from the picture of the Hull Shipyard, ready to launch on a round blast ring with cyan lights; no tall crane, no shuttle |
 
 ## Shelved
 
-`art/shelved/` holds the pictures for Mars, the Belt and Europa, the older backgrounds, and two Earth buildings from
+`art/shelved/` holds the pictures for Mars, the Belt and Europa, the older backgrounds, and a few buildings from
 before version 3. They are not part of the app.
 The buildings return with their worlds.

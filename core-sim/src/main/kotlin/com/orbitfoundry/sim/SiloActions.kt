@@ -9,7 +9,7 @@ object SiloActions {
         silo: SiloState
     ): Map<ResourceType, Double> =
         when (event) {
-            is SiloInputEvent.Upgrade -> CommonSilo.costForLevel(silo.level + 1)
+            is SiloInputEvent.Upgrade -> Modernization.siloCostForLevel(silo.level + 1, event.bodyId)
             is SiloInputEvent.ChooseVersion -> CommonSilo.versionFee
             is SiloInputEvent.AssignSpace -> emptyMap()
         }
@@ -63,7 +63,8 @@ object SiloActions {
         return when (event) {
             is SiloInputEvent.Upgrade -> {
                 events.add(SimEmittedEvent.SiloUpgraded(body.id, silo.level + 1))
-                body.copy(silo = silo.copy(level = silo.level + 1))
+                val isModern = silo.isModern || Modernization.needsHelium(silo.level + 1, body.id)
+                body.copy(silo = silo.copy(level = silo.level + 1, isModern = isModern))
             }
             is SiloInputEvent.ChooseVersion -> {
                 events.add(SimEmittedEvent.SiloVersionChosen(body.id, event.option))

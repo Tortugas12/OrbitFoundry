@@ -43,8 +43,7 @@ object Nights {
     fun hasSeenDark(
         body: BodyState,
         state: GameState
-    ): Boolean =
-        body.unlocked && Catalog.bodyDef(body.id).hasNights && state.simTimeSec - body.landedAtSec >= LIGHT_SEC
+    ): Boolean = body.unlocked && Catalog.bodyDef(body.id).hasNights && state.simTimeSec - body.landedAtSec >= LIGHT_SEC
 
     /** What a solar panel in this district gets, 1 for full sunlight. */
     fun sunAt(
@@ -83,6 +82,11 @@ object Nights {
             needed = night.powerDemand
         )
     }
+
+    internal fun slowsDown(
+        body: BodyState,
+        state: GameState
+    ): Boolean = outlook(body, state)?.let { it.speed < 1.0 } == true
 
     private fun shareOf(
         part: Double,

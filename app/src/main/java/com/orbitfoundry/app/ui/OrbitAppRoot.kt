@@ -68,7 +68,6 @@ import com.orbitfoundry.sim.DistrictId
 import com.orbitfoundry.sim.Districts
 import com.orbitfoundry.sim.SiloInputEvent
 import com.orbitfoundry.sim.SimInputEvent
-import com.orbitfoundry.ui.scene.rememberBuildingSprites
 import com.orbitfoundry.ui.theme.LocalOrbitColors
 import com.orbitfoundry.ui.theme.OrbitFoundryTheme
 import kotlinx.coroutines.delay
@@ -167,35 +166,55 @@ private fun AdaptiveGameScaffold(
         val isNarrow = WindowLayout.forWidth(maxWidth / scale) == WindowLayout.BOTTOM_SHEET
         val stage = remember { SupplyStage() }
         val tabs: @Composable (Modifier) -> Unit = {
-            GameTabs(uiState.gameState, uiState.selectedBody, uiState.tab, viewModel.navigation::selectTab, it)
+            GameTabs(uiState.gameState, uiState.selectedBody, uiState.tab, viewModel.navigation::selectEntry, it)
+        }
+        uiState.voyage?.let { voyage ->
+            VoyageScreen(
+                uiState = uiState,
+                voyage = voyage,
+                displayScale = scale,
+                isWaiting = hasOverlay,
+                onTouchdown = viewModel.navigation::touchedDown,
+                onDone = viewModel.navigation::finishVoyage
+            )
         }
         ScaledDisplay(scale) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                TopHudBar(
-                    state = uiState.gameState,
-                    bodyId = uiState.selectedBody,
-                    isNarrow = isNarrow,
-                    stage = stage,
-                    onTriggerOverdrive = { pushSelectedDistrict(viewModel) },
-                    onOpenSettings = { viewModel.openOverlay(ActiveOverlay.SETTINGS) },
-                    onOpenSilo = { openSilo(viewModel) },
-                    tabs = { tabs(Modifier) }
-                )
-                val area = Modifier.weight(1f).fillMaxWidth()
-                when (uiState.tab) {
-                    GameTab.FACTORY -> GameArea(uiState, viewModel, scale, stage, area)
-                    GameTab.SOLAR_SYSTEM -> SolarSystemScreen(uiState.gameState, viewModel::dispatch, area)
-                    GameTab.RESEARCH ->
-                        ResearchScreen(
-                            state = uiState.gameState,
-                            onAction = viewModel::dispatch,
-                            onOpenCrewLog = { viewModel.openOverlay(ActiveOverlay.CREW_LOG) },
-                            modifier = area
-                        )
-                }
-                if (isNarrow) {
-                    val bar = Modifier.fillMaxWidth()
-                    tabs(bar)
+            // Nothing else is there during a trip, for screen readers and the keyboard as well.
+            if (uiState.voyage == null) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    TopHudBar(
+                        state = uiState.gameState,
+                        bodyId = uiState.selectedBody,
+                        isNarrow = isNarrow,
+                        stage = stage,
+                        onTriggerOverdrive = { pushSelectedDistrict(viewModel) },
+                        onOpenSettings = { viewModel.openOverlay(ActiveOverlay.SETTINGS) },
+                        onOpenSilo = { openSilo(viewModel) },
+                        tabs = { tabs(Modifier) }
+                    )
+                    val area = Modifier.weight(1f).fillMaxWidth()
+                    when (uiState.tab) {
+                        GameTab.FACTORY -> GameArea(uiState, viewModel, scale, stage, area)
+                        GameTab.SOLAR_SYSTEM ->
+                            SolarSystemScreen(
+                                state = uiState.gameState,
+                                here = uiState.selectedBody,
+                                onAction = viewModel::dispatch,
+                                onTravel = viewModel.navigation::travelTo,
+                                modifier = area
+                            )
+                        GameTab.RESEARCH ->
+                            ResearchScreen(
+                                state = uiState.gameState,
+                                onAction = viewModel::dispatch,
+                                onOpenCrewLog = { viewModel.openOverlay(ActiveOverlay.CREW_LOG) },
+                                modifier = area
+                            )
+                    }
+                    if (isNarrow) {
+                        val bar = Modifier.fillMaxWidth()
+                        tabs(bar)
+                    }
                 }
             }
             SupplyGains(uiState.lastCatch, stage, uiState.gameState.settings.numberFormatMode)
@@ -221,7 +240,7 @@ private fun GameArea(
 ) {
     val state = uiState.gameState
     val bodyId = uiState.selectedBody
-    val sprites by rememberBuildingSprites(bodyId)
+    val pictures = rememberPictures(uiState.gameState.body(bodyId))
     val topic = remember(state, bodyId) { PillLogic.topic(state, bodyId) }
     var panelSize by remember { mutableStateOf(IntSize.Zero) }
     BoxWithConstraints(modifier = modifier) {
@@ -235,8 +254,7 @@ private fun GameArea(
             }
         ScaledDisplay(1f / scale) {
             PlanetScene(
-                bodyId = bodyId,
-                view = rememberSceneView(uiState, sprites),
+                view = rememberSceneView(uiState, pictures),
                 labels = sceneLabels(state, state.body(bodyId)),
                 focus =
                     SceneFocus(
@@ -428,6 +446,7 @@ private fun SelectionPanel(
                 suggested = topic?.let { PillLogic.suggestedBuild(it) },
                 onAction = viewModel::dispatch,
                 onMove = { viewModel.navigation.startMove(pad.index) },
+                onOpenShipping = { viewModel.navigation.selectTab(GameTab.SOLAR_SYSTEM) },
                 onClose = viewModel.navigation::clearSelection
             )
         } else if (district != null) {

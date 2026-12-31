@@ -25,7 +25,7 @@ object BuilderReserve {
                 .values.map { same -> same.minBy { it.level } }
         val needed =
             lowest.maxOfOrNull { pad ->
-                pad.activeType?.let { Catalog.moduleCostForLevel(it, pad.level + 1)[resource] } ?: 0.0
+                pad.activeType?.let { Modernization.costForLevel(it, pad.level + 1, body.id)[resource] } ?: 0.0
             } ?: 0.0
         return min(needed, CommonSilo.spaceFor(body.silo, resource) * MAX_STORAGE_SHARE)
     }
