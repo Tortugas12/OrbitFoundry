@@ -48,6 +48,7 @@ The game itself is specified in **[docs/v3-design.md](docs/v3-design.md)**, whic
 5. **Centralized strings:** Put every user-facing label, badge description, tooltip, FTUE hint, empty state, and Settings string in `res/values/strings.xml` from day 1. Run `rg` sweeps after any rename.
 6. **Colorblind-safe indicators & 3-theme parity:** Every bottleneck/status badge pairs color with a distinct geometric shape/icon. Theme tokens (Deep Space Indigo default, OLED Neon, NASA Ceramic), number formatting (Short-Suffix / Scientific), temperature unit (°F / °C), display size, and mute toggles apply uniformly across the scene, panels, offline summary, and Settings.
 7. **Scene coverage:** The camera must never show past the edge of the scene, and buildings must never overlap in any window. `SceneGeometryTest` checks both; keep it passing for new layouts.
+8. **Gradients:** Three colors at most per `Brush`. Four in one freeze the emulators that CI runs (see `Thermometer.kt`).
 
 ## 6. Play Desktop & Adaptive UI Rules
 

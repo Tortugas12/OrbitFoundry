@@ -14,6 +14,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -84,17 +85,49 @@ internal fun DrawScope.drawThermalBar(
     tokens: OrbitColorTokens
 ) {
     val corner = CornerRadius(bar.height / 2f)
-    val brush = Brush.horizontalGradient(thermalColors, startX = bar.left, endX = bar.right)
     val outside = 0.38f
     val line = bar.height * 0.14f
     val end = bar.left + bar.width * zoneEnd
-    drawRoundRect(tokens.background, bar.topLeft, bar.size, corner)
-    drawRoundRect(brush, bar.topLeft, bar.size, corner, alpha = outside)
+    drawThermalScale(bar, corner, thermalColors.map { it.copy(alpha = outside).compositeOver(tokens.background) })
     clipRect(right = end) {
-        drawRoundRect(brush, bar.topLeft, bar.size, corner)
+        drawThermalScale(bar, corner, thermalColors)
         drawRoundRect(tokens.onSurface, bar.topLeft, bar.size, corner, Stroke(line))
     }
     drawLine(tokens.onSurface, Offset(end, bar.top - line), Offset(end, bar.bottom + line), line * 2f)
+}
+
+/**
+ * The four colors from cold to hot, evenly spaced. Drawn as two gradients of three colors that meet in the middle: a
+ * single one of four freezes the graphics of some Android emulators.
+ */
+private fun DrawScope.drawThermalScale(
+    bar: Rect,
+    corner: CornerRadius,
+    colors: List<Color>
+) {
+    val (cold, cool) = colors
+    val (warm, hot) = colors.drop(2)
+    val nearMiddle = 2f / 3f
+    val half = 0.5f
+    val middle = warm.copy(alpha = half).compositeOver(cool)
+    val coldHalf =
+        Brush.horizontalGradient(
+            0f to cold,
+            nearMiddle to cool,
+            1f to middle,
+            startX = bar.left,
+            endX = bar.center.x
+        )
+    val hotHalf =
+        Brush.horizontalGradient(
+            0f to middle,
+            1f - nearMiddle to warm,
+            1f to hot,
+            startX = bar.center.x,
+            endX = bar.right
+        )
+    drawRoundRect(coldHalf, bar.topLeft, bar.size, corner)
+    clipRect(left = bar.center.x) { drawRoundRect(hotHalf, bar.topLeft, bar.size, corner) }
 }
 
 private fun DrawScope.drawPointer(
