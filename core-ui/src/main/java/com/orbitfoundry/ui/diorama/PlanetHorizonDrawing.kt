@@ -5,11 +5,13 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.withTransform
 import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.DeterministicRng
 import com.orbitfoundry.ui.canvas.drawStarfield
@@ -34,8 +36,6 @@ private val EARTH_TERRAIN_TOP = Color(0xFF4ADE80)
 private val EARTH_TERRAIN_MID = Color(0xFF2F855A)
 private val EARTH_OCEAN = Color(0xFF1D6FA5)
 private val EARTH_RIM = Color(0xFF38BDF8)
-private val EARTH_DIRT_ROAD = Color(0xFFC8A97E)
-private val EARTH_PAVED_ROAD = Color(0xFF334155)
 private val EARTH_TREE_DARK = Color(0xFF166534)
 private val EARTH_TREE_LIGHT = Color(0xFF22C55E)
 private val MOON_REGOLITH_LIGHT = Color(0xFF94A3B8)
@@ -67,8 +67,18 @@ fun DrawScope.drawPlanetHorizonBackdrop(
     campusTier: BuildingTier,
     dysonProgress: Float,
     tokens: OrbitColorTokens,
-    animPhase: Float
+    animPhase: Float,
+    backdrop: ImageBitmap? = null
 ) {
+    if (backdrop != null) {
+        drawBackdropImage(backdrop)
+        val minProgress = 0.01f
+        if (dysonProgress > minProgress) {
+            drawDysonSkyDome(layout, dysonProgress, tokens)
+        }
+        drawCampusRoads(bodyId, layout, campusTier, tokens, animPhase)
+        return
+    }
     drawSkyAndOrbitalArc(bodyId, layout, campusTier, dysonProgress, tokens)
     if (bodyId == BodyId.ASTEROID_BELT) {
         drawAsteroidBeltBackdrop(layout, tokens, animPhase)
@@ -76,6 +86,22 @@ fun DrawScope.drawPlanetHorizonBackdrop(
     }
     drawCurvedPlanetSurface(bodyId, layout, tokens)
     drawCampusRoads(bodyId, layout, campusTier, tokens, animPhase)
+}
+
+private fun DrawScope.drawBackdropImage(backdrop: ImageBitmap) {
+    val imgW = backdrop.width.toFloat().coerceAtLeast(1f)
+    val imgH = backdrop.height.toFloat().coerceAtLeast(1f)
+    val scale = maxOf(size.width / imgW, size.height / imgH)
+    val drawW = imgW * scale
+    val drawH = imgH * scale
+    val left = (size.width - drawW) * 0.5f
+    val top = (size.height - drawH) * 0.5f
+    withTransform({
+        translate(left, top)
+        scale(scaleX = scale, scaleY = scale, pivot = Offset.Zero)
+    }) {
+        drawImage(image = backdrop)
+    }
 }
 
 private fun DrawScope.drawSkyAndOrbitalArc(
@@ -452,15 +478,21 @@ private fun DrawScope.drawAsteroidBeltBackdrop(
     tokens: OrbitColorTokens,
     animPhase: Float
 ) {
-    val pulseAlpha = 0.45f + 0.25f * sin(animPhase * FULL_CIRCLE)
-    val tetherWidth = 3.2f
+    val pulseAlpha = 0.20f + 0.14f * sin(animPhase * FULL_CIRCLE)
+    val tetherWidth = 1.8f
+    val curveLift = 12f
     for ((from, to) in layout.roadSegments) {
-        drawLine(
+        val ctrlX = (from.x + to.x) * 0.5f
+        val ctrlY = (from.y + to.y) * 0.5f - curveLift
+        val tetherPath =
+            Path().apply {
+                moveTo(from.x, from.y)
+                quadraticTo(ctrlX, ctrlY, to.x, to.y)
+            }
+        drawPath(
+            path = tetherPath,
             color = tokens.primaryAccent.copy(alpha = pulseAlpha),
-            start = from,
-            end = to,
-            strokeWidth = tetherWidth,
-            cap = StrokeCap.Round
+            style = Stroke(width = tetherWidth, cap = StrokeCap.Round)
         )
     }
     val rockScale = 1.38f
@@ -512,18 +544,6 @@ private fun DrawScope.drawFacetedAsteroid(
     }
 }
 
-private fun roadBaseColor(
-    bodyId: BodyId,
-    campusTier: BuildingTier
-): Color {
-    if (campusTier != BuildingTier.TIER_1) return EARTH_PAVED_ROAD
-    return when (bodyId) {
-        BodyId.EARTH -> EARTH_DIRT_ROAD
-        BodyId.MARS -> MARS_SURFACE_TOP
-        else -> MOON_REGOLITH_DARK
-    }
-}
-
 private fun roadGlowColor(
     bodyId: BodyId,
     campusTier: BuildingTier,
@@ -542,13 +562,12 @@ private fun DrawScope.drawCampusRoads(
     tokens: OrbitColorTokens,
     animPhase: Float
 ) {
-    val baseRoad = roadBaseColor(bodyId, campusTier)
-    val roadWidth = if (campusTier == BuildingTier.TIER_3) 12f else 9f
+    val connectorWidth = 2.0f
+    val baseAlpha = 0.24f
     val glowColor = roadGlowColor(bodyId, campusTier, tokens)
-    val glowAlpha = 0.35f + 0.25f * sin(animPhase * FULL_CIRCLE)
-    val baseAlpha = 0.85f
-    val glowWidth = 2.6f
-    val curveLift = 10f
+    val glowAlpha = 0.14f + 0.12f * sin(animPhase * FULL_CIRCLE)
+    val glowWidth = 1.4f
+    val curveLift = 12f
 
     for ((from, to) in layout.roadSegments) {
         val ctrlX = (from.x + to.x) * 0.5f
@@ -560,8 +579,8 @@ private fun DrawScope.drawCampusRoads(
             }
         drawPath(
             path = roadPath,
-            color = baseRoad.copy(alpha = baseAlpha),
-            style = Stroke(width = roadWidth, cap = StrokeCap.Round)
+            color = tokens.ringLine.copy(alpha = baseAlpha),
+            style = Stroke(width = connectorWidth, cap = StrokeCap.Round)
         )
         if (campusTier != BuildingTier.TIER_1) {
             drawPath(

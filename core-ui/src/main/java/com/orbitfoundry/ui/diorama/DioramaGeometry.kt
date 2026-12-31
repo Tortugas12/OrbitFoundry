@@ -63,8 +63,9 @@ object DioramaGeometry {
     private const val PLANET_RADIUS_WIDTH_SCALE = 1.45f
     private const val PLANET_RADIUS_MIN_SCALE = 1.15f
     private const val SLOT_RADIUS_RATIO = 0.072f
-    private const val MIN_SLOT_RADIUS = 18f
+    private const val MIN_SLOT_RADIUS = 14f
     private const val MAX_SLOT_RADIUS = 44f
+    private const val MIN_CENTER_SPACING_MULTIPLIER = 2.15f
     private const val HIT_SLOP_MULTIPLIER = 1.22f
 
     /**
@@ -98,17 +99,13 @@ object DioramaGeometry {
 
     private val roadPairs: List<Pair<Int, Int>> =
         listOf(
+            0 to 1,
             1 to 2,
             2 to 4,
-            1 to 3,
-            2 to 3,
-            3 to 4,
-            0 to 3,
-            3 to 5,
-            3 to 6,
-            0 to 7,
+            4 to 5,
+            5 to 6,
             6 to 7,
-            4 to 5
+            7 to 0
         )
 
     fun computeLayout(
@@ -122,13 +119,14 @@ object DioramaGeometry {
         val arcRadius = maxOf(width * PLANET_RADIUS_WIDTH_SCALE, min(width, height) * PLANET_RADIUS_MIN_SCALE)
         val arcCenter = Offset(width * 0.5f, horizonTopY + arcRadius)
         val minDim = min(width, height)
-        val slotRadius = (minDim * SLOT_RADIUS_RATIO).coerceIn(MIN_SLOT_RADIUS, MAX_SLOT_RADIUS)
 
         val centers =
             List(safeCount) { idx ->
                 val anchor = campusAnchors[idx]
                 Offset(anchor.u * width, anchor.v * height)
             }
+        val baseRadius = (minDim * SLOT_RADIUS_RATIO).coerceIn(MIN_SLOT_RADIUS, MAX_SLOT_RADIUS)
+        val slotRadius = clampRadiusForSpacing(baseRadius, centers)
         val roads =
             roadPairs.mapNotNull { (a, b) ->
                 if (a < centers.size && b < centers.size) centers[a] to centers[b] else null
@@ -143,6 +141,24 @@ object DioramaGeometry {
             slotRadius = slotRadius,
             roadSegments = roads
         )
+    }
+
+    private fun clampRadiusForSpacing(
+        baseRadius: Float,
+        centers: List<Offset>
+    ): Float {
+        if (centers.size < 2) return baseRadius
+        var minDist = Float.MAX_VALUE
+        for (i in centers.indices) {
+            for (j in i + 1 until centers.size) {
+                val dist = hypot(centers[j].x - centers[i].x, centers[j].y - centers[i].y)
+                if (dist > 0f && dist < minDist) {
+                    minDist = dist
+                }
+            }
+        }
+        val maxNonOverlapping = minDist / MIN_CENTER_SPACING_MULTIPLIER
+        return min(baseRadius, maxNonOverlapping).coerceAtLeast(MIN_SLOT_RADIUS)
     }
 
     fun hitTestSlot(

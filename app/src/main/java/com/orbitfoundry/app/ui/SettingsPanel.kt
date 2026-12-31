@@ -70,7 +70,11 @@ private fun ThemeSelectorSection(
 ) {
     val tokens = LocalOrbitColors.current
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(text = stringResource(R.string.settings_theme), style = MaterialTheme.typography.titleMedium)
+        Text(
+            text = stringResource(R.string.settings_theme),
+            style = MaterialTheme.typography.titleMedium,
+            color = tokens.onSurface
+        )
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             for (theme in ThemeId.entries) {
                 val selected = settings.themeId == theme
@@ -106,7 +110,11 @@ private fun FormatSelectorSection(
 ) {
     val tokens = LocalOrbitColors.current
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(text = stringResource(R.string.settings_number_format), style = MaterialTheme.typography.titleMedium)
+        Text(
+            text = stringResource(R.string.settings_number_format),
+            style = MaterialTheme.typography.titleMedium,
+            color = tokens.onSurface
+        )
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (mode in NumberFormatMode.entries) {
                 val selected = settings.numberFormatMode == mode
@@ -140,14 +148,23 @@ private fun AudioHapticsSection(
     settings: SettingsState,
     onUpdateSettings: (SettingsState) -> Unit
 ) {
+    val tokens = LocalOrbitColors.current
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(text = stringResource(R.string.settings_audio_haptics), style = MaterialTheme.typography.titleMedium)
+        Text(
+            text = stringResource(R.string.settings_audio_haptics),
+            style = MaterialTheme.typography.titleMedium,
+            color = tokens.onSurface
+        )
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = stringResource(R.string.settings_sfx_mute), style = MaterialTheme.typography.bodyMedium)
+            Text(
+                text = stringResource(R.string.settings_sfx_mute),
+                style = MaterialTheme.typography.bodyMedium,
+                color = tokens.onSurface
+            )
             Switch(
                 checked = settings.sfxMuted,
                 onCheckedChange = { onUpdateSettings(settings.copy(sfxMuted = it)) }
@@ -158,7 +175,11 @@ private fun AudioHapticsSection(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(text = stringResource(R.string.settings_haptics_mute), style = MaterialTheme.typography.bodyMedium)
+            Text(
+                text = stringResource(R.string.settings_haptics_mute),
+                style = MaterialTheme.typography.bodyMedium,
+                color = tokens.onSurface
+            )
             Switch(
                 checked = settings.hapticsMuted,
                 onCheckedChange = { onUpdateSettings(settings.copy(hapticsMuted = it)) }
@@ -172,8 +193,13 @@ private fun BackupSection(
     onExportJson: () -> Unit,
     onImportJson: () -> Unit
 ) {
+    val tokens = LocalOrbitColors.current
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(text = stringResource(R.string.settings_backup_title), style = MaterialTheme.typography.titleMedium)
+        Text(
+            text = stringResource(R.string.settings_backup_title),
+            style = MaterialTheme.typography.titleMedium,
+            color = tokens.onSurface
+        )
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onExportJson, modifier = Modifier.weight(1f)) {
                 Text(text = stringResource(R.string.settings_export_json), style = MaterialTheme.typography.labelSmall)
@@ -198,7 +224,11 @@ private fun CloudSyncSection(
             GamesSignInState.Unavailable -> stringResource(R.string.settings_cloud_unavailable)
         }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(text = stringResource(R.string.settings_cloud_title), style = MaterialTheme.typography.titleMedium)
+        Text(
+            text = stringResource(R.string.settings_cloud_title),
+            style = MaterialTheme.typography.titleMedium,
+            color = tokens.onSurface
+        )
         Text(text = statusText, style = MaterialTheme.typography.labelSmall, color = tokens.onSurfaceMuted)
         Button(onClick = onCloudSync, modifier = Modifier.fillMaxWidth()) {
             Text(text = stringResource(R.string.settings_cloud_sync_now), style = MaterialTheme.typography.labelSmall)

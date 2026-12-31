@@ -193,7 +193,8 @@ private fun SourceSelectorRow(
 ) {
     Text(
         text = stringResource(R.string.routes_source_picker),
-        style = MaterialTheme.typography.labelSmall
+        style = MaterialTheme.typography.labelSmall,
+        color = LocalOrbitColors.current.onSurface
     )
     Row(
         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -219,7 +220,8 @@ private fun DestinationSelectorRow(
 ) {
     Text(
         text = stringResource(R.string.routes_dest_picker),
-        style = MaterialTheme.typography.labelSmall
+        style = MaterialTheme.typography.labelSmall,
+        color = LocalOrbitColors.current.onSurface
     )
     Row(
         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -244,7 +246,8 @@ private fun ResourceSelectorRow(
 ) {
     Text(
         text = stringResource(R.string.routes_resource_picker),
-        style = MaterialTheme.typography.labelSmall
+        style = MaterialTheme.typography.labelSmall,
+        color = LocalOrbitColors.current.onSurface
     )
     Row(
         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),

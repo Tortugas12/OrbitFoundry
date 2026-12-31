@@ -76,7 +76,11 @@ fun OfflineSummaryCard(
         )
         for ((res, delta) in summary.resourceDeltas) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(text = stringResource(resourceNameRes(res)), style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    text = stringResource(resourceNameRes(res)),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = tokens.onSurface
+                )
                 val prefix = if (delta >= 0.0) "+" else ""
                 Text(
                     text = "$prefix${NumberFormatter.format(delta, mode)}",
@@ -140,7 +144,11 @@ fun CloudConflictDialog(
                 .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text(text = stringResource(R.string.conflict_title), style = MaterialTheme.typography.titleLarge)
+        Text(
+            text = stringResource(R.string.conflict_title),
+            style = MaterialTheme.typography.titleLarge,
+            color = tokens.onSurface
+        )
         Text(
             text = stringResource(R.string.conflict_subtitle),
             style = MaterialTheme.typography.bodyMedium,
