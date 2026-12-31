@@ -43,6 +43,7 @@ import com.orbitfoundry.sim.ModuleType
 import com.orbitfoundry.sim.Nights
 import com.orbitfoundry.sim.NumberFormatter
 import com.orbitfoundry.sim.Pad
+import com.orbitfoundry.sim.RemovalReport
 import com.orbitfoundry.sim.ResourceType
 import com.orbitfoundry.sim.Shipping
 import com.orbitfoundry.sim.SimInputEvent
@@ -70,6 +71,10 @@ internal fun PadPanel(
     val budget = remember(state) { ThrottleCalculator.computeBodyBudget(body, state) }
     val raise = SimInputEvent.UpgradeModule(body.id, pad.index)
     val effect = remember(state, pad.index) { if (type == null) null else ActionPreview.of(state, body.id, raise) }
+    var isLeaving by remember(pad.index, type) { mutableStateOf(false) }
+    // While a building is about to go, the bars show the planet without it.
+    val removal = remember(state, pad.index, isLeaving) { if (isLeaving) removalOf(state, body, pad) else null }
+    val shownEffect = removal?.effect ?: effect
     // A new selection starts at the top of its panel.
     val scroll = remember(pad.index) { ScrollState(0) }
     Column(
@@ -85,10 +90,10 @@ internal fun PadPanel(
         val place = districtId?.let { stringResource(districtNameRes(it)) }
         PanelHeader(title, place, OrbitTestTags.PANEL_CLOSE_BTN, onClose)
         budget.districts[districtId]?.let {
-            val next = effect?.temperature?.get(districtId)?.after
+            val next = shownEffect?.temperature?.get(districtId)?.after
             DistrictThermometer(it, state.settings.temperatureUnit, next = next)
         }
-        PlanetPower(state, body, budget, next = effect)
+        PlanetPower(state, body, budget, next = shownEffect)
         Column(
             modifier = Modifier.weight(1f, fill = false).verticalScroll(scroll),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -119,10 +124,26 @@ internal fun PadPanel(
                 }
                 if (type == ModuleType.SOLAR_ARRAY) FusionSection(state, body, pad, onAction)
                 EvolutionSection(state, body, pad, onAction)
-                Rearrange(state, body, pad, onAction, onMove)
+                Rearrange(state, body, pad, onAction, onMove) { isLeaving = !isLeaving }
+                removal?.let {
+                    DismantleSection(it, state.settings, onKeep = { isLeaving = false }) {
+                        onAction(SimInputEvent.DismantleModule(body.id, pad.index))
+                    }
+                }
             }
         }
     }
+}
+
+/** In the shade a panel is judged by what it does in the sun, like everywhere else on this screen. */
+private fun removalOf(
+    state: GameState,
+    body: BodyState,
+    pad: Pad
+): RemovalReport? {
+    val type = pad.activeType ?: return null
+    val shown = if (isInShade(state, body, pad.index, type)) Nights.byDay(state, body.id) else state
+    return RemovalReport.of(shown, body.id, pad.index)
 }
 
 /** The numbers of the building as it is, each with what the next level turns it into. */
@@ -311,7 +332,8 @@ private fun Rearrange(
     body: BodyState,
     pad: Pad,
     onAction: (SimInputEvent) -> Unit,
-    onMove: () -> Unit
+    onMove: () -> Unit,
+    onDismantle: () -> Unit
 ) {
     var swapping by remember(pad.index) { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -331,7 +353,7 @@ private fun Rearrange(
             }
         }
         OutlinedButton(
-            onClick = { onAction(SimInputEvent.DismantleModule(body.id, pad.index)) },
+            onClick = onDismantle,
             modifier = Modifier.fillMaxWidth().testTag(OrbitTestTags.DISMANTLE_BTN)
         ) {
             Text(stringResource(R.string.action_dismantle), style = MaterialTheme.typography.labelMedium)

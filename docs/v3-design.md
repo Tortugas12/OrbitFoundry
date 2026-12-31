@@ -172,6 +172,8 @@ Factories leave enough stock in place to afford the next level of whatever makes
 - Buildings move only while they work, and so do the conveyors.
 - The panel of a building says what it makes and uses right now, and how much it heats or cools its district.
   An upgrade, a version or a swap shows the old number in grey and the new one in green if it is better, red if not.
+- Dismantling first shows what the whole planet does without the building, in the same way, and what comes back for it
+  (`RemovalReport`). The bars at the top of the panel show it too.
 - Drones fly in to weld when something is built or upgraded.
 - Every resource has one color everywhere, and its own shape.
 - A supply shuttle flies by every 4 to 7 minutes while the game is open. Catching it gives a small extra. Missing it
