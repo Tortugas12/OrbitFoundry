@@ -91,6 +91,9 @@ class ProceduralSoundEngine(
         } catch (argEx: IllegalArgumentException) {
             Log.w(TAG, "Audio format rejected", argEx)
             null
+        } catch (stateEx: IllegalStateException) {
+            Log.w(TAG, "Audio output refused", stateEx)
+            null
         }
     }
 

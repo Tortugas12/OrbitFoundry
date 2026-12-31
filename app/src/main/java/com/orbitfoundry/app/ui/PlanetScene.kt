@@ -30,6 +30,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -148,10 +149,12 @@ internal fun PlanetScene(
         var pointer by remember { mutableStateOf<Offset?>(null) }
         val openDistricts = remember(view.districts) { view.districts.filter { it.isOpen }.map { it.id }.toSet() }
 
-        // The ground keeps its drawing while the camera moves; only its layer is scaled.
+        // The ground is a lot of drawing that rarely changes. The outer layer keeps the finished picture, so what moves
+        // in front of it costs nothing here. The inner one keeps the drawing itself while the camera moves.
+        val keepPicture = Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
         Canvas(
             modifier =
-                Modifier.fillMaxSize().graphicsLayer {
+                Modifier.fillMaxSize().then(keepPicture).graphicsLayer {
                     val shown = camera.shown
                     transformOrigin = TransformOrigin(0f, 0f)
                     scaleX = shown.scale

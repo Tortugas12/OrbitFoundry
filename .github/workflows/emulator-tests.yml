@@ -58,7 +58,8 @@ jobs:
         run: chmod +x gradlew
 
       # A slow emulator can show a "System UI isn't responding" dialog. It would hold window focus and swallow the
-      # key events the tests send, so error dialogs are turned off. Any ANR is still printed after the tests.
+      # key events the tests send, so error dialogs are turned off. Any ANR is still printed after the tests. Memory and the log are
+      # recorded while the tests run, because nothing can be asked of an emulator that has died.
       - name: Run instrumented tests on ${{ matrix.profile }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -74,7 +75,9 @@ jobs:
             adb shell settings put global hide_error_dialogs 1
             adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS || true
             adb logcat -c || true
-            status=0; ./gradlew connectedDebugAndroidTest --stacktrace || status=$?; adb exec-out screencap -p > test_artifacts/${{ matrix.profile }}/screen.png; adb logcat -d > test_artifacts/${{ matrix.profile }}/logcat.txt; adb shell dumpsys window | grep mCurrentFocus; adb logcat -d | grep -E "ANR in|Application is not responding"; if [ $status -ne 0 ]; then adb logcat -d -s TestRunner:E AndroidRuntime:E; fi; exit $status
+            (while sleep 5; do echo "$(date +%T) free MB $(free -m | awk '/^Mem/ {print $7}'), emulator KB $(ps -eo rss=,comm= | awk '/qemu/ {print $1}')"; done) > test_artifacts/${{ matrix.profile }}/memory.txt 2>&1 < /dev/null &
+            adb logcat > test_artifacts/${{ matrix.profile }}/logcat.txt 2>&1 < /dev/null &
+            status=0; ./gradlew connectedDebugAndroidTest --stacktrace || status=$?; D=test_artifacts/${{ matrix.profile }}; timeout 30 adb exec-out screencap -p > $D/screen.png; timeout 30 adb shell dumpsys window | grep mCurrentFocus; grep -E "ANR in|Application is not responding" $D/logcat.txt; if [ $status -ne 0 ]; then echo "--- memory"; tail -n 30 $D/memory.txt; echo "--- host"; sudo dmesg | tail -n 25; echo "--- app"; grep -E "TestRunner|AndroidRuntime|lowmemorykiller|OutOfMemory|libc +:|DEBUG +:" $D/logcat.txt | tail -n 80; echo "--- last lines"; tail -n 40 $D/logcat.txt; fi; exit $status
 
       - name: Capture logcat on failure
         if: always()
