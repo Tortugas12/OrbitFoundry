@@ -4,10 +4,15 @@ import kotlin.math.max
 import kotlin.math.min
 
 object BodyProductionStep {
-    /** Raw materials first, so one tick can carry ore all the way to hulls. */
+    /**
+     * Raw materials first, so one tick can carry ore all the way to hulls. Reactors come before everything, because
+     * their power rests on what was in stock when the tick began.
+     */
     val stageOrder: List<ModuleType> =
         listOf(
+            ModuleType.FUSION_REACTOR,
             ModuleType.ORE_EXTRACTOR,
+            ModuleType.HELIUM3_HARVESTER,
             ModuleType.FUEL_REFINERY,
             ModuleType.ALLOY_SMELTER,
             ModuleType.COMPONENT_FAB,
@@ -73,7 +78,8 @@ object BodyProductionStep {
             val speed = district?.let { budget.throttleFor(it) } ?: 1.0
             pad.index to
                 when {
-                    def.powerProduced > 0.0 -> 1.0
+                    pad.activeType == ModuleType.SOLAR_ARRAY -> Nights.sunAt(body, state, district)
+                    def.powerProduced > 0.0 || def.storage > 0.0 -> 1.0
                     def.coolingProvided > 0.0 -> coolingShare(budget.districts[district])
                     def.outputsPerSec.isEmpty() -> 0.0
                     else -> speed * (busy[pad.index] ?: 0.0)
@@ -105,7 +111,9 @@ object BodyProductionStep {
         state: GameState
     ): Double {
         val district = Districts.districtOf(body.id, pad.index)
-        val throttle = district?.let { budget.throttleFor(it) } ?: 1.0
+        // A reactor doesn't wait for its own power.
+        val isReactor = pad.activeType == ModuleType.FUSION_REACTOR
+        val throttle = if (isReactor || district == null) 1.0 else budget.throttleFor(district)
         return Catalog.outputScale(pad.level) * throttle * Overdrive.outputFactor(state, district)
     }
 
@@ -125,10 +133,10 @@ object BodyProductionStep {
     private fun jobsOf(
         body: BodyState,
         state: GameState,
+        budget: BodyBudget,
         deltaSec: Double
-    ): List<List<Job>> {
-        val budget = ThrottleCalculator.computeBodyBudget(body, state)
-        return stageOrder.map { stage ->
+    ): List<List<Job>> =
+        stageOrder.map { stage ->
             body.pads.filter { it.activeType == stage }.mapNotNull { pad ->
                 Evolutions.workingDef(pad)?.let { def ->
                     val work = workRate(body, pad, budget, state) * deltaSec
@@ -136,7 +144,6 @@ object BodyProductionStep {
                 }
             }
         }
-    }
 
     /**
      * From the last stage back to the first, so each one knows how much the next will take. Without any room in the
@@ -172,7 +179,8 @@ object BodyProductionStep {
         deltaSec: Double,
         onRun: (job: Job, done: Double) -> Unit = { _, _ -> }
     ): BodyState {
-        val stages = jobsOf(body, state, deltaSec)
+        val budget = ThrottleCalculator.computeBodyBudget(body, state, deltaSec)
+        val stages = jobsOf(body, state, budget, deltaSec)
         limitToRoom(body, stages)
         val pool = body.stockpiles.toMutableMap()
         val held = mutableMapOf<ResourceType, Double>()
@@ -195,7 +203,8 @@ object BodyProductionStep {
                 val limit = max(CommonSilo.spaceFor(body.silo, resource), body.stock(resource))
                 if (value.isNaN() || value < 0.0) 0.0 else min(value, limit)
             }
-        return body.copy(stockpiles = capped)
+        val charge = min(body.charge, budget.batteryCapacity) + budget.batteryFlow * deltaSec
+        return body.copy(stockpiles = capped, charge = charge.coerceIn(0.0, budget.batteryCapacity))
     }
 
     /** Returns how much work the building got done with the materials there are. */

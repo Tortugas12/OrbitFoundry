@@ -36,7 +36,11 @@ data class BodyState(
     /** Every pad of the planet, also those in districts that are still closed. */
     val pads: List<Pad>,
     val stockpiles: Map<ResourceType, Double>,
-    val silo: SiloState = SiloState()
+    val silo: SiloState = SiloState(),
+    /** What the batteries hold, in power for one second. */
+    val charge: Double = 0.0,
+    /** When the crew first set foot here. The first morning begins with it. */
+    val landedAtSec: Double = 0.0
 ) {
     fun stock(resource: ResourceType): Double = stockpiles[resource] ?: 0.0
 
@@ -47,33 +51,38 @@ data class BodyState(
     fun freePads(): List<Pad> = pads.filter { it.activeType == null && isPadOpen(it.index) }
 }
 
+/** One kind of goods one world would like to have. */
 @Serializable
-sealed interface RouteDestination {
-    @Serializable
-    data class BodyTarget(val bodyId: BodyId) : RouteDestination
-}
+data class CargoKey(
+    val target: BodyId,
+    val resource: ResourceType
+)
+
+/** The time until the next ship can leave from one Launch Pad. */
+@Serializable
+data class LaunchWait(
+    val bodyId: BodyId,
+    val padIndex: Int,
+    val sec: Double
+)
 
 @Serializable
-data class CargoRoute(
-    val id: String,
-    val sourceBody: BodyId,
-    val destination: RouteDestination,
-    val resource: ResourceType,
-    val batchSize: Double,
-    val enabled: Boolean = true,
-    val cooldownRemainingSec: Double = 0.0,
-    val holding: Boolean = false
+data class ShippingState(
+    /** What the player wants sent first, most urgent at the front. The rest follows by how short it is. */
+    val first: List<CargoKey> = emptyList(),
+    val paused: Set<CargoKey> = emptySet(),
+    val waits: List<LaunchWait> = emptyList()
 )
 
 @Serializable
 data class ShuttleInFlight(
     val id: String,
-    val routeId: String,
-    val sourceBody: BodyId,
-    val destination: RouteDestination,
+    val source: BodyId,
+    val target: BodyId,
     val resource: ResourceType,
     val amount: Double,
-    val totalDurationSec: Double,
+    val totalSec: Double,
+    /** 0 for a ship that waits for room. */
     val remainingSec: Double
 )
 
@@ -100,7 +109,7 @@ data class AchievementFlags(
 data class ParkedUniverse(
     val simTimeSec: Double,
     val bodies: Map<BodyId, BodyState>,
-    val routes: List<CargoRoute> = emptyList(),
+    val shipping: ShippingState = ShippingState(),
     val shuttles: List<ShuttleInFlight> = emptyList()
 )
 
@@ -117,9 +126,8 @@ data class GameState(
     val universe: UniverseId = UniverseId.HOME,
     val parkedUniverses: Map<UniverseId, ParkedUniverse> = emptyMap(),
     val bodies: Map<BodyId, BodyState>,
-    val routes: List<CargoRoute> = emptyList(),
+    val shipping: ShippingState = ShippingState(),
     val shuttles: List<ShuttleInFlight> = emptyList(),
-    val nextRouteSeq: Long = 1L,
     val nextShuttleSeq: Long = 1L,
     val settings: SettingsState = SettingsState(),
     val overdrive: OverdriveState = OverdriveState(),

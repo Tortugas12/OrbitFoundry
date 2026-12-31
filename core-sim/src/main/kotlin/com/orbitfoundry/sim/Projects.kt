@@ -3,14 +3,15 @@ package com.orbitfoundry.sim
 import kotlinx.serialization.Serializable
 import kotlin.math.ceil
 
-/** Everything on the road to the Moon, in the order it turns up. */
+/** Everything on the road out into space, in the order it turns up. */
 @Serializable
 enum class ProjectId {
     BETTER_DRILLING,
     ENGINE_TEST_STAND,
     TEST_ROCKET,
     SATELLITE,
-    MOON_LANDING
+    MOON_LANDING,
+    FUSION
 }
 
 data class ProjectDefinition(
@@ -107,6 +108,18 @@ object Projects {
                         mapOf(ResourceType.FUEL to 40_000.0)
                     ),
                 after = ProjectId.SATELLITE
+            ),
+            ProjectDefinition(
+                id = ProjectId.FUSION,
+                district = DistrictId.EARTH_POWER_RIDGE,
+                deliveries =
+                    listOf(
+                        mapOf(ResourceType.HELIUM3 to 200.0),
+                        mapOf(ResourceType.ALLOYS to 80_000.0, ResourceType.COMPONENTS to 60_000.0),
+                        mapOf(ResourceType.HELIUM3 to 1_000.0, ResourceType.HULLS to 40_000.0)
+                    ),
+                hasLaunch = false,
+                after = ProjectId.MOON_LANDING
             )
         ).associateBy { it.id }
 
@@ -145,7 +158,13 @@ object Projects {
         val fresh = ProjectId.entries.filter { !state.journey.isKnown(it) && hasSpark(state, it) }
         if (fresh.isEmpty()) return state
         fresh.forEach { events.add(SimEmittedEvent.IdeaFound(it)) }
-        return state.copy(journey = JourneyState(state.journey.projects + fresh.associateWith { ProjectState() }))
+        val known = state.copy(journey = JourneyState(state.journey.projects + fresh.associateWith { ProjectState() }))
+        // Goods from another world need a place before the first ship can bring any.
+        return fresh.fold(known) { current, id ->
+            val body = current.body(def(id).district.bodyId)
+            val goods = def(id).deliveries.flatMap { it.keys }.distinct()
+            current.withBody(body.copy(silo = CommonSilo.withPlacesFor(body.silo, goods)))
+        }
     }
 
     private fun hasSpark(
@@ -159,6 +178,7 @@ object Projects {
             ProjectId.ENGINE_TEST_STAND ->
                 DistrictId.EARTH_SPACEPORT in earth.openDistricts && earth.stock(ResourceType.FUEL) >= FUEL_PILE
             ProjectId.MOON_LANDING -> state.journey.isDone(ProjectId.SATELLITE) && earth.stock(ResourceType.HULLS) > 0.0
+            ProjectId.FUSION -> Nights.hasSeenDark(state.body(BodyId.MOON), state)
             ProjectId.TEST_ROCKET, ProjectId.SATELLITE -> after != null && state.journey.isDone(after)
         }
     }
@@ -197,7 +217,9 @@ object Projects {
         events.add(SimEmittedEvent.ProjectDelivered(id, count))
         if (isDone) events.add(SimEmittedEvent.ProjectDone(id))
         val paid = body.copy(stockpiles = ActionProcessor.subtractCost(body.stockpiles, price))
-        return withProject(state.withBody(paid), id, project.copy(delivered = count, isDone = isDone))
+        val learned = if (isDone && id == ProjectId.FUSION) state.knowledge + TechId.FUSION else state.knowledge
+        val built = state.withBody(paid).copy(knowledge = learned)
+        return withProject(built, id, project.copy(delivered = count, isDone = isDone))
     }
 
     /** Costs nothing, however it ends. */

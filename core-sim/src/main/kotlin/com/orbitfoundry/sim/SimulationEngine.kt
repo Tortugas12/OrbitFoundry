@@ -43,7 +43,7 @@ object SimulationEngine {
             val ready = current.copy(overdrive = Overdrive.cool(current.overdrive, deltaSec))
             val flown = if (shuttlesFly) SupplyShuttles.advance(ready, deltaSec) else ready
             val produced = flown.copy(bodies = BodyProductionStep.advanceBodies(flown, deltaSec))
-            val (moved, cargoEvents) = CargoLogisticsStep.advanceLogistics(produced, deltaSec)
+            val (moved, cargoEvents) = Shipping.advance(produced, deltaSec)
             events.addAll(cargoEvents)
             current =
                 moved.copy(
@@ -51,7 +51,8 @@ object SimulationEngine {
                     totalTicksSimulated = moved.totalTicksSimulated + 1L
                 )
         }
-        val inspired = Crew.listen(Projects.findIdeas(current, events), events)
+        val settled = Landing.settle(current, events)
+        val inspired = Crew.listen(Projects.findIdeas(settled, events), events)
         return StepResult(state = Achievements.evaluate(inspired, events), emittedEvents = events)
     }
 }

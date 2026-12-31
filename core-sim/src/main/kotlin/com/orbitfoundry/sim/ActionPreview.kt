@@ -19,7 +19,16 @@ data class ActionEffect(
     /** In °F, for every district the action warms or cools. */
     val temperature: Map<DistrictId, Change>,
     /** What the building itself will do. Null if the action isn't about one, or if it would be closed. */
-    val building: BuildingReport? = null
+    val building: BuildingReport? = null,
+    /** How much more energy the batteries hold, in power for one second. */
+    val battery: Double = 0.0,
+    /** Only where the sun sets. */
+    val night: NightChange? = null
+)
+
+data class NightChange(
+    val before: NightOutlook,
+    val after: NightOutlook
 )
 
 enum class GrowthChoice {
@@ -65,6 +74,7 @@ object ActionPreview {
             is SimInputEvent.ChooseEvolution -> event.padIndex
             is SimInputEvent.SwapModule -> event.padIndex
             is SimInputEvent.BuildModule -> event.padIndex
+            is SimInputEvent.ConvertToFusion -> event.padIndex
             else -> null
         }
 
@@ -73,10 +83,11 @@ object ActionPreview {
      * and for a factory that is slowed down, because more power or cooling helps it more than either.
      */
     fun growthChoice(
-        state: GameState,
+        now: GameState,
         bodyId: BodyId,
         padIndex: Int
     ): GrowthChoice? {
+        val state = Nights.byDay(now, bodyId)
         val body = state.body(bodyId)
         val pad = body.pads.getOrNull(padIndex)
         val type = pad?.activeType
@@ -121,6 +132,7 @@ object ActionPreview {
         return when {
             product != null -> effect.rates[product] ?: 0.0
             def.powerProduced > 0.0 -> effect.powerProduced
+            def.storage > 0.0 -> effect.battery
             def.coolingProvided > 0.0 -> effect.heat[district]?.let { it.after - it.before } ?: 0.0
             else -> 0.0
         }
@@ -163,7 +175,12 @@ object ActionPreview {
                     }.filterValues { kotlin.math.abs(it) > EPSILON },
             power = Change(was.powerRatio, now.powerRatio),
             heat = heat,
-            temperature = temperature
+            temperature = temperature,
+            battery = now.batteryCapacity - was.batteryCapacity,
+            night =
+                Nights.outlook(before, beforeState)?.let { old ->
+                    Nights.outlook(after, afterState)?.let { NightChange(old, it) }
+                }
         )
     }
 }

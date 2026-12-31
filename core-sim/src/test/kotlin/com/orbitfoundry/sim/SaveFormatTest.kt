@@ -17,7 +17,7 @@ class SaveFormatTest {
 
     @Test
     fun `a save survives the round trip, waiting universe included`() {
-        val parked = mapOf(UniverseId.HOME to ParkedUniverse(12.0, state.bodies, state.routes))
+        val parked = mapOf(UniverseId.HOME to ParkedUniverse(12.0, state.bodies, state.shipping))
         val full = state.copy(parkedUniverses = parked, achievements = AchievementFlags(setOf("first_module")))
         assertEquals(full, SaveCodec.decode(SaveCodec.encode(full)))
     }

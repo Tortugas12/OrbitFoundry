@@ -34,7 +34,12 @@ enum class CrewLine(val speaker: CrewMember) {
     ROCKET_DONE(CrewMember.JUNO),
     SATELLITE_DONE(CrewMember.ELLIS),
     MOON_IDEA(CrewMember.JUNO),
-    MOON_DONE(CrewMember.JUNO)
+    MOON_DONE(CrewMember.JUNO),
+    FIRST_NIGHT(CrewMember.ELLIS),
+    FIRST_HELIUM(CrewMember.DOT),
+    FIRST_CARGO(CrewMember.JUNO),
+    FUSION_IDEA(CrewMember.ELLIS),
+    FUSION_DONE(CrewMember.DOT)
 }
 
 /** Which lines have been said, oldest first, so they can be read again. */
@@ -70,6 +75,9 @@ object Crew {
             CrewLine.FIRST_HEAT -> ThrottleCalculator.computeBodyBudget(earth, state).hotDistricts.isNotEmpty()
             CrewLine.LOW_POWER -> ThrottleCalculator.computeBodyBudget(earth, state).powerRatio < 1.0
             CrewLine.FIRST_CHOICE -> earth.pads.any { Evolutions.openChoice(state, it) != null }
+            CrewLine.FIRST_NIGHT -> Nights.hasSeenDark(state.body(BodyId.MOON), state)
+            CrewLine.FIRST_HELIUM -> state.body(BodyId.MOON).stock(ResourceType.HELIUM3) >= 1.0
+            CrewLine.FIRST_CARGO -> state.nextShuttleSeq > 1L
             else -> isProjectLineDue(state.journey, line)
         }
     }
@@ -89,6 +97,8 @@ object Crew {
             CrewLine.SATELLITE_DONE -> journey.isDone(ProjectId.SATELLITE)
             CrewLine.MOON_IDEA -> journey.isKnown(ProjectId.MOON_LANDING)
             CrewLine.MOON_DONE -> journey.isDone(ProjectId.MOON_LANDING)
+            CrewLine.FUSION_IDEA -> journey.isKnown(ProjectId.FUSION)
+            CrewLine.FUSION_DONE -> journey.isDone(ProjectId.FUSION)
             else -> false
         }
 }

@@ -59,16 +59,34 @@ object GoalTracker {
             Step.Build(ModuleType.FUEL_REFINERY)
         )
 
-    /** Follows from the state alone, so nothing has to be saved and no goal can be missed. */
-    fun current(state: GameState): Goal? {
-        val earth = state.body(BodyId.EARTH)
-        return earthRoad.firstNotNullOfOrNull { step ->
+    private val moonRoad: List<Step> =
+        listOf(
+            Step.Build(ModuleType.ORE_EXTRACTOR),
+            Step.Open(DistrictId.MOON_WORKS),
+            Step.Build(ModuleType.HELIUM3_HARVESTER),
+            Step.Build(ModuleType.LAUNCH_PAD),
+            Step.Open(DistrictId.MOON_BRIGHT_RIDGE)
+        )
+
+    /**
+     * The next step on one world. Follows from the state alone, so nothing has to be saved and no goal can be missed.
+     */
+    fun current(
+        state: GameState,
+        bodyId: BodyId = BodyId.EARTH
+    ): Goal? {
+        val body = state.body(bodyId)
+        // Supplies for the Moon have to leave from somewhere.
+        val port = Step.Build(ModuleType.LAUNCH_PAD).takeIf { TechId.ROCKETRY in state.knowledge }
+        val road = if (bodyId == BodyId.EARTH) earthRoad + listOfNotNull(port) else moonRoad
+        val project = Projects.current(state)?.takeIf { Projects.def(it).district.bodyId == bodyId }
+        return road.firstNotNullOfOrNull { step ->
             when (step) {
                 is Step.Build ->
-                    Goal.BuildFirst(step.type).takeIf { earth.pads.none { pad -> pad.activeType == step.type } }
-                is Step.Open -> openGoal(earth, step.district)
+                    Goal.BuildFirst(step.type).takeIf { body.pads.none { pad -> pad.activeType == step.type } }
+                is Step.Open -> openGoal(body, step.district)
             }
-        } ?: Projects.current(state)?.let { projectGoal(state, earth, it) } ?: nextLevelGoal(earth)
+        } ?: project?.let { projectGoal(state, body, it) } ?: nextLevelGoal(body)
     }
 
     private fun projectGoal(

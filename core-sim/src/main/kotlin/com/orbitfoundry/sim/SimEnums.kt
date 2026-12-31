@@ -27,13 +27,17 @@ enum class ModuleType {
     FUEL_REFINERY,
     SOLAR_ARRAY,
     RADIATOR_FIN,
-    LAUNCH_PAD
+    LAUNCH_PAD,
+    HELIUM3_HARVESTER,
+    BATTERY_BANK,
+    FUSION_REACTOR
 }
 
 /** Things the player has learned. Knowledge belongs to the player, not to a planet or a universe. */
 @Serializable
 enum class TechId {
-    ROCKETRY
+    ROCKETRY,
+    FUSION
 }
 
 @Serializable
@@ -90,8 +94,6 @@ enum class RejectionReason {
     SHUTTLE_GONE,
     CHOICE_NOT_OPEN,
     PROJECT_NOT_READY,
-    NO_LAUNCH_PAD,
-    INVALID_ROUTE,
     INVALID_SPLIT
 }
 

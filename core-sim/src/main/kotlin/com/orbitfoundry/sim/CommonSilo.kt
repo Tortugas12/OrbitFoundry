@@ -71,12 +71,28 @@ object CommonSilo {
         perk: EvolutionPerk
     ): Boolean = !silo.isRefitting && silo.version?.let { versions.getValue(it).perk } == perk
 
-    /** A resource made here for the first time gets a place without any space. The player decides who makes room. */
-    fun withProductsOf(
+    /**
+     * A resource a new building makes gets a place without any space, and so does one that has to come from another
+     * world. The player decides who makes room.
+     */
+    fun withGoodsOf(
         silo: SiloState,
         type: ModuleType
     ): SiloState {
-        val new = Catalog.moduleDef(type).outputsPerSec.keys.filter { it !in silo.shares }
+        val brought =
+            when (type) {
+                ModuleType.LAUNCH_PAD -> setOf(ResourceType.FUEL)
+                ModuleType.FUSION_REACTOR -> setOf(ResourceType.HELIUM3)
+                else -> emptySet()
+            }
+        return withPlacesFor(silo, Catalog.moduleDef(type).outputsPerSec.keys + brought)
+    }
+
+    fun withPlacesFor(
+        silo: SiloState,
+        resources: Collection<ResourceType>
+    ): SiloState {
+        val new = resources.filter { it !in silo.shares }
         return if (new.isEmpty()) silo else silo.copy(shares = silo.shares + new.associateWith { 0.0 })
     }
 

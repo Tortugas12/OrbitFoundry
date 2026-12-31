@@ -16,7 +16,11 @@ data class BuildingReport(
     val powerUsed: Double,
     /** The temperature of its district without it and with it, in °F. */
     val temperature: Change,
-    val waitsFor: WaitReason?
+    val waitsFor: WaitReason?,
+    /** For a battery, the energy it can hold. */
+    val storage: Double = 0.0,
+    /** For a Launch Pad, what one ship carries. */
+    val cargo: Double = 0.0
 ) {
     companion object {
         private const val NEARLY = 0.99
@@ -54,7 +58,9 @@ data class BuildingReport(
                         !isWaiting -> null
                         isFull -> WaitReason.SPACE
                         else -> WaitReason.MATERIALS
-                    }
+                    },
+                storage = load.storage,
+                cargo = Shipping.cargoOf(body, pad)
             )
         }
 

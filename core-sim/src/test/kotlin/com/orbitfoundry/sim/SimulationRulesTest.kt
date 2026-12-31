@@ -20,17 +20,12 @@ class SimulationRulesTest {
         val offline = OfflineCatchUpEngine.simulateOffline(start, seconds.toLong()).state
         // A shipment can be loaded just before or just after the last tick, so one load may be in either place.
         val slack =
-            start.routes.maxOfOrNull {
-                CargoLogisticsStep.payloadCapacity(
-                    start.body(it.sourceBody),
-                    it.batchSize
-                )
-            }
+            start.bodies.values.flatMap { body -> body.pads.map { Shipping.cargoOf(body, it) } }.max().coerceAtLeast(5.0)
         for (body in BodyId.entries) {
             for (resource in ResourceType.entries) {
                 val a = online.body(body).stock(resource)
                 val b = offline.body(body).stock(resource)
-                val allowed = max(slack ?: 5.0, 0.02 * max(a, b))
+                val allowed = max(slack, 0.02 * max(a, b))
                 assertTrue("$body $resource online $a offline $b", abs(a - b) <= allowed)
             }
         }
@@ -95,25 +90,30 @@ class SimulationRulesTest {
     @Test
     fun `everything paid comes back in full, even when storage is full`() {
         val stock = ResourceType.entries.associateWith { 50_000.0 }
-        val start = TestStates.stateWith(TestStates.body(BodyId.EARTH, stock = stock))
+        val start =
+            TestStates.stateWith(
+                TestStates.body(BodyId.EARTH, stock = stock),
+                TestStates.body(BodyId.MOON, stock = stock)
+            )
         for (type in ModuleType.entries) {
+            val world = Catalog.moduleDef(type).onlyOn ?: BodyId.EARTH
             val known = start.copy(knowledge = TechId.entries.toSet())
-            var state = TestStates.send(known, SimInputEvent.BuildModule(BodyId.EARTH, 3, type)).state
-            repeat(6) { state = TestStates.send(state, SimInputEvent.UpgradeModule(BodyId.EARTH, 3)).state }
-            assertEquals(7, state.body(BodyId.EARTH).pads[3].level)
+            var state = TestStates.send(known, SimInputEvent.BuildModule(world, 3, type)).state
+            repeat(6) { state = TestStates.send(state, SimInputEvent.UpgradeModule(world, 3)).state }
+            assertEquals(7, state.body(world).pads[3].level)
             val swapped =
                 TestStates.send(
                     state,
-                    SimInputEvent.SwapModule(BodyId.EARTH, 3, ModuleType.SOLAR_ARRAY)
+                    SimInputEvent.SwapModule(world, 3, ModuleType.SOLAR_ARRAY)
                 ).state
             for (built in listOf(state, swapped)) {
-                val gone = TestStates.send(built, SimInputEvent.DismantleModule(BodyId.EARTH, 3)).state
+                val gone = TestStates.send(built, SimInputEvent.DismantleModule(world, 3)).state
                 for ((resource, amount) in stock) {
-                    assertEquals("$type $resource", amount, gone.body(BodyId.EARTH).stock(resource), delta)
+                    assertEquals("$type $resource", amount, gone.body(world).stock(resource), delta)
                 }
                 // A tick later the refund is still there, although it fills the storage to the brim.
                 val later = SimulationEngine.step(gone, 60.0).state
-                assertEquals(50_000.0, later.body(BodyId.EARTH).stock(ResourceType.ORE), delta)
+                assertEquals(50_000.0, later.body(world).stock(ResourceType.ORE), delta)
             }
         }
     }
@@ -136,28 +136,6 @@ class SimulationRulesTest {
         for (pad in listOf(0, 1, 4)) {
             assertNull(TestStates.rejection(TestStates.send(later, SimInputEvent.UpgradeModule(BodyId.EARTH, pad))))
         }
-    }
-
-    @Test
-    fun `cargo waits for room and is never lost`() {
-        val base = TestStates.populated()
-        val cap = CommonSilo.spaceFor(base.body(BodyId.MOON).silo, ResourceType.ALLOYS)
-        val fullMoon = base.body(BodyId.MOON).copy(stockpiles = mapOf(ResourceType.ALLOYS to cap))
-        val quietEarth =
-            base.body(BodyId.EARTH).let { earth ->
-                earth.copy(pads = earth.pads.map { if (it.moduleType == ModuleType.LAUNCH_PAD) it else Pad(it.index) })
-            }
-        val start = base.withBody(fullMoon).withBody(quietEarth)
-
-        fun total(state: GameState) =
-            state.bodies.values.sumOf { it.stock(ResourceType.ALLOYS) } + state.shuttles.sumOf { it.amount }
-        val held = OfflineCatchUpEngine.simulateOffline(start, 3_600L).state
-        assertEquals(total(start), total(held), delta)
-        assertTrue(held.routes.single().holding)
-        val roomy = held.withBody(held.body(BodyId.MOON).copy(stockpiles = emptyMap()))
-        val landed = OfflineCatchUpEngine.simulateOffline(roomy, 60L).state
-        assertTrue(landed.body(BodyId.MOON).stock(ResourceType.ALLOYS) > 0.0)
-        assertEquals(total(roomy), total(landed), delta)
     }
 
     @Test

@@ -42,7 +42,7 @@ class JourneyTest {
             done += result.emittedEvents.filterIsInstance<SimEmittedEvent.ProjectDone>().map { it.projectId }
             state = result.state.withBody(result.state.body(BodyId.EARTH).copy(stockpiles = rich))
         }
-        assertEquals(ProjectId.entries - ProjectId.BETTER_DRILLING, done)
+        assertEquals(ProjectId.entries - setOf(ProjectId.BETTER_DRILLING, ProjectId.FUSION), done)
     }
 
     @Test
@@ -123,7 +123,7 @@ class JourneyTest {
         val first = TestStates.send(start)
         assertEquals(listOf(CrewLine.WELCOME), first.state.crew.lines)
         assertTrue(TestStates.send(first.state).emittedEvents.none { it is SimEmittedEvent.CrewSpoke })
-        val player = CasualPlayer(PlayStyle.CARELESS, 2).also { it.play(3) }
+        val player = CasualPlayer(PlayStyle.CARELESS, 2).also { it.play(5) }
         val said = player.state.crew.lines
         assertEquals("no line twice", said.distinct(), said)
         val missing = CrewLine.entries - said.toSet() - CrewLine.ROCKET_SHORT

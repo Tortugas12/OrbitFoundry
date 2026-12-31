@@ -18,7 +18,7 @@ object Achievements {
             "first_module".takeIf { built.size >= 2 },
             "earth_foundry".takeIf { ModuleType.HULL_SHIPYARD in built },
             "moon_outpost".takeIf { state.body(BodyId.MOON).unlocked },
-            "solar_network".takeIf { state.routes.isNotEmpty() }
+            "solar_network".takeIf { state.nextShuttleSeq > 1L }
         )
     }
 }

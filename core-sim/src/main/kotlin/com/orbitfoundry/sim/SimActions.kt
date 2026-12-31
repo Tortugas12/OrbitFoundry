@@ -14,17 +14,12 @@ sealed interface SimInputEvent {
 
     data class OpenDistrict(val districtId: DistrictId) : SimInputEvent
 
-    data class CreateOrUpdateRoute(
-        val routeId: String? = null,
-        val sourceBody: BodyId,
-        val destination: RouteDestination,
-        val resource: ResourceType,
-        val batchSize: Double
-    ) : SimInputEvent
+    /** Turns a solar panel into a Fusion Reactor. It keeps its level and its choices. */
+    data class ConvertToFusion(val bodyId: BodyId, val padIndex: Int) : SimInputEvent
 
-    data class ToggleRoute(val routeId: String, val enabled: Boolean) : SimInputEvent
+    data class SendFirst(val cargo: CargoKey) : SimInputEvent
 
-    data class RemoveRoute(val routeId: String) : SimInputEvent
+    data class PauseCargo(val cargo: CargoKey, val isPaused: Boolean) : SimInputEvent
 
     data class TriggerOverdrive(val districtId: DistrictId) : SimInputEvent
 
@@ -87,11 +82,14 @@ sealed interface SimEmittedEvent {
 
     data class DistrictOpened(val districtId: DistrictId) : SimEmittedEvent
 
-    data class RouteUpdated(val routeId: String) : SimEmittedEvent
+    data class ConvertedToFusion(val bodyId: BodyId, val padIndex: Int) : SimEmittedEvent
 
-    data class ShuttleLaunched(val shuttleId: String, val resource: ResourceType, val amount: Double) : SimEmittedEvent
+    /** The first landing on a new world. */
+    data class WorldReached(val bodyId: BodyId) : SimEmittedEvent
 
-    data class ShuttleDelivered(val shuttleId: String, val resource: ResourceType, val amount: Double) : SimEmittedEvent
+    data class ShuttleLaunched(val shuttle: ShuttleInFlight) : SimEmittedEvent
+
+    data class ShuttleDelivered(val shuttle: ShuttleInFlight) : SimEmittedEvent
 
     data class OverdriveActivated(val districtId: DistrictId) : SimEmittedEvent
 

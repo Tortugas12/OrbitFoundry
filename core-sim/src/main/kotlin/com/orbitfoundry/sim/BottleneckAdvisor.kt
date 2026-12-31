@@ -4,6 +4,9 @@ package com.orbitfoundry.sim
 sealed interface Problem {
     data object LowPower : Problem
 
+    /** The dark slows the planet down, although it has enough power by day. */
+    data object DarkNight : Problem
+
     data class Overheating(val district: DistrictId) : Problem
 
     data class MissingInput(val consumer: ModuleType, val resource: ResourceType) : Problem
@@ -26,13 +29,14 @@ object BottleneckAdvisor {
     private const val SHORTAGE_BUFFER_SEC = 30.0
     private const val MIN_IMPROVEMENT = 1e-6
     private const val LATER_SPACE = 0.001
+    private const val GROUNDWORK_WORTH = 0.05
 
     fun advise(
         body: BodyState,
         state: GameState
     ): Advice? {
-        val calm = withoutPush(state)
-        val problem = findProblem(body, calm) ?: return null
+        val problem = findProblem(body, state) ?: return null
+        val calm = calmDay(state, body.id)
         val action = bestFix(body, calm, problem)
         val affordable = action != null && isAffordable(body, calm, action)
         return Advice(problem, action, affordable)
@@ -45,18 +49,27 @@ object BottleneckAdvisor {
         if (!body.unlocked) return null
         // Quick and free to fix, and everything further down the chain waits for it.
         noSpace(body)?.let { return it }
-        val calm = withoutPush(state)
+        val calm = calmDay(state, body.id)
         val budget = ThrottleCalculator.computeBodyBudget(body, calm)
         val hottest = budget.districts.values.filter { it.isHot }.minByOrNull { it.thermalRatio }
         return when {
             budget.powerRatio < 1.0 && budget.powerRatio <= (hottest?.thermalRatio ?: 1.0) -> Problem.LowPower
             hottest != null -> Problem.Overheating(hottest.id)
+            Nights.isDark(body, state) && isSlowAtNight(body, calm) -> Problem.DarkNight
             else -> missingInput(body, calm) ?: storageTooSmall(body, calm)
         }
     }
 
-    /** Half a minute of overdrive is no reason to rebuild anything. */
-    private fun withoutPush(state: GameState): GameState = state.copy(overdrive = OverdriveState())
+    /** Half a minute of overdrive is no reason to rebuild anything, and nor is a sunset. */
+    private fun calmDay(
+        state: GameState,
+        bodyId: BodyId
+    ): GameState = Nights.byDay(state.copy(overdrive = OverdriveState()), bodyId)
+
+    private fun isSlowAtNight(
+        body: BodyState,
+        state: GameState
+    ): Boolean = Nights.outlook(body, state)?.let { it.speed < 1.0 } == true
 
     private data class Fix(
         val action: SimInputEvent,
@@ -98,7 +111,11 @@ object BottleneckAdvisor {
         problem: Problem
     ): List<SimInputEvent> =
         when (problem) {
-            Problem.LowPower -> addOrRaise(body, ModuleType.SOLAR_ARRAY, body.freePads(), swaps = true)
+            Problem.LowPower ->
+                addOrRaise(body, ModuleType.SOLAR_ARRAY, body.freePads(), swaps = true) + reactors(body, state)
+            Problem.DarkNight ->
+                addOrRaise(body, ModuleType.BATTERY_BANK, body.freePads(), swaps = false) +
+                    addOrRaise(body, ModuleType.SOLAR_ARRAY, body.freePads(), swaps = false) + reactors(body, state)
             is Problem.Overheating -> {
                 val here = Districts.padIndices(problem.district).toSet()
                 val cooler = addOrRaise(body, ModuleType.RADIATOR_FIN, body.pads.filter { it.index in here }, true)
@@ -112,6 +129,16 @@ object BottleneckAdvisor {
             }
             is Problem.StorageTooSmall -> roomier(body, state, problem.resource, problem.needed)
         }
+
+    private fun reactors(
+        body: BodyState,
+        state: GameState
+    ): List<SimInputEvent> {
+        val raises = body.pads.filter { it.activeType == ModuleType.FUSION_REACTOR }
+        val converts = body.pads.filter { it.activeType == ModuleType.SOLAR_ARRAY && TechId.FUSION in state.knowledge }
+        return raises.map { SimInputEvent.UpgradeModule(body.id, it.index) } +
+            converts.map { SimInputEvent.ConvertToFusion(body.id, it.index) }
+    }
 
     private fun roomier(
         body: BodyState,
@@ -158,6 +185,13 @@ object BottleneckAdvisor {
     ): Double {
         return when (problem) {
             Problem.LowPower -> lift(effect.power, effect.heat.values)
+            Problem.DarkNight ->
+                effect.night?.let { night ->
+                    val speed = lift(Change(night.before.speed, night.after.speed), effect.heat.values + effect.power)
+                    // Batteries and spare power by day only help together, so half of the answer counts a little.
+                    val groundwork = night.after.groundwork - night.before.groundwork
+                    if (speed < 0.0) speed else speed + groundwork * GROUNDWORK_WORTH
+                } ?: 0.0
             is Problem.Overheating -> {
                 val others = effect.heat.filterKeys { it != problem.district }.values
                 lift(effect.heat[problem.district], others + listOfNotNull(effect.power))
@@ -199,7 +233,9 @@ object BottleneckAdvisor {
         state: GameState
     ): Problem.MissingInput? {
         val rates = BodyProductionStep.computeNetRatesPerSec(body, state)
-        val installed = BodyProductionStep.stageOrder.filter { type -> body.pads.any { it.activeType == type } }
+        // Reactors keep going without Helium-3, so they come last.
+        val stages = BodyProductionStep.stageOrder - ModuleType.FUSION_REACTOR + ModuleType.FUSION_REACTOR
+        val installed = stages.filter { type -> body.pads.any { it.activeType == type } }
         return installed.firstNotNullOfOrNull { consumer ->
             Catalog.moduleDef(consumer).inputsPerSec.entries
                 .firstOrNull { (resource, perSec) ->
@@ -213,7 +249,7 @@ object BottleneckAdvisor {
     /** Having no space is fine as long as another building takes the goods right away. */
     private fun noSpace(body: BodyState): Problem.NoSpace? {
         val built = body.builtPads().mapNotNull { pad -> pad.activeType?.let { Catalog.moduleDef(it) } }
-        val passedOn = built.flatMap { it.inputsPerSec.keys }.toSet()
+        val passedOn = built.filter { it.type != ModuleType.FUSION_REACTOR }.flatMap { it.inputsPerSec.keys }.toSet()
         return built.flatMap { it.outputsPerSec.keys }
             .firstOrNull { it !in passedOn && CommonSilo.spaceFor(body.silo, it) <= 0.0 }
             ?.let { Problem.NoSpace(it) }

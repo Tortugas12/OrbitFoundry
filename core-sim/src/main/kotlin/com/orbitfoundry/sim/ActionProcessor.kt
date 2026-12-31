@@ -22,7 +22,8 @@ object ActionProcessor {
             is SimInputEvent.MoveModule -> onBody(state, event.bodyId, events) { move(it, event) }
             is SimInputEvent.OpenDistrict -> onBody(state, event.districtId.bodyId, events) { open(it, event) }
             is SimInputEvent.UpdateSettings -> state.copy(settings = event.settings)
-            else -> RouteAndBoostHandlers.processEvent(state, event, events)
+            is SimInputEvent.ConvertToFusion -> onBody(state, event.bodyId, events) { convert(it, event, state) }
+            else -> WorldActions.processEvent(state, event, events)
         }
 
     /** What an action costs right now. Swapping also hands back the old building's cost. */
@@ -38,6 +39,7 @@ object ActionProcessor {
                     pad.activeType?.let { Catalog.moduleCostForLevel(it, pad.level + 1) }
                 } ?: emptyMap()
             is SimInputEvent.OpenDistrict -> Districts.def(event.districtId).openCost
+            is SimInputEvent.ConvertToFusion -> Fusion.conversionCost
             is SimInputEvent.DeliverToProject -> Projects.nextDelivery(state, event.projectId).orEmpty()
             is SimInputEvent.ChooseEvolution ->
                 state.body(event.bodyId).pads.getOrNull(event.padIndex)?.activeType
@@ -90,7 +92,7 @@ object ActionProcessor {
                 body.pads.getOrNull(event.padIndex) == null -> RejectionReason.INVALID_PAD
                 !body.isPadOpen(event.padIndex) -> RejectionReason.DISTRICT_LOCKED
                 body.pads[event.padIndex].moduleType != null -> RejectionReason.PAD_OCCUPIED
-                !Catalog.isAvailable(event.moduleType, state) -> RejectionReason.MODULE_NOT_AVAILABLE
+                !Catalog.isAvailable(event.moduleType, body.id, state) -> RejectionReason.MODULE_NOT_AVAILABLE
                 !canAfford(body.stockpiles, cost) -> RejectionReason.INSUFFICIENT_RESOURCES
                 else -> null
             }
@@ -100,7 +102,7 @@ object ActionProcessor {
             body.copy(
                 pads = replacePad(body.pads, built),
                 stockpiles = subtractCost(body.stockpiles, cost),
-                silo = CommonSilo.withProductsOf(body.silo, event.moduleType)
+                silo = CommonSilo.withGoodsOf(body.silo, event.moduleType)
             ),
             SimEmittedEvent.ModuleBuilt(body.id, event.padIndex, event.moduleType)
         )
@@ -151,7 +153,7 @@ object ActionProcessor {
         val rejection =
             when {
                 pad.moduleType == null -> RejectionReason.PAD_EMPTY
-                !Catalog.isAvailable(event.newModuleType, state) -> RejectionReason.MODULE_NOT_AVAILABLE
+                !Catalog.isAvailable(event.newModuleType, body.id, state) -> RejectionReason.MODULE_NOT_AVAILABLE
                 !canAfford(refundedPool, cost) -> RejectionReason.INSUFFICIENT_RESOURCES
                 else -> null
             }
@@ -161,9 +163,37 @@ object ActionProcessor {
             body.copy(
                 pads = replacePad(body.pads, swapped),
                 stockpiles = subtractCost(refundedPool, cost),
-                silo = CommonSilo.withProductsOf(body.silo, event.newModuleType)
+                silo = CommonSilo.withGoodsOf(body.silo, event.newModuleType)
             ),
             SimEmittedEvent.ModuleSwapped(body.id, pad.index, event.newModuleType)
+        )
+    }
+
+    private fun convert(
+        body: BodyState,
+        event: SimInputEvent.ConvertToFusion,
+        state: GameState
+    ): Outcome {
+        val pad = body.pads.getOrNull(event.padIndex) ?: return Outcome.Rejected(RejectionReason.INVALID_PAD)
+        val fusion = ModuleType.FUSION_REACTOR
+        val rejection =
+            when {
+                pad.activeType == null -> RejectionReason.PAD_EMPTY
+                pad.activeType != ModuleType.SOLAR_ARRAY || !Catalog.isAvailable(fusion, body.id, state) ->
+                    RejectionReason.MODULE_NOT_AVAILABLE
+                !canAfford(body.stockpiles, Fusion.conversionCost) -> RejectionReason.INSUFFICIENT_RESOURCES
+                else -> null
+            }
+        if (rejection != null) return Outcome.Rejected(rejection)
+        val converted =
+            pad.copy(moduleType = fusion, investedCost = addMaps(pad.investedCost, Fusion.conversionCost))
+        return Outcome.Done(
+            body.copy(
+                pads = replacePad(body.pads, converted),
+                stockpiles = subtractCost(body.stockpiles, Fusion.conversionCost),
+                silo = CommonSilo.withGoodsOf(body.silo, fusion)
+            ),
+            SimEmittedEvent.ConvertedToFusion(body.id, pad.index)
         )
     }
 

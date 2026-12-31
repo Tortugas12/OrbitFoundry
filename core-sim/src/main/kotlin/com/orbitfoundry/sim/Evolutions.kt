@@ -34,6 +34,8 @@ data class Evolution(
     val extraPower: Double = 0.0,
     /** This share of its cooling also reaches every other open district. */
     val sharedCooling: Double = 0.0,
+    val launchFuel: Double = 1.0,
+    val launchTime: Double = 1.0,
     val perk: EvolutionPerk? = null
 )
 
@@ -47,6 +49,10 @@ object Evolutions {
     private val more = Evolution(output = 1.3, input = 1.4)
     private val thrifty = Evolution(input = 0.6)
 
+    private val powerVersions = Evolution(output = 1.5, heat = 4.0) to Evolution(output = 1.2, heat = 0.25)
+    private val powerSpecialties =
+        Evolution(output = 1.25) to Evolution(output = 1.05, perk = EvolutionPerk.LONGER_OVERDRIVE)
+
     private val versions: Map<ModuleType, Pair<Evolution, Evolution>> =
         mapOf(
             ModuleType.ORE_EXTRACTOR to (lowPower to lowHeat),
@@ -54,7 +60,12 @@ object Evolutions {
             ModuleType.COMPONENT_FAB to (lowPower to lowHeat),
             ModuleType.HULL_SHIPYARD to (lowPower to lowHeat),
             ModuleType.FUEL_REFINERY to (lowPower to lowHeat),
-            ModuleType.SOLAR_ARRAY to (Evolution(output = 1.5, heat = 4.0) to Evolution(output = 1.2, heat = 0.25)),
+            ModuleType.SOLAR_ARRAY to powerVersions,
+            ModuleType.FUSION_REACTOR to powerVersions,
+            ModuleType.HELIUM3_HARVESTER to (lowPower to lowHeat),
+            ModuleType.BATTERY_BANK to (Evolution(output = 1.7, heat = 4.0) to Evolution(output = 1.3, heat = 0.0)),
+            ModuleType.LAUNCH_PAD to
+                (Evolution(output = 1.3, launchFuel = 1.2) to Evolution(output = 1.1, power = 4.0, launchFuel = 0.0)),
             ModuleType.RADIATOR_FIN to (Evolution(output = 1.2, power = 0.0) to Evolution(output = 1.7, power = 7.0))
         )
 
@@ -69,8 +80,16 @@ object Evolutions {
             ModuleType.COMPONENT_FAB to (more to thrifty),
             ModuleType.HULL_SHIPYARD to (more to Evolution(perk = EvolutionPerk.CHEAPER_PROJECTS)),
             ModuleType.FUEL_REFINERY to (Evolution(output = 1.5) to Evolution(output = 0.5, extraPower = 9.0)),
-            ModuleType.SOLAR_ARRAY to
-                (Evolution(output = 1.25) to Evolution(output = 1.05, perk = EvolutionPerk.LONGER_OVERDRIVE)),
+            ModuleType.SOLAR_ARRAY to powerSpecialties,
+            ModuleType.FUSION_REACTOR to powerSpecialties,
+            ModuleType.HELIUM3_HARVESTER to
+                (
+                    Evolution(output = 1.3, heat = 1.3) to
+                        Evolution(extraOutputs = mapOf(ResourceType.ORE to 1.0))
+                ),
+            ModuleType.BATTERY_BANK to (Evolution(output = 1.4) to Evolution(extraPower = 4.0)),
+            ModuleType.LAUNCH_PAD to
+                (Evolution(output = 2.0, launchTime = 1.5) to Evolution(output = 0.8, launchTime = 0.5)),
             ModuleType.RADIATOR_FIN to (Evolution(output = 1.3) to Evolution(sharedCooling = 0.35))
         )
 
@@ -224,7 +243,11 @@ object Evolutions {
             coolingProvided = def.coolingProvided * evolution.output,
             sharedCooling = def.sharedCooling + evolution.sharedCooling,
             inputsPerSec = def.inputsPerSec.mapValues { (_, rate) -> rate * evolution.input },
-            outputsPerSec = ActionProcessor.addMaps(made, evolution.extraOutputs)
+            outputsPerSec = ActionProcessor.addMaps(made, evolution.extraOutputs),
+            storage = def.storage * evolution.output,
+            cargo = def.cargo * evolution.output,
+            launchFuel = def.launchFuel * evolution.launchFuel,
+            launchSec = def.launchSec * evolution.launchTime
         )
     }
 }
