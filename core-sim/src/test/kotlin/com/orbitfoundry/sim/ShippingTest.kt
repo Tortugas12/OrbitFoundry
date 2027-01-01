@@ -2,13 +2,14 @@ package com.orbitfoundry.sim
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ShippingTest {
     private val delta = 1e-6
-    private val alloys = CargoKey(BodyId.MOON, ResourceType.ALLOYS)
-    private val helium = CargoKey(BodyId.EARTH, ResourceType.HELIUM3)
+    private val earthPad = 14
 
     /** Nothing is made anywhere, so every change comes from shipping. */
     private fun quiet(
@@ -17,7 +18,7 @@ class ShippingTest {
     ): GameState =
         TestStates.populated().let { state ->
             state
-                .withBody(TestStates.body(BodyId.EARTH, 14 to ModuleType.LAUNCH_PAD, stock = earthStock))
+                .withBody(TestStates.body(BodyId.EARTH, earthPad to ModuleType.LAUNCH_PAD, stock = earthStock))
                 .withBody(TestStates.body(BodyId.MOON, 0 to ModuleType.SOLAR_ARRAY, stock = moonStock))
                 .copy(journey = JourneyState(state.journey.projects + (ProjectId.FUSION to ProjectState())))
         }
@@ -27,12 +28,36 @@ class ShippingTest {
         resource: ResourceType
     ): Double =
         state.bodies.values.sumOf { it.stock(resource) } +
-            state.shuttles.filter { it.resource == resource }.sumOf { it.amount }
+            state.shuttles.sumOf { it.effectiveCargo[resource] ?: 0.0 } +
+            state.shipping.shipments.sumOf { shipment ->
+                (shipment.loaded[resource] ?: 0.0) + if (resource == ResourceType.FUEL) shipment.fuelLoaded else 0.0
+            }
 
     @Test
-    fun `ships bring what is asked for and nothing gets lost on the way`() {
+    fun `conveyors load mixed cargo and fuel per second and ship launches when full`() {
         val start = quiet()
-        val later = OfflineCatchUpEngine.simulateOffline(start, 3_600L).state
+        val manifest = mapOf(ResourceType.ALLOYS to 200.0, ResourceType.COMPONENTS to 100.0)
+        val configured =
+            TestStates.send(
+                start,
+                SimInputEvent.ConfigureShipment(BodyId.EARTH, earthPad, BodyId.MOON, manifest)
+            ).state
+        val pad = configured.body(BodyId.EARTH).pads[earthPad]
+        val loadRates = Shipping.activeLoadRates(configured.body(BodyId.EARTH), pad, configured)
+        assertTrue(loadRates[ResourceType.ALLOYS] ?: 0.0 > 0.0)
+        assertTrue(loadRates[ResourceType.COMPONENTS] ?: 0.0 > 0.0)
+        assertTrue(loadRates[ResourceType.FUEL] ?: 0.0 > 0.0)
+
+        // Halfway through loading: cargo is partially aboard, nothing launched yet.
+        val half = SimulationEngine.step(configured, 10.0).state
+        val docked = checkNotNull(Shipping.shipmentAt(half, BodyId.EARTH, earthPad))
+        assertTrue(docked.loadedTotal > 0.0)
+        assertTrue(docked.loadedTotal < 300.0)
+        assertTrue(docked.fuelLoaded > 0.0)
+        assertTrue(half.shuttles.isEmpty())
+
+        // After enough time, ship launches and delivers offline; total non-fuel resources are conserved.
+        val later = OfflineCatchUpEngine.simulateOffline(half, 3_600L).state
         assertTrue(later.body(BodyId.MOON).stock(ResourceType.ALLOYS) > 0.0)
         assertTrue(later.body(BodyId.MOON).stock(ResourceType.COMPONENTS) > 0.0)
         for (resource in ResourceType.entries - ResourceType.FUEL) {
@@ -45,11 +70,19 @@ class ShippingTest {
     fun `a ship without room waits with the rest of its load`() {
         val start = quiet()
         val space = CommonSilo.spaceFor(start.body(BodyId.MOON).silo, ResourceType.ALLOYS)
-        val ship = ShuttleInFlight("a", BodyId.EARTH, BodyId.MOON, ResourceType.ALLOYS, 500.0, 120.0, 30.0)
+        val ship =
+            ShuttleInFlight(
+                id = "a",
+                source = BodyId.EARTH,
+                target = BodyId.MOON,
+                cargo = mapOf(ResourceType.ALLOYS to 500.0),
+                totalSec = 120.0,
+                remainingSec = 30.0
+            )
         val nearlyFull = start.body(BodyId.MOON).copy(stockpiles = mapOf(ResourceType.ALLOYS to space - 200.0))
         val grounded = start.withBody(TestStates.body(BodyId.EARTH)).withBody(nearlyFull).copy(shuttles = listOf(ship))
         val waiting = OfflineCatchUpEngine.simulateOffline(grounded, 3_600L).state
-        assertEquals(300.0, waiting.shuttles.single().amount, delta)
+        assertEquals(300.0, waiting.shuttles.single().effectiveCargo[ResourceType.ALLOYS] ?: 0.0, delta)
         assertEquals(space, waiting.body(BodyId.MOON).stock(ResourceType.ALLOYS), delta)
         val roomy = waiting.withBody(waiting.body(BodyId.MOON).copy(stockpiles = emptyMap()))
         val landed = SimulationEngine.step(roomy, 1.0)
@@ -59,74 +92,102 @@ class ShippingTest {
     }
 
     @Test
-    fun `the player decides what goes first and what stays`() {
+    fun `pause stops loading and launch now dispatches a partially loaded ship`() {
         val start = quiet()
-        for (key in Shipping.requests(start).map { it.key }) {
-            val chosen = TestStates.send(start, SimInputEvent.SendFirst(key)).state
-            assertEquals(key, Shipping.requests(chosen).first().key)
-            val flown = SimulationEngine.step(chosen, 1.0).state
-            assertEquals(key.resource, flown.shuttles.single().resource)
+        val manifest = mapOf(ResourceType.ALLOYS to 300.0)
+        val configured =
+            TestStates.send(
+                start,
+                SimInputEvent.ConfigureShipment(BodyId.EARTH, earthPad, BodyId.MOON, manifest)
+            ).state
+        val partial = SimulationEngine.step(configured, 10.0).state
+        val loadedBefore = checkNotNull(Shipping.shipmentAt(partial, BodyId.EARTH, earthPad)).loadedTotal
+        assertTrue(loadedBefore > 0.0)
+
+        val paused = TestStates.send(partial, SimInputEvent.PauseShipment(BodyId.EARTH, earthPad, true)).state
+        val stillPaused = SimulationEngine.step(paused, 30.0).state
+        assertEquals(
+            loadedBefore,
+            checkNotNull(Shipping.shipmentAt(stillPaused, BodyId.EARTH, earthPad)).loadedTotal,
+            delta
+        )
+
+        val launched = TestStates.send(stillPaused, SimInputEvent.LaunchShipmentNow(BodyId.EARTH, earthPad))
+        assertEquals(1, launched.state.shuttles.size)
+        assertEquals(loadedBefore, launched.state.shuttles.single().totalCargo, delta)
+        assertEquals(earthPad, launched.state.shuttles.single().padIndex)
+        assertEquals(0.0, checkNotNull(Shipping.shipmentAt(launched.state, BodyId.EARTH, earthPad)).loadedTotal, delta)
+    }
+
+    @Test
+    fun `editing, clearing, or dismantling a Launch Pad refunds loaded cargo and fuel without loss`() {
+        val start = quiet()
+        val manifest = mapOf(ResourceType.ALLOYS to 200.0, ResourceType.COMPONENTS to 100.0)
+        val configured =
+            TestStates.send(
+                start,
+                SimInputEvent.ConfigureShipment(BodyId.EARTH, earthPad, BodyId.MOON, manifest)
+            ).state
+        val partial = SimulationEngine.step(configured, 10.0).state
+
+        // Editing manifest to drop Components refunds loaded Components immediately.
+        val alloysOnly = mapOf(ResourceType.ALLOYS to 200.0)
+        val edited =
+            TestStates.send(
+                partial,
+                SimInputEvent.ConfigureShipment(BodyId.EARTH, earthPad, BodyId.MOON, alloysOnly)
+            ).state
+        assertEquals(
+            total(start, ResourceType.COMPONENTS),
+            edited.body(BodyId.EARTH).stock(ResourceType.COMPONENTS),
+            delta
+        )
+        val editedLoaded = checkNotNull(Shipping.shipmentAt(edited, BodyId.EARTH, earthPad))
+        assertTrue((editedLoaded.loaded[ResourceType.ALLOYS] ?: 0.0) > 0.0)
+
+        // Dismantling refunds all remaining loaded cargo & fuel and clears the shipment.
+        val dismantled = TestStates.send(edited, SimInputEvent.DismantleModule(BodyId.EARTH, earthPad)).state
+        assertNull(Shipping.shipmentAt(dismantled, BodyId.EARTH, earthPad))
+        for (resource in ResourceType.entries) {
+            val beforeStock = start.body(BodyId.EARTH).stock(resource)
+            assertTrue(dismantled.body(BodyId.EARTH).stock(resource) >= beforeStock - delta)
         }
-        val paused = TestStates.send(start, SimInputEvent.PauseCargo(alloys, isPaused = true)).state
-        val later = OfflineCatchUpEngine.simulateOffline(paused, 3_600L).state
-        assertEquals(0.0, later.body(BodyId.MOON).stock(ResourceType.ALLOYS), delta)
-        val again = TestStates.send(paused, SimInputEvent.SendFirst(alloys)).state
-        assertFalse(Shipping.requests(again).first().isPaused)
     }
 
     @Test
-    fun `ships leave a project what it waits for, unless the player says otherwise`() {
-        val price = Projects.def(ProjectId.MARS_LANDING).deliveries.first()
-        val nearly = price.mapValues { it.value - 1.0 }
-        val calm = quiet(earthStock = nearly + (ResourceType.FUEL to 20_000.0))
-        val waiting = JourneyState(calm.journey.projects + (ProjectId.FUSION to ProjectState(3, isDone = true)))
-        val start = calm.copy(journey = JourneyState(waiting.projects + (ProjectId.MARS_LANDING to ProjectState())))
-        assertEquals(ProjectId.MARS_LANDING, Projects.current(start, BodyId.EARTH))
-        assertTrue(SimulationEngine.step(start, 1.0).state.shuttles.none { it.resource == ResourceType.ALLOYS })
-        val chosen = TestStates.send(start, SimInputEvent.SendFirst(alloys)).state
-        assertEquals(ResourceType.ALLOYS, SimulationEngine.step(chosen, 1.0).state.shuttles.single().resource)
+    fun `moving a Launch Pad keeps its shipment and loaded cargo`() {
+        val start = quiet()
+        val manifest = mapOf(ResourceType.ALLOYS to 200.0)
+        val configured =
+            TestStates.send(
+                start,
+                SimInputEvent.ConfigureShipment(BodyId.EARTH, earthPad, BodyId.MOON, manifest)
+            ).state
+        val partial = SimulationEngine.step(configured, 10.0).state
+        val targetPad = 13
+        val moved = TestStates.send(partial, SimInputEvent.MoveModule(BodyId.EARTH, earthPad, targetPad)).state
+        assertNull(Shipping.shipmentAt(moved, BodyId.EARTH, earthPad))
+        val after = Shipping.shipmentAt(moved, BodyId.EARTH, targetPad)
+        assertNotNull(after)
+        assertFalse(after?.loaded.isNullOrEmpty())
     }
 
     @Test
-    fun `what a project waits for goes before everything else the player has not chosen`() {
-        val start = TestStates.send(SimulationEngine.createInitialState(), SimInputEvent.EnterCode("DYSON")).state
-        val belt = start.body(BodyId.BELT)
-        val hulls = belt.copy(stockpiles = belt.stockpiles + (ResourceType.HULLS to 0.0))
-        val last = Projects.def(ProjectId.DYSON_RING).deliveries.size - 1
-        val ring = ProjectId.DYSON_RING to ProjectState(delivered = last)
-        val state = start.withBody(hulls).copy(journey = JourneyState(start.journey.projects + ring))
-        val key = CargoKey(BodyId.BELT, ResourceType.HULLS)
-        assertEquals(key, Shipping.requests(state).first().key)
-        // Once enough of it is there, it is scarcity that counts again.
-        val needed = Projects.nextDelivery(state, ProjectId.DYSON_RING)?.get(ResourceType.HULLS) ?: 0.0
-        val stocked = state.withBody(belt.copy(stockpiles = belt.stockpiles + (ResourceType.HULLS to needed)))
-        val poor = stocked.body(BodyId.MOON).let { it.copy(stockpiles = it.stockpiles + (ResourceType.HULLS to 0.0)) }
-        val other = Shipping.requests(stocked.withBody(poor)).firstOrNull { it.key.resource == ResourceType.HULLS }
-        assertTrue("$other", other == null || other.key != key)
-    }
-
-    @Test
-    fun `a world keeps most of its own goods and never asks for more than it has space for`() {
-        val start = quiet(earthStock = mapOf(ResourceType.ALLOYS to 100.0, ResourceType.FUEL to 1_000.0))
-        val flown = SimulationEngine.step(start, 1.0).state
-        assertTrue(flown.body(BodyId.EARTH).stock(ResourceType.ALLOYS) >= 75.0)
-        val moon = start.body(BodyId.MOON)
-        val onlyOre = moon.silo.shares.mapValues { if (it.key == ResourceType.ORE) 1.0 else 0.0 }
-        val full = start.withBody(moon.copy(silo = moon.silo.copy(shares = onlyOre)))
-        assertTrue(Shipping.requests(full).none { it.key == alloys })
-    }
-
-    @Test
-    fun `Earth asks for Helium-3 and for nothing it can make itself`() {
-        val start = quiet(earthStock = emptyMap())
-        assertEquals(listOf(helium), Shipping.requests(start).map { it.key }.filter { it.target == BodyId.EARTH })
-    }
-
-    @Test
-    fun `without a launch pad or a second world nothing flies`() {
-        val alone = SimulationEngine.createInitialState()
-        assertTrue(Shipping.requests(alone).isEmpty())
-        val grounded = quiet().withBody(TestStates.body(BodyId.EARTH, stock = mapOf(ResourceType.ALLOYS to 9_000.0)))
-        assertTrue(OfflineCatchUpEngine.simulateOffline(grounded, 3_600L).state.shuttles.isEmpty())
+    fun `Launch Pad connects to conveyors and emits loading and unloading routes`() {
+        val start = quiet()
+        assertTrue(earthPad in GoodsFlows.connectedPads(start.body(BodyId.EARTH)))
+        val configured =
+            TestStates.send(
+                start,
+                SimInputEvent.ConfigureShipment(
+                    BodyId.EARTH,
+                    earthPad,
+                    BodyId.MOON,
+                    mapOf(ResourceType.ALLOYS to 200.0)
+                )
+            ).state
+        val routes = GoodsFlows.of(configured.body(BodyId.EARTH), configured)
+        assertTrue(routes.any { it.to == earthPad && it.resource == ResourceType.ALLOYS })
+        assertTrue(routes.any { it.to == earthPad && it.resource == ResourceType.FUEL })
     }
 }

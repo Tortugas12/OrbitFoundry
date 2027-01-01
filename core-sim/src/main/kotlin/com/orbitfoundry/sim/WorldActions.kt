@@ -8,8 +8,12 @@ object WorldActions {
         events: MutableList<SimEmittedEvent>
     ): GameState =
         when (event) {
-            is SimInputEvent.SendFirst -> Shipping.sendFirst(state, event.cargo)
-            is SimInputEvent.PauseCargo -> Shipping.pause(state, event.cargo, event.isPaused)
+            is SimInputEvent.ConfigureShipment -> ShipmentActions.configure(state, event, events)
+            is SimInputEvent.ClearShipment -> ShipmentActions.clear(state, event.bodyId, event.padIndex)
+            is SimInputEvent.PauseShipment ->
+                ShipmentActions.pause(state, event.bodyId, event.padIndex, event.isPaused)
+            is SimInputEvent.LaunchShipmentNow ->
+                ShipmentActions.launchNow(state, event.bodyId, event.padIndex, events)
             is SimInputEvent.TriggerOverdrive -> Overdrive.trigger(state, event.districtId, events)
             is SimInputEvent.ChooseEvolution -> Evolutions.choose(state, event, events)
             is SimInputEvent.DeliverToProject -> Projects.deliver(state, event.projectId, events)

@@ -1,18 +1,16 @@
 package com.orbitfoundry.app
 
 import androidx.activity.compose.setContent
-import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.orbitfoundry.app.ui.GameTabs
 import com.orbitfoundry.app.ui.OrbitTestTags
 import com.orbitfoundry.app.viewmodel.GameTab
-import com.orbitfoundry.app.viewmodel.TabEntry
 import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.GameState
 import com.orbitfoundry.sim.SimInputEvent
@@ -23,7 +21,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The tabs alone, with a state of their own, so that the save the other tests share stays as it is. */
+/** Verifies the decluttered top bar shows only the current planet plus Solar System and Research. */
 @RunWith(AndroidJUnit4::class)
 class WorldSwitchInstrumentedTest {
     @get:Rule
@@ -37,35 +35,32 @@ class WorldSwitchInstrumentedTest {
     private fun show(
         state: GameState,
         world: BodyId,
-        onSelect: (TabEntry) -> Unit = {}
+        selected: GameTab = GameTab.FACTORY,
+        onSelect: (GameTab) -> Unit = {}
     ) {
         composeRule.waitForGame()
         composeRule.runOnUiThread {
             composeRule.activity.setContent {
-                OrbitFoundryTheme { GameTabs(state, world, GameTab.FACTORY, onSelect) }
+                OrbitFoundryTheme { GameTabs(state, world, selected, onSelect) }
             }
         }
     }
 
-    private fun world(id: BodyId) = composeRule.onNodeWithTag(OrbitTestTags.tab(TabEntry(GameTab.FACTORY, id)))
-
     @Test
-    fun manyWorldsShareOneTab() {
-        val picked = mutableListOf<TabEntry>()
+    fun showsOnlyCurrentPlanetNameAndSolarSystem() {
+        val picked = mutableListOf<GameTab>()
         show(after("BELT"), BodyId.BELT) { picked += it }
-        world(BodyId.MARS).assertDoesNotExist()
-        composeRule.onNodeWithTag(OrbitTestTags.WORLD_SWITCH).assertIsDisplayed().performClick()
-        world(BodyId.BELT).assertIsSelected()
-        world(BodyId.MARS).assertIsDisplayed().assertHeightIsAtLeast(48.dp).performClick()
-        world(BodyId.MARS).assertDoesNotExist()
-        assertEquals(listOf(TabEntry(GameTab.FACTORY, BodyId.MARS)), picked)
+        composeRule.onNodeWithTag(OrbitTestTags.tab(GameTab.FACTORY)).assertIsDisplayed().assertIsSelected()
+        composeRule.onNodeWithText("Mars").assertDoesNotExist()
+        composeRule.onNodeWithText("Earth").assertDoesNotExist()
+        composeRule.onNodeWithTag(OrbitTestTags.tab(GameTab.SOLAR_SYSTEM)).assertIsDisplayed().performClick()
+        assertEquals(listOf(GameTab.SOLAR_SYSTEM), picked)
     }
 
     @Test
-    fun aFewWorldsHaveTheirOwnTabs() {
-        show(after("MARS"), BodyId.MARS)
-        composeRule.onNodeWithTag(OrbitTestTags.WORLD_SWITCH).assertDoesNotExist()
-        world(BodyId.MARS).assertIsSelected()
-        world(BodyId.EARTH).assertIsDisplayed()
+    fun showsCurrentPlanetNameFromTheStart() {
+        show(SimulationEngine.createInitialState(), BodyId.EARTH)
+        composeRule.onNodeWithTag(OrbitTestTags.tab(GameTab.FACTORY)).assertIsDisplayed().assertIsSelected()
+        composeRule.onNodeWithTag(OrbitTestTags.tab(GameTab.SOLAR_SYSTEM)).assertDoesNotExist()
     }
 }

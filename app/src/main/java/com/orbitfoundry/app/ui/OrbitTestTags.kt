@@ -1,8 +1,7 @@
 package com.orbitfoundry.app.ui
 
-import com.orbitfoundry.app.viewmodel.TabEntry
+import com.orbitfoundry.app.viewmodel.GameTab
 import com.orbitfoundry.sim.BodyId
-import com.orbitfoundry.sim.CargoKey
 import com.orbitfoundry.sim.DistrictId
 
 object OrbitTestTags {
@@ -71,16 +70,20 @@ object OrbitTestTags {
     const val DISTRICT_OVERDRIVE_BTN = "district_overdrive_btn"
 
     const val ROCK_NOTE = "rock_note"
-    const val WORLD_SWITCH = "world_switch"
+    const val PLANET_POPUP = "planet_popup"
+    const val PLANET_TRAVEL_BTN = "planet_travel_btn"
+    const val PLANET_SEND_BTN = "planet_send_btn"
+    const val SHIPMENT_DIALOG = "shipment_dialog"
+    const val SHIPMENT_SAVE_BTN = "shipment_save_btn"
+    const val SHIPMENT_PAUSE_BTN = "shipment_pause_btn"
+    const val SHIPMENT_LAUNCH_NOW_BTN = "shipment_launch_now_btn"
+    const val SHIPMENT_CLEAR_BTN = "shipment_clear_btn"
 
-    fun tab(entry: TabEntry): String = "tab_${entry.world?.name ?: entry.tab.name}"
+    fun tab(tab: GameTab): String = "tab_${tab.name}"
 
     fun travelButton(world: BodyId): String = "travel_${world.name}"
 
-    fun cargoButton(
-        action: String,
-        cargo: CargoKey
-    ): String = "cargo_${action}_${cargo.target.name}_${cargo.resource.name}"
+    fun shipmentResource(resourceName: String): String = "shipment_res_$resourceName"
 
     fun deliverButton(projectName: String): String = "deliver_$projectName"
 

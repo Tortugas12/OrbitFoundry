@@ -1,5 +1,6 @@
 package com.orbitfoundry.ui.scene
 
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -10,7 +11,7 @@ import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.ResourceType
 import kotlin.math.abs
 
-/** A cargo ship that has just left this world or is about to reach it. */
+/** A cargo ship that is loading on a pad, has just left this world, or is about to reach it. */
 data class ShipView(
     val id: String,
     val cargo: ResourceType,
@@ -19,8 +20,12 @@ data class ShipView(
     val isLeaving: Boolean,
     /** The Launch Pad it uses. Null where there is none. */
     val pad: Int?,
-    /** Since it left, or until it lands. 0 for one that stands there and waits for room in the silo. */
-    val sec: Float
+    /** Since it left, or until it lands. 0 for one that stands there loading or waiting for room in the silo. */
+    val sec: Float,
+    /** True while docked on its Launch Pad being filled by conveyors. */
+    val isDocked: Boolean = false,
+    /** 0..1 fill progress while [isDocked] is true. */
+    val loadProgress: Float = 0f
 )
 
 /** One ship as it is drawn right now. */
@@ -44,19 +49,21 @@ class ShipTraffic {
 
     fun show(ships: List<ShipView>) {
         val shown = ships.associateBy { it.id }
-        for (gone in flying.values.filter { it.id !in shown && !it.isLeaving }) {
+        for (gone in flying.values.filter { it.id !in shown && !it.isLeaving && !it.isDocked }) {
             unloaded[gone.id] = gone.copy(sec = 0f) to 0f
         }
         flying.keys.retainAll(shown.keys)
         for (ship in ships) {
             val before = flying[ship.id]
-            val isClose = before != null && abs(before.sec - ship.sec) < MAX_DRIFT_SEC
-            flying[ship.id] = if (before != null && isClose) ship.copy(sec = before.sec) else ship
+            val isClose =
+                !ship.isDocked && before != null && !before.isDocked && abs(before.sec - ship.sec) < MAX_DRIFT_SEC
+            flying[ship.id] = if (isClose) ship.copy(sec = before.sec) else ship
         }
     }
 
     fun advance(seconds: Float) {
         for ((id, ship) in flying.toMap()) {
+            if (ship.isDocked) continue
             val passed = if (ship.isLeaving) seconds else -seconds
             flying[id] = ship.copy(sec = (ship.sec + passed).coerceAtLeast(0f))
         }
@@ -79,6 +86,7 @@ object CargoFlight {
 
     /** 0 on the ground, 1 out of sight. */
     fun rise(ship: ShipView): Float {
+        if (ship.isDocked) return 0f
         val sec = if (ship.isLeaving) ship.sec - IGNITION_SEC else ship.sec
         val span = if (ship.isLeaving) SHOWN_SEC - IGNITION_SEC else SHOWN_SEC
         val part = (sec / span).coerceIn(0f, 1f)
@@ -87,6 +95,7 @@ object CargoFlight {
 
     fun flame(ship: ShipView): Float =
         when {
+            ship.isDocked -> 0f
             ship.isLeaving -> (ship.sec / IGNITION_SEC).coerceIn(SMALLEST_FLAME, 1f)
             ship.sec > 0f -> 1f
             else -> 0f
@@ -177,6 +186,36 @@ internal fun DrawScope.drawCargoShips(
         tools.art?.cargo?.get(ship.cargo)?.let {
             drawPicture(it, frame.spot(look.hatch.x, look.hatch.y), Size(side, side), strength)
         }
+        if (ship.isDocked) {
+            drawLoadingBar(
+                frame,
+                ship.loadProgress.coerceIn(0f, 1f),
+                tools.tokens.surfaceElevated,
+                tools.tokens.primaryAccent
+            )
+        }
+    }
+}
+
+private const val BAR_WIDTH_SHARE = 0.62f
+private const val BAR_HEIGHT_SHARE = 0.06f
+private const val BAR_GAP_SHARE = 0.03f
+private const val MIN_BAR_HEIGHT = 4f
+
+private fun DrawScope.drawLoadingBar(
+    frame: Rect,
+    progress: Float,
+    trackColor: Color,
+    fillColor: Color
+) {
+    val width = frame.width * BAR_WIDTH_SHARE
+    val height = (frame.height * BAR_HEIGHT_SHARE).coerceAtLeast(MIN_BAR_HEIGHT)
+    val left = frame.center.x - width / 2f
+    val top = frame.bottom + frame.height * BAR_GAP_SHARE
+    val corner = CornerRadius(height / 2f, height / 2f)
+    drawRoundRect(trackColor, Offset(left, top), Size(width, height), corner)
+    if (progress > 0f) {
+        drawRoundRect(fillColor, Offset(left, top), Size(width * progress, height), corner)
     }
 }
 

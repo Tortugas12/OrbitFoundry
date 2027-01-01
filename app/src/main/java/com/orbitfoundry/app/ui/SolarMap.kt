@@ -131,11 +131,12 @@ private class SkyState(
     }
 }
 
-/** The Solar System from above. Worlds are tapped to fly there and ships to see what they carry. */
+/** The Solar System from above. Worlds open a detail popup; ships show what they carry. */
 @Composable
 internal fun SolarMap(
     state: GameState,
     here: BodyId,
+    onAction: (com.orbitfoundry.sim.SimInputEvent) -> Unit,
     onTravel: (BodyId) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
@@ -146,6 +147,7 @@ internal fun SolarMap(
     val clock = rememberSceneClock(emptyList()) { sky.advance(it, gameSec) }
     val art by rememberJourneyArt()
     var pick by remember { mutableStateOf<SkyPick?>(null) }
+    var sendTarget by remember { mutableStateOf<BodyId?>(null) }
     val ships = remember(state.shuttles) { state.shuttles.map { shipOnMap(it, state.simTimeSec) } }
     val news =
         SkyNews(
@@ -186,32 +188,90 @@ internal fun SolarMap(
                 }
             }
         }
-        if (state.journey.isKnown(ProjectId.DYSON_RING)) {
-            SkyTarget(sphere, OrbitTestTags.skyTarget("sphere"), sky, { it.sun to 0f }) { pick = SkyPick.Sphere }
-        }
-        for (world in BodyId.entries) {
-            WorldTarget(sky, state, world, here, isKnown = world in news.known) {
-                if (state.body(
-                        world
-                    ).unlocked
-                ) {
-                    onTravel(world)
-                } else {
-                    pick = SkyPick.World(world.takeIf { it in news.known })
-                }
-            }
-        }
-        for (ship in ships) {
-            key(ship.id) {
-                val name = shipName(state.shuttles.first { it.id == ship.id })
-                SkyTarget(name, OrbitTestTags.skyTarget(ship.id), sky, { it.ship(ship.flight) to it.shipSide / 2f }) {
-                    pick = SkyPick.Ship(ship.id)
-                }
-            }
-        }
+        SolarTargets(sky, state, here, news.known, ships, sphere) { pick = it }
         MapTitle(onBack, Modifier.align(Alignment.TopStart))
         ZoomButtons(sky, Modifier.align(Alignment.BottomEnd).padding(10.dp))
-        PickCard(pick, state) { pick = null }
+        SolarOverlays(
+            pick = pick,
+            sendTarget = sendTarget,
+            here = here,
+            state = state,
+            onAction = onAction,
+            onTravel = { destination ->
+                pick = null
+                onTravel(destination)
+            },
+            onSendResources = { destination ->
+                pick = null
+                sendTarget = destination
+            },
+            onClosePick = { pick = null },
+            onCloseSend = { sendTarget = null }
+        )
+    }
+}
+
+@Composable
+private fun SolarTargets(
+    sky: SkyState,
+    state: GameState,
+    here: BodyId,
+    known: Set<BodyId>,
+    ships: List<ShipOnMap>,
+    sphere: String,
+    onPick: (SkyPick) -> Unit
+) {
+    if (state.journey.isKnown(ProjectId.DYSON_RING)) {
+        SkyTarget(sphere, OrbitTestTags.skyTarget("sphere"), sky, { it.sun to 0f }) { onPick(SkyPick.Sphere) }
+    }
+    for (world in BodyId.entries) {
+        WorldTarget(sky, state, world, here, isKnown = world in known) {
+            onPick(SkyPick.World(world.takeIf { it in known }))
+        }
+    }
+    for (ship in ships) {
+        key(ship.id) {
+            val name = shipName(state.shuttles.first { it.id == ship.id })
+            SkyTarget(name, OrbitTestTags.skyTarget(ship.id), sky, { it.ship(ship.flight) to it.shipSide / 2f }) {
+                onPick(SkyPick.Ship(ship.id))
+            }
+        }
+    }
+}
+
+@Composable
+private fun BoxScope.SolarOverlays(
+    pick: SkyPick?,
+    sendTarget: BodyId?,
+    here: BodyId,
+    state: GameState,
+    onAction: (com.orbitfoundry.sim.SimInputEvent) -> Unit,
+    onTravel: (BodyId) -> Unit,
+    onSendResources: (BodyId) -> Unit,
+    onClosePick: () -> Unit,
+    onCloseSend: () -> Unit
+) {
+    when (pick) {
+        is SkyPick.World ->
+            PlanetPopup(
+                world = pick.world,
+                here = here,
+                state = state,
+                onAction = onAction,
+                onTravel = onTravel,
+                onSendResources = onSendResources,
+                onClose = onClosePick
+            )
+        else -> PickCard(pick, state, onClosePick)
+    }
+    sendTarget?.let { target ->
+        ShipmentDialog(
+            targetWorld = target,
+            here = here,
+            state = state,
+            onAction = onAction,
+            onClose = onCloseSend
+        )
     }
 }
 
@@ -225,7 +285,7 @@ private fun shipOnMap(
 ): ShipOnMap {
     val arrival = nowSec + shuttle.remainingSec
     val flight = SkyFlight(shuttle.source, shuttle.target, arrival - shuttle.totalSec, arrival)
-    return ShipOnMap(shuttle.id, flight, resourceColor(shuttle.resource))
+    return ShipOnMap(shuttle.id, flight, resourceColor(shuttle.primaryResource))
 }
 
 /** Drag and pinch with fingers, drag and wheel with a mouse. */
@@ -355,12 +415,12 @@ private fun ZoomButton(
 private fun shipName(shuttle: ShuttleInFlight): String =
     stringResource(
         R.string.sky_ship,
-        stringResource(resourceNameRes(shuttle.resource)),
+        stringResource(resourceNameRes(shuttle.primaryResource)),
         stringResource(worldInTextRes(shuttle.source)),
         stringResource(worldInTextRes(shuttle.target))
     )
 
-/** What is known about the ship or the world that was tapped. A ship that has landed takes its card along. */
+/** What is known about the ship or sphere that was tapped. A ship that has landed takes its card along. */
 @Composable
 private fun BoxScope.PickCard(
     pick: SkyPick?,
@@ -386,30 +446,17 @@ private fun BoxScope.PickCard(
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (ship != null) {
-            ResourceIcon(ship.resource)
+            ResourceIcon(ship.primaryResource)
             ShipFacts(ship, state, Modifier.weight(1f, fill = false))
         } else {
             Text(
-                text = placeText(pick, state),
+                text = sphereText(state),
                 style = MaterialTheme.typography.bodyMedium,
                 color = tokens.onSurface,
                 modifier = Modifier.weight(1f, fill = false)
             )
         }
         TextButton(onClick = onClose) { Text(stringResource(R.string.action_close)) }
-    }
-}
-
-@Composable
-private fun placeText(
-    pick: SkyPick,
-    state: GameState
-): String {
-    val world = (pick as? SkyPick.World)?.world
-    return when {
-        pick is SkyPick.Sphere -> sphereText(state)
-        world == null -> stringResource(R.string.sky_unknown_text)
-        else -> stringResource(R.string.sky_not_landed, stringResource(worldInTextRes(world)))
     }
 }
 
@@ -433,7 +480,14 @@ private fun ShipFacts(
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalOrbitColors.current
-    val amount = NumberFormatter.format(ship.amount, state.settings.numberFormatMode)
+    val mode = state.settings.numberFormatMode
+    val cargo = ship.effectiveCargo
+    val headline =
+        if (cargo.size <= 1) {
+            "${NumberFormatter.format(ship.totalCargo, mode)} ${stringResource(resourceNameRes(ship.primaryResource))}"
+        } else {
+            stringResource(R.string.shipment_mixed_cargo, NumberFormatter.format(ship.totalCargo, mode), cargo.size)
+        }
     val arrival =
         if (ship.remainingSec > 0.0) {
             stringResource(R.string.sky_lands_in, NumberFormatter.formatDuration(ship.remainingSec.toLong()))
@@ -441,11 +495,16 @@ private fun ShipFacts(
             stringResource(R.string.sky_waits)
         }
     Column(modifier = modifier) {
-        Text(
-            text = "$amount ${stringResource(resourceNameRes(ship.resource))}",
-            style = MaterialTheme.typography.titleMedium,
-            color = tokens.onSurface
-        )
+        Text(text = headline, style = MaterialTheme.typography.titleMedium, color = tokens.onSurface)
+        if (cargo.size > 1) {
+            for ((resource, amount) in cargo.entries.sortedByDescending { it.value }) {
+                Text(
+                    text = "${NumberFormatter.format(amount, mode)} ${stringResource(resourceNameRes(resource))}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = tokens.onSurfaceMuted
+                )
+            }
+        }
         Text(
             text =
                 stringResource(

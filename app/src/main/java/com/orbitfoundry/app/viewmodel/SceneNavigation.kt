@@ -91,10 +91,6 @@ class SceneNavigation internal constructor(
         uiState.update { it.copy(selectedTab = tab, padBehind = fromPad) }
     }
 
-    fun selectEntry(entry: TabEntry) {
-        if (entry.world == null) selectTab(entry.tab) else travelTo(entry.world)
-    }
-
     /** Every way to another world is flown. */
     fun travelTo(world: BodyId) {
         val state = uiState.value
