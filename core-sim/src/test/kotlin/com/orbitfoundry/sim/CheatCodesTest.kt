@@ -61,7 +61,7 @@ class CheatCodesTest {
     @Test
     fun `Mars and the robots can be reached in one go`() {
         val mars = start.enter("MARS")
-        assertEquals(BodyId.entries - BodyId.BELT, BodyId.entries.filter { mars.body(it).unlocked })
+        assertEquals(BodyId.entries.filter { it < BodyId.BELT }, BodyId.entries.filter { mars.body(it).unlocked })
         assertTrue("the Moon is built", mars.body(BodyId.MOON).freePads().isEmpty())
         assertEquals(1, mars.body(BodyId.MARS).builtPads().size)
         val robots = start.enter("ROBOTS")
@@ -73,7 +73,7 @@ class CheatCodesTest {
     @Test
     fun `the Belt and the Reclaimers can be reached in one go`() {
         val belt = start.enter("BELT")
-        assertTrue(BodyId.entries.all { belt.body(it).unlocked })
+        assertEquals(BodyId.entries - BodyId.EUROPA, BodyId.entries.filter { belt.body(it).unlocked })
         assertTrue("Mars is built", belt.body(BodyId.MARS).freePads().isEmpty())
         val mars = belt.body(BodyId.MARS)
         val budget = ThrottleCalculator.computeBodyBudget(mars, belt)
@@ -85,6 +85,22 @@ class CheatCodesTest {
         assertTrue(state.body(BodyId.EARTH).stock(ResourceType.TITANIUM) > 0.0)
         // The probe is still to be built, from what the first old rock teaches.
         assertFalse(state.journey.isDone(ProjectId.PROSPECTOR))
+    }
+
+    @Test
+    fun `Europa and the Superconductors can be reached in one go`() {
+        val europa = start.enter("EUROPA")
+        assertTrue(BodyId.entries.all { europa.body(it).unlocked })
+        val belt = europa.body(BodyId.BELT)
+        assertTrue("the Belt is built", belt.freePads().isEmpty())
+        val budget = ThrottleCalculator.computeBodyBudget(belt, europa)
+        val speeds = belt.openDistricts.associateWith { budget.throttleFor(it) }
+        assertTrue("the Belt runs: $speeds", speeds.values.all { it > 0.6 })
+        assertFalse(Catalog.isAvailable(ModuleType.SUPERCONDUCTOR, BodyId.EARTH, europa))
+        val state = start.enter("SUPERCONDUCTORS")
+        assertTrue(BodyId.entries.all { Catalog.isAvailable(ModuleType.SUPERCONDUCTOR, it, state) })
+        assertTrue(state.body(BodyId.EARTH).stock(ResourceType.CRYO_ICE) > 0.0)
+        assertFalse(state.journey.isDone(ProjectId.SUBMARINE))
     }
 
     @Test
@@ -113,7 +129,7 @@ class CheatCodesTest {
 
     @Test
     fun `anything else changes nothing`() {
-        for (code in listOf("", "EUROPA", "LEVEL", "LEVEL 0", "LEVEL 26", "10")) {
+        for (code in listOf("", "VENUS", "LEVEL", "LEVEL 0", "LEVEL 26", "10")) {
             val result = TestStates.send(start, SimInputEvent.EnterCode(code))
             assertEquals(code, RejectionReason.UNKNOWN_CODE, TestStates.rejection(result))
             assertEquals(code, SimulationEngine.step(start, 0.0).state, result.state)

@@ -207,6 +207,7 @@ class CasualPlayer(
             BodyId.MOON -> moonWishlist
             BodyId.MARS -> marsWishlist
             BodyId.BELT -> beltWishlist
+            BodyId.EUROPA -> europaWishlist
         }
 
     companion object {
@@ -236,6 +237,15 @@ class CasualPlayer(
             listOf(
                 ModuleType.ORE_EXTRACTOR,
                 ModuleType.TITANIUM_MINER,
+                ModuleType.ALLOY_SMELTER,
+                ModuleType.LAUNCH_PAD,
+                ModuleType.COMPONENT_FAB
+            )
+
+        private val europaWishlist =
+            listOf(
+                ModuleType.ORE_EXTRACTOR,
+                ModuleType.ICE_DRILL,
                 ModuleType.ALLOY_SMELTER,
                 ModuleType.LAUNCH_PAD,
                 ModuleType.COMPONENT_FAB

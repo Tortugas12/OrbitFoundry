@@ -42,6 +42,17 @@ object Landing {
                         ResourceType.COMPONENTS to 1_600.0,
                         ResourceType.HELIUM3 to 600.0
                     )
+            ),
+            Arrival(
+                world = BodyId.EUROPA,
+                project = ProjectId.EUROPA_LANDING,
+                kit =
+                    mapOf(
+                        ResourceType.ORE to 8_000.0,
+                        ResourceType.ALLOYS to 10_000.0,
+                        ResourceType.COMPONENTS to 3_200.0,
+                        ResourceType.HELIUM3 to 1_000.0
+                    )
             )
         )
 

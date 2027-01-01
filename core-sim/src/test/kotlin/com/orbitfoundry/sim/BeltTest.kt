@@ -224,7 +224,7 @@ class BeltTest {
     @Test
     fun `a save from before the Belt gets the new world`() {
         val state = TestStates.populated()
-        val old = state.copy(bodies = state.bodies - BodyId.BELT)
+        val old = state.copy(bodies = state.bodies.filterKeys { it < BodyId.BELT })
         val read = SaveCodec.decode(SaveCodec.encode(old))
         assertFalse(read.belt().unlocked)
         assertNotNull(read.belt().pads.firstOrNull())

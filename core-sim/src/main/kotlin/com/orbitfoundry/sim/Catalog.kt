@@ -55,6 +55,8 @@ data class ModuleDefinition(
     val help: Double = 0.0,
     /** Every other factory in its district needs about this much less. The best one counts. */
     val saves: Double = 0.0,
+    /** Every other building in its district runs on about this much less power. The best one counts. */
+    val savesPower: Double = 0.0,
     /** Helps every open district of its world. */
     val helpsEverywhere: Boolean = false
 )
@@ -126,6 +128,18 @@ object Catalog {
                     hasRocks = true,
                     machineScale = 3.2,
                     machineUse = 2.2
+                ),
+            BodyId.EUROPA to
+                BodyDefinition(
+                    id = BodyId.EUROPA,
+                    solarMultiplier = 0.35,
+                    coolingMultiplier = 1.0,
+                    launchFuelMultiplier = 0.5,
+                    payloadMultiplier = 1.5,
+                    machineScale = 4.5,
+                    machineUse = 2.8,
+                    // The top of the target zone is where ice melts.
+                    baseTemperature = -18.0
                 )
         )
 
@@ -255,6 +269,22 @@ object Catalog {
                 heatGenerated = 4.0,
                 requires = TechId.RECYCLING,
                 saves = 0.25
+            ),
+            ModuleDefinition(
+                type = ModuleType.ICE_DRILL,
+                baseCost = mapOf(ResourceType.ALLOYS to 140.0, ResourceType.COMPONENTS to 60.0),
+                powerDemand = 7.0,
+                heatGenerated = 2.0,
+                outputsPerSec = mapOf(ResourceType.CRYO_ICE to 0.25),
+                worlds = setOf(BodyId.EUROPA)
+            ),
+            ModuleDefinition(
+                type = ModuleType.SUPERCONDUCTOR,
+                baseCost = mapOf(ResourceType.COMPONENTS to 120.0, ResourceType.CRYO_ICE to 60.0),
+                powerDemand = 3.0,
+                heatGenerated = 2.0,
+                requires = TechId.SUPERCONDUCTORS,
+                savesPower = 0.35
             )
         ).associateBy { it.type }
 

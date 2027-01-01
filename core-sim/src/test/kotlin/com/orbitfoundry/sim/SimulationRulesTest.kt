@@ -111,7 +111,8 @@ class SimulationRulesTest {
                 TestStates.body(BodyId.EARTH, stock = stock),
                 TestStates.body(BodyId.MOON, stock = stock),
                 TestStates.body(BodyId.MARS, stock = stock),
-                TestStates.body(BodyId.BELT, stock = stock)
+                TestStates.body(BodyId.BELT, stock = stock),
+                TestStates.body(BodyId.EUROPA, stock = stock)
             )
         for (type in ModuleType.entries) {
             val world = Catalog.moduleDef(type).worlds.min()

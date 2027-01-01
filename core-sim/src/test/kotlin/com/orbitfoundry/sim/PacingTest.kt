@@ -78,7 +78,7 @@ class PacingTest {
     }
 
     @Test
-    fun `every idea comes to every play style and leads to the Belt and its Reclaimers`() {
+    fun `every idea comes to every play style and leads to Europa and its Superconductors`() {
         val players =
             PlayStyle.entries.sideBySide { style ->
                 // Whoever stays at level 6 on purpose needs more patience.
@@ -111,7 +111,8 @@ class PacingTest {
                 CasualPlayer(style, sessionsPerDay = 1, minutesPerDay = WHOLE_DAY).also { it.play(days = 2) }
             }
         for ((style, player) in styles.zip(players)) {
-            val worlds = listOf(ProjectId.MOON_LANDING, ProjectId.MARS_LANDING, ProjectId.BELT_LANDING)
+            val worlds =
+                listOf(ProjectId.MOON_LANDING, ProjectId.MARS_LANDING, ProjectId.BELT_LANDING, ProjectId.EUROPA_LANDING)
             val landings = worlds.map { checkNotNull(player.playMinuteOf["DONE_$it"]) { "$style: no $it" } }
             for ((from, to) in landings.zipWithNext()) assertTrue("$style: $landings", to - from in 240..600)
         }
@@ -167,8 +168,8 @@ class PacingTest {
 
     private companion object {
         const val DAYS = 5
-        const val PATIENT_DAYS = 10
-        const val WIDE_DAYS = 28
+        const val PATIENT_DAYS = 16
+        const val WIDE_DAYS = 48
         const val LONG_DAY = 720
         const val WHOLE_DAY = 1_440
         val chain =

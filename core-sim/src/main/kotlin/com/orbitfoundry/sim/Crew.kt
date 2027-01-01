@@ -54,7 +54,14 @@ enum class CrewLine(val speaker: CrewMember) {
     FIRST_TITANIUM(CrewMember.DOT),
     PROSPECTOR_DONE(CrewMember.JUNO),
     RECYCLING_IDEA(CrewMember.DOT),
-    RECYCLING_DONE(CrewMember.ELLIS)
+    RECYCLING_DONE(CrewMember.ELLIS),
+    EUROPA_IDEA(CrewMember.JUNO),
+    EUROPA_DONE(CrewMember.JUNO),
+    FIRST_FROST(CrewMember.DOT),
+    FIRST_CRYO_ICE(CrewMember.ELLIS),
+    SUBMARINE_DONE(CrewMember.JUNO),
+    SUPERCONDUCTION_IDEA(CrewMember.ELLIS),
+    SUPERCONDUCTION_DONE(CrewMember.DOT)
 }
 
 /** Which lines have been said, oldest first, so they can be read again. */
@@ -163,6 +170,23 @@ object Crew {
             CrewLine.PROSPECTOR_DONE -> journey.isDone(ProjectId.PROSPECTOR)
             CrewLine.RECYCLING_IDEA -> journey.isKnown(ProjectId.RECYCLING)
             CrewLine.RECYCLING_DONE -> journey.isDone(ProjectId.RECYCLING)
+            else -> isEuropaLineDue(state, line)
+        }
+    }
+
+    private fun isEuropaLineDue(
+        state: GameState,
+        line: CrewLine
+    ): Boolean {
+        val journey = state.journey
+        return when (line) {
+            CrewLine.EUROPA_IDEA -> journey.isKnown(ProjectId.EUROPA_LANDING)
+            CrewLine.EUROPA_DONE -> journey.isDone(ProjectId.EUROPA_LANDING)
+            CrewLine.FIRST_FROST -> journey.isKnown(ProjectId.SUBMARINE)
+            CrewLine.FIRST_CRYO_ICE -> state.body(BodyId.EUROPA).stock(ResourceType.CRYO_ICE) >= 1.0
+            CrewLine.SUBMARINE_DONE -> journey.isDone(ProjectId.SUBMARINE)
+            CrewLine.SUPERCONDUCTION_IDEA -> journey.isKnown(ProjectId.SUPERCONDUCTION)
+            CrewLine.SUPERCONDUCTION_DONE -> journey.isDone(ProjectId.SUPERCONDUCTION)
             else -> false
         }
     }

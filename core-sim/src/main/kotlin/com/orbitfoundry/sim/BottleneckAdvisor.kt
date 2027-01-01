@@ -9,6 +9,9 @@ sealed interface Problem {
 
     data class Overheating(val district: DistrictId) : Problem
 
+    /** Too cold for the drills in this district. */
+    data class Freezing(val district: DistrictId) : Problem
+
     /** The rock under this miner is nearly empty while there is a new one nobody digs in. */
     data class EmptyRock(val padIndex: Int, val miner: ModuleType) : Problem
 
@@ -59,7 +62,9 @@ object BottleneckAdvisor {
             budget.powerRatio < 1.0 && budget.powerRatio <= (hottest?.thermalRatio ?: 1.0) -> Problem.LowPower
             hottest != null -> Problem.Overheating(hottest.id)
             Nights.isHardTime(body, state) && Nights.slowsDown(body, calm) -> Problem.DarkNight
-            else -> Deposits.problemOf(body) ?: missingInput(body, calm) ?: storageTooSmall(body, calm)
+            else ->
+                Ice.problemOf(body, budget) ?: Deposits.problemOf(body)
+                    ?: missingInput(body, calm) ?: StoragePlanner.problemOf(body, calm)
         }
     }
 
@@ -127,6 +132,7 @@ object BottleneckAdvisor {
                 val cooler = addOrRaise(body, ModuleType.RADIATOR_FIN, body.pads.filter { it.index in here }, true)
                 cooler + movesOut(body, here)
             }
+            is Problem.Freezing -> Ice.waysToWarm(body, state, problem.district)
             is Problem.MissingInput ->
                 Catalog.producerOf(problem.resource)?.let { addOrRaise(body, it, body.freePads(), false) }.orEmpty()
             is Problem.EmptyRock ->
@@ -183,16 +189,14 @@ object BottleneckAdvisor {
     ): Double {
         return when (problem) {
             Problem.LowPower -> lift(effect.power, effect.heat.values)
-            Problem.DarkNight ->
-                effect.night?.let { night ->
-                    val speed = lift(Change(night.before.speed, night.after.speed), effect.heat.values + effect.power)
-                    // Batteries and spare power by day only help together, so half of the answer counts a little.
-                    val groundwork = night.after.groundwork - night.before.groundwork
-                    if (speed < 0.0) speed else speed + groundwork * GROUNDWORK_WORTH
-                } ?: 0.0
+            Problem.DarkNight -> nightLift(effect)
             is Problem.Overheating -> {
                 val others = effect.heat.filterKeys { it != problem.district }.values
                 lift(effect.heat[problem.district], others + listOfNotNull(effect.power))
+            }
+            is Problem.Freezing -> {
+                val others = effect.drills.filterKeys { it != problem.district }.values
+                lift(effect.drills[problem.district], others + effect.heat.values + effect.power)
             }
             is Problem.MissingInput -> effect.rates[problem.resource] ?: 0.0
             is Problem.EmptyRock -> Deposits.gainOf(effect, problem.miner)
@@ -201,6 +205,14 @@ object BottleneckAdvisor {
             is Problem.NoSpace -> (effect.space[problem.resource] ?: 0.0) + effect.storage * LATER_SPACE
             is Problem.StorageTooSmall -> effect.space[problem.resource] ?: 0.0
         }
+    }
+
+    private fun nightLift(effect: ActionEffect): Double {
+        val night = effect.night ?: return 0.0
+        val speed = lift(Change(night.before.speed, night.after.speed), effect.heat.values + effect.power)
+        // Batteries and spare power by day only help together, so half of the answer counts a little.
+        val groundwork = night.after.groundwork - night.before.groundwork
+        return if (speed < 0.0) speed else speed + groundwork * GROUNDWORK_WORTH
     }
 
     /**
@@ -253,12 +265,4 @@ object BottleneckAdvisor {
             .firstOrNull { it !in passedOn && CommonSilo.spaceFor(body.silo, it) <= 0.0 }
             ?.let { Problem.NoSpace(it) }
     }
-
-    private fun storageTooSmall(
-        body: BodyState,
-        state: GameState
-    ): Problem.StorageTooSmall? =
-        StoragePlanner.needs(body, state).entries
-            .firstOrNull { (resource, needed) -> needed > CommonSilo.spaceFor(body.silo, resource) }
-            ?.let { Problem.StorageTooSmall(it.key, it.value) }
 }

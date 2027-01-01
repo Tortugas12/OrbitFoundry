@@ -25,7 +25,9 @@ data class ActionEffect(
     /** Only where the sun sets. */
     val night: NightChange? = null,
     /** Null if a push would reach as far and last as long as before. */
-    val push: PushChange? = null
+    val push: PushChange? = null,
+    /** How fast drills are in the districts where the action changes that, see [Ice]. */
+    val drills: Map<DistrictId, Change> = emptyMap()
 )
 
 data class PushChange(
@@ -53,7 +55,8 @@ object ActionPreview {
             ResourceType.HULLS to 8.0,
             ResourceType.HELIUM3 to 8.0,
             ResourceType.SILICA to 8.0,
-            ResourceType.TITANIUM to 8.0
+            ResourceType.TITANIUM to 8.0,
+            ResourceType.CRYO_ICE to 8.0
         )
 
     /** Null when the action is impossible for a reason other than its price. */
@@ -109,7 +112,7 @@ object ActionPreview {
         val type = pad?.activeType
         if (pad == null || type == null || pad.level >= Catalog.MAX_LEVEL) return null
         // A second helper in reach adds nothing.
-        if (Catalog.moduleDef(type).let { it.help + it.saves } > 0.0) return null
+        if (Catalog.moduleDef(type).let { it.help + it.saves + it.savesPower } > 0.0) return null
         val home = Districts.districtOf(bodyId, padIndex)
         if (home != null && isSlowedFactory(state, body, home, type)) return null
         val cools = Catalog.moduleDef(type).coolingProvided > 0.0
@@ -204,7 +207,11 @@ object ActionPreview {
                 Nights.outlook(before, beforeState)?.let { old ->
                     Nights.outlook(after, afterState)?.let { NightChange(old, it) }
                 },
-            push = PushChange(oldPush, newPush).takeIf { newPush != oldPush }
+            push = PushChange(oldPush, newPush).takeIf { newPush != oldPush },
+            drills =
+                now.districts
+                    .mapValues { (id, district) -> Change(was.districts[id]?.drillWork ?: 1.0, district.drillWork) }
+                    .filterValues { it.after != it.before }
         )
     }
 }

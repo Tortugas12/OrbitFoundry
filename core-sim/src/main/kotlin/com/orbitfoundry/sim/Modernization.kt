@@ -20,7 +20,8 @@ object Modernization {
         listOf(
             BodyId.MOON to ResourceType.HELIUM3,
             BodyId.MARS to ResourceType.SILICA,
-            BodyId.BELT to ResourceType.TITANIUM
+            BodyId.BELT to ResourceType.TITANIUM,
+            BodyId.EUROPA to ResourceType.CRYO_ICE
         )
 
     fun costForLevel(

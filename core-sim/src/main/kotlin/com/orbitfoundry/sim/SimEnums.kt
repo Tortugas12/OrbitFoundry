@@ -7,7 +7,8 @@ enum class BodyId(val index: Int) {
     EARTH(0),
     MOON(1),
     MARS(2),
-    BELT(3)
+    BELT(3),
+    EUROPA(4)
 }
 
 @Serializable
@@ -19,7 +20,8 @@ enum class ResourceType {
     FUEL,
     HELIUM3,
     SILICA,
-    TITANIUM
+    TITANIUM,
+    CRYO_ICE
 }
 
 @Serializable
@@ -39,7 +41,9 @@ enum class ModuleType {
     WIND_TURBINE,
     ROBOT_HUB,
     TITANIUM_MINER,
-    RECLAIMER
+    RECLAIMER,
+    ICE_DRILL,
+    SUPERCONDUCTOR
 }
 
 /** Things the player has learned. Knowledge belongs to the player, not to a planet or a universe. */
@@ -49,7 +53,8 @@ enum class TechId {
     FUSION,
     WIND_POWER,
     ROBOTICS,
-    RECYCLING
+    RECYCLING,
+    SUPERCONDUCTORS
 }
 
 @Serializable

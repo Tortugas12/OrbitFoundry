@@ -78,7 +78,9 @@ object Evolutions {
                 (Evolution(output = 1.4, heat = 2.0, cooling = 0.4) to Evolution(output = 1.1, cooling = 2.0)),
             ModuleType.ROBOT_HUB to (lowPower to lowHeat),
             ModuleType.TITANIUM_MINER to (lowPower to lowHeat),
-            ModuleType.RECLAIMER to (lowPower to lowHeat)
+            ModuleType.RECLAIMER to (lowPower to lowHeat),
+            ModuleType.ICE_DRILL to (lowPower to lowHeat),
+            ModuleType.SUPERCONDUCTOR to (lowPower to lowHeat)
         )
 
     private val helperSpecialties =
@@ -108,7 +110,10 @@ object Evolutions {
             ModuleType.ROBOT_HUB to helperSpecialties,
             ModuleType.TITANIUM_MINER to
                 (deeper to Evolution(output = 0.75, extraOutputs = mapOf(ResourceType.ORE to 2.0))),
-            ModuleType.RECLAIMER to helperSpecialties
+            ModuleType.RECLAIMER to helperSpecialties,
+            ModuleType.ICE_DRILL to
+                (deeper to Evolution(output = 0.75, extraOutputs = mapOf(ResourceType.FUEL to 0.5))),
+            ModuleType.SUPERCONDUCTOR to helperSpecialties
         )
 
     private data class Key(
@@ -272,6 +277,7 @@ object Evolutions {
             launchSec = def.launchSec * evolution.launchTime,
             help = def.help * evolution.output,
             saves = def.saves * evolution.output,
+            savesPower = def.savesPower * evolution.output,
             helpsEverywhere = def.helpsEverywhere || evolution.helpsEverywhere
         )
     }

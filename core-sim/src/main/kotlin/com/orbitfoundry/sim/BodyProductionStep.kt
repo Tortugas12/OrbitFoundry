@@ -15,6 +15,7 @@ object BodyProductionStep {
             ModuleType.HELIUM3_HARVESTER,
             ModuleType.SILICA_SIFTER,
             ModuleType.TITANIUM_MINER,
+            ModuleType.ICE_DRILL,
             ModuleType.FUEL_REFINERY,
             ModuleType.ALLOY_SMELTER,
             ModuleType.COMPONENT_FAB,
@@ -89,15 +90,16 @@ object BodyProductionStep {
             val district = Districts.districtOf(body.id, pad.index)
             val speed = district?.let { budget.throttleFor(it) } ?: 1.0
             val heatSpeed = budget.districts[district]?.thermalThrottle ?: 1.0
+            val cold = Ice.workFactor(pad.activeType, budget.districts[district])
             pad.index to
                 when {
                     pad.activeType == ModuleType.SOLAR_ARRAY -> Nights.sunAt(body, state, district) * heatSpeed
                     def.powerProduced > 0.0 -> heatSpeed
                     def.storage > 0.0 -> 1.0
                     def.coolingProvided > 0.0 -> coolingShare(budget.districts[district])
-                    def.help + def.saves > 0.0 -> speed
+                    def.help + def.saves + def.savesPower > 0.0 -> speed
                     def.outputsPerSec.isEmpty() -> 0.0
-                    else -> speed * (busy[pad.index] ?: 0.0)
+                    else -> speed * cold * (busy[pad.index] ?: 0.0)
                 }
         }
     }
@@ -130,7 +132,8 @@ object BodyProductionStep {
         val isReactor = pad.activeType == ModuleType.FUSION_REACTOR
         val throttle = if (isReactor || district == null) 1.0 else budget.throttleFor(district)
         val weather = Weather.workFactor(pad.activeType, body, state)
-        val nature = weather * Deposits.workFactor(pad.activeType, body, pad.index)
+        val cold = Ice.workFactor(pad.activeType, budget.districts[district])
+        val nature = weather * cold * Deposits.workFactor(pad.activeType, body, pad.index)
         return Catalog.outputScale(pad.level, body.id) * throttle * nature * Overdrive.outputFactor(state, district)
     }
 

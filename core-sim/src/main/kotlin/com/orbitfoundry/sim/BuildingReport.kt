@@ -25,7 +25,9 @@ data class BuildingReport(
     /** For a Robot Hub, how much more the factories in reach make. */
     val help: Double = 0.0,
     /** For a Reclaimer, how much less the factories in reach need. */
-    val saves: Double = 0.0
+    val saves: Double = 0.0,
+    /** For a Superconductor, how much less power the buildings in reach need. */
+    val savesPower: Double = 0.0
 ) {
     companion object {
         private const val NEARLY = 0.99
@@ -51,7 +53,8 @@ data class BuildingReport(
             val boost = DistrictLinks.outputMultiplier(body, padIndex)
             val possible = def.outputsPerSec.mapValues { (_, rate) -> rate * scale * boost }
             val made = possible.mapValues { (resource, _) -> work?.made?.get(resource) ?: 0.0 }
-            val allowed = budget.throttleFor(district) * NEARLY
+            val cold = Ice.workFactor(pad.activeType, budget.districts[district])
+            val allowed = budget.throttleFor(district) * cold * NEARLY
             val isWaiting = possible.any { (resource, rate) -> made.getValue(resource) < rate * allowed }
             val isFull = made.keys.any { body.stock(it) >= CommonSilo.spaceFor(body.silo, it) * NEARLY }
             return BuildingReport(
@@ -71,7 +74,8 @@ data class BuildingReport(
                 storage = load.storage,
                 cargo = Shipping.cargoOf(body, pad),
                 help = DistrictLinks.helpOf(body, pad),
-                saves = DistrictLinks.savingOf(body, pad)
+                saves = DistrictLinks.savingOf(body, pad),
+                savesPower = DistrictLinks.powerSavingOf(body, pad)
             )
         }
 
@@ -81,7 +85,7 @@ data class BuildingReport(
             load: PadLoad
         ): Change {
             if (district == null) return Change(0.0, 0.0)
-            val without = Temperature.of(bodyId, district.heat - load.heat, district.cooling - load.cooling)
+            val without = Temperature.of(bodyId, district.heat - load.heat, district.cooling - load.cooling - load.ice)
             return Change(without, district.temperature)
         }
     }

@@ -117,4 +117,13 @@ object StoragePlanner {
             }
         return SiloInputEvent.AssignSpace(body.id, shares)
     }
+
+    /** What takes more space than there is for it. */
+    internal fun problemOf(
+        body: BodyState,
+        state: GameState
+    ): Problem.StorageTooSmall? =
+        needs(body, state).entries
+            .firstOrNull { (resource, needed) -> needed > CommonSilo.spaceFor(body.silo, resource) }
+            ?.let { Problem.StorageTooSmall(it.key, it.value) }
 }

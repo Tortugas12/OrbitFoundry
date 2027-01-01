@@ -11,6 +11,8 @@ package com.orbitfoundry.sim
  * - `ROBOTS`: the same, and every world knows how to build Robot Hubs.
  * - `BELT`: Mars is built up as well, and the crew lands in the Belt.
  * - `RECLAIMERS`: the same, and every world knows how to build Reclaimers.
+ * - `EUROPA`: the Belt is built up as well, and the crew lands on Europa.
+ * - `SUPERCONDUCTORS`: the same, and every world knows how to build Superconductors.
  * - `LEVEL 10`: every building and silo is at this level, 1 to 25.
  * - `FILL`: every silo is full.
  * - `HOUR`: one hour goes by at full speed.
@@ -50,7 +52,9 @@ object CheatCodes {
             "ROBOTS" to CheatWorlds::withRobots,
             "BELT" to CheatWorlds::onBelt,
             "RECLAIMERS" to CheatWorlds::withReclaimers,
-            "FILL" to { CheatWorlds.onWorlds(it, CheatWorlds::filled) }
+            "EUROPA" to CheatWorlds::onEuropa,
+            "SUPERCONDUCTORS" to CheatWorlds::withSuperconductors,
+            "FILL" to { CheatLevels.onWorlds(it, CheatLevels::filled) }
         )
 
     private val rejected = SimEmittedEvent.ActionRejected(RejectionReason.UNKNOWN_CODE)
@@ -75,7 +79,7 @@ object CheatCodes {
         level: Int
     ): GameState {
         val raised =
-            CheatWorlds.onWorlds(state) { body ->
+            CheatLevels.onWorlds(state) { body ->
                 val pads = body.pads.map { if (it.activeType == null) it else CheatLevels.atLevel(it, level, body.id) }
                 body.copy(pads = pads, silo = CheatLevels.atLevel(body.silo, level, body.id))
             }

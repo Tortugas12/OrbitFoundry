@@ -17,7 +17,10 @@ enum class ProjectId {
     ROBOTICS,
     BELT_LANDING,
     PROSPECTOR,
-    RECYCLING
+    RECYCLING,
+    EUROPA_LANDING,
+    SUBMARINE,
+    SUPERCONDUCTION
 }
 
 data class ProjectDefinition(
@@ -64,7 +67,16 @@ object Projects {
         mapOf(
             ProjectId.FUSION to TechId.FUSION,
             ProjectId.ROBOTICS to TechId.ROBOTICS,
-            ProjectId.RECYCLING to TechId.RECYCLING
+            ProjectId.RECYCLING to TechId.RECYCLING,
+            ProjectId.SUPERCONDUCTION to TechId.SUPERCONDUCTORS
+        )
+
+    /** What an idea comes from, and where. */
+    private val finds =
+        mapOf(
+            ProjectId.ROBOTICS to (BodyId.MARS to ResourceType.SILICA),
+            ProjectId.RECYCLING to (BodyId.BELT to ResourceType.TITANIUM),
+            ProjectId.SUPERCONDUCTION to (BodyId.EUROPA to ResourceType.CRYO_ICE)
         )
 
     private val definitions: Map<ProjectId, ProjectDefinition> =
@@ -204,6 +216,41 @@ object Projects {
                     ),
                 hasLaunch = false,
                 after = ProjectId.BELT_LANDING
+            ),
+            ProjectDefinition(
+                id = ProjectId.EUROPA_LANDING,
+                district = DistrictId.EARTH_SPACEPORT,
+                deliveries =
+                    listOf(
+                        mapOf(ResourceType.ALLOYS to 95_000.0),
+                        mapOf(ResourceType.COMPONENTS to 42_000.0, ResourceType.TITANIUM to 4_000.0),
+                        mapOf(ResourceType.HULLS to 23_000.0),
+                        mapOf(ResourceType.FUEL to 60_000.0, ResourceType.HELIUM3 to 5_000.0)
+                    ),
+                after = ProjectId.RECYCLING
+            ),
+            ProjectDefinition(
+                id = ProjectId.SUBMARINE,
+                district = DistrictId.EUROPA_ICE_FIELD,
+                deliveries =
+                    listOf(
+                        mapOf(ResourceType.ALLOYS to 20_000.0, ResourceType.COMPONENTS to 6_000.0),
+                        mapOf(ResourceType.CRYO_ICE to 5_000.0)
+                    ),
+                hasLaunch = false,
+                after = ProjectId.EUROPA_LANDING
+            ),
+            ProjectDefinition(
+                id = ProjectId.SUPERCONDUCTION,
+                district = DistrictId.EARTH_POWER_RIDGE,
+                deliveries =
+                    listOf(
+                        mapOf(ResourceType.CRYO_ICE to 800.0),
+                        mapOf(ResourceType.ALLOYS to 90_000.0, ResourceType.COMPONENTS to 45_000.0),
+                        mapOf(ResourceType.CRYO_ICE to 3_500.0, ResourceType.HULLS to 12_000.0)
+                    ),
+                hasLaunch = false,
+                after = ProjectId.EUROPA_LANDING
             )
         ).associateBy { it.id }
 
@@ -269,12 +316,22 @@ object Projects {
             ProjectId.MOON_LANDING -> state.journey.isDone(ProjectId.SATELLITE) && earth.stock(ResourceType.HULLS) > 0.0
             ProjectId.FUSION -> Nights.hasSeenDark(state.body(BodyId.MOON), state)
             ProjectId.WEATHER_MAST -> Weather.hasSeenStorm(state.body(BodyId.MARS), state)
-            ProjectId.ROBOTICS -> state.body(BodyId.MARS).stock(ResourceType.SILICA) >= 1.0
             ProjectId.PROSPECTOR -> Deposits.hasSeenOldRock(state.body(BodyId.BELT))
-            ProjectId.RECYCLING -> state.body(BodyId.BELT).stock(ResourceType.TITANIUM) >= 1.0
-            ProjectId.TEST_ROCKET, ProjectId.SATELLITE, ProjectId.MARS_LANDING, ProjectId.BELT_LANDING ->
+            ProjectId.SUBMARINE -> Ice.hasSeenFrost(state.body(BodyId.EUROPA), state)
+            ProjectId.ROBOTICS, ProjectId.RECYCLING, ProjectId.SUPERCONDUCTION -> hasFind(state, id)
+            ProjectId.TEST_ROCKET, ProjectId.SATELLITE,
+            ProjectId.MARS_LANDING, ProjectId.BELT_LANDING, ProjectId.EUROPA_LANDING ->
                 after != null && state.journey.isDone(after)
         }
+    }
+
+    /** The first bit of something new is enough to think about what it is good for. */
+    private fun hasFind(
+        state: GameState,
+        id: ProjectId
+    ): Boolean {
+        val (world, resource) = finds.getValue(id)
+        return state.body(world).stock(resource) >= 1.0
     }
 
     /** Heat or spare power make the crew think about drilling. A level 5 extractor does so in any case. */

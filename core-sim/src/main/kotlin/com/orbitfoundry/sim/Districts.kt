@@ -19,7 +19,11 @@ enum class DistrictId(val bodyId: BodyId) {
     BELT_NEAR_ROCKS(BodyId.BELT),
     BELT_WORKS(BodyId.BELT),
     BELT_FAR_ROCKS(BodyId.BELT),
-    BELT_DOCK(BodyId.BELT)
+    BELT_DOCK(BodyId.BELT),
+    EUROPA_ICE_FIELD(BodyId.EUROPA),
+    EUROPA_RIDGE(BodyId.EUROPA),
+    EUROPA_RIFT(BodyId.EUROPA),
+    EUROPA_HARBOR(BodyId.EUROPA)
 }
 
 data class DistrictDefinition(
@@ -35,7 +39,9 @@ data class DistrictDefinition(
     /** The wind carries this share of the cooling made here to every other open district. */
     val windShare: Double = 0.0,
     /** Every pad sits on a rock of its own, see [Deposits]. */
-    val hasRocks: Boolean = false
+    val hasRocks: Boolean = false,
+    /** The ice below takes heat away, see [Ice]. */
+    val standsOnIce: Boolean = false
 )
 
 object Districts {
@@ -47,10 +53,12 @@ object Districts {
             ModuleType.COMPONENT_FAB,
             ModuleType.HULL_SHIPYARD,
             ModuleType.ROBOT_HUB,
-            ModuleType.RECLAIMER
+            ModuleType.RECLAIMER,
+            ModuleType.SUPERCONDUCTOR
         )
     private val power = setOf(ModuleType.SOLAR_ARRAY, ModuleType.FUSION_REACTOR, ModuleType.WIND_TURBINE)
     private val mines = setOf(ModuleType.ORE_EXTRACTOR, ModuleType.TITANIUM_MINER)
+    private val drills = setOf(ModuleType.ORE_EXTRACTOR, ModuleType.ICE_DRILL)
     private val spaceport = setOf(ModuleType.FUEL_REFINERY, ModuleType.LAUNCH_PAD)
 
     private val definitions: Map<DistrictId, DistrictDefinition> =
@@ -152,6 +160,35 @@ object Districts {
                 openCost = mapOf(ResourceType.COMPONENTS to 9_000.0, ResourceType.TITANIUM to 1_500.0),
                 after = DistrictId.BELT_DOCK,
                 hasRocks = true
+            ),
+            DistrictDefinition(
+                id = DistrictId.EUROPA_ICE_FIELD,
+                padCount = 5,
+                fits = drills,
+                standsOnIce = true
+            ),
+            DistrictDefinition(
+                id = DistrictId.EUROPA_RIDGE,
+                padCount = 4,
+                fits = industry,
+                openCost = mapOf(ResourceType.ALLOYS to 2_500.0, ResourceType.COMPONENTS to 700.0),
+                after = DistrictId.EUROPA_ICE_FIELD,
+                standsOnIce = true
+            ),
+            DistrictDefinition(
+                id = DistrictId.EUROPA_RIFT,
+                padCount = 4,
+                fits = power + ModuleType.RADIATOR_FIN + ModuleType.ICE_DRILL,
+                openCost = mapOf(ResourceType.ALLOYS to 12_000.0, ResourceType.CRYO_ICE to 600.0),
+                after = DistrictId.EUROPA_RIDGE
+            ),
+            DistrictDefinition(
+                id = DistrictId.EUROPA_HARBOR,
+                padCount = 3,
+                fits = spaceport,
+                openCost = mapOf(ResourceType.COMPONENTS to 14_000.0, ResourceType.CRYO_ICE to 2_500.0),
+                after = DistrictId.EUROPA_RIFT,
+                standsOnIce = true
             )
         ).associateBy { it.id }
 
@@ -276,13 +313,39 @@ object DistrictLinks {
         return strength / (1.0 + strength)
     }
 
+    /** How much of its power a building still needs next to the best Superconductor. */
+    fun powerMultiplier(
+        body: BodyState,
+        padIndex: Int
+    ): Double = 1.0 - strongest(body, padIndex, ModuleType.SUPERCONDUCTOR) { powerSavingOf(body, it) }
+
+    /** The share of their power others save next to this Superconductor. Never all of it, as with a Reclaimer. */
+    fun powerSavingOf(
+        body: BodyState,
+        conductor: Pad
+    ): Double {
+        val strength = grown(body, conductor, Evolutions.workingDef(conductor)?.savesPower ?: 0.0)
+        return strength / (1.0 + strength)
+    }
+
     private fun grown(
         body: BodyState,
         pad: Pad,
         first: Double
     ): Double = first * (1.0 + (pad.level - 1) * HELP_STEP) * (1.0 + fitBonus(body, pad.index))
 
-    /** What the best helper of one kind in reach does for a factory. */
+    /** Only factories can be helped along or spared goods, but everything needs power. */
+    private fun canUse(
+        helper: ModuleType,
+        def: ModuleDefinition?
+    ): Boolean =
+        when {
+            def == null || def.type == helper -> false
+            helper == ModuleType.SUPERCONDUCTOR -> def.powerDemand > 0.0
+            else -> def.outputsPerSec.isNotEmpty()
+        }
+
+    /** What the best helper of one kind in reach does for a building. */
     private fun strongest(
         body: BodyState,
         padIndex: Int,
@@ -291,8 +354,7 @@ object DistrictLinks {
     ): Double {
         val helpers = body.pads.filter { it.activeType == helper }
         if (helpers.isEmpty()) return 0.0
-        val isFactory = body.pads.getOrNull(padIndex)?.let { Evolutions.workingDef(it) }?.outputsPerSec?.isNotEmpty()
-        if (isFactory != true) return 0.0
+        if (!canUse(helper, body.pads.getOrNull(padIndex)?.let { Evolutions.workingDef(it) })) return 0.0
         val district = Districts.districtOf(body.id, padIndex)
         return helpers.maxOf { pad ->
             val isNear = Districts.districtOf(body.id, pad.index) == district
