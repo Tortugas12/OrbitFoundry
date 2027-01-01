@@ -78,7 +78,7 @@ class PacingTest {
     }
 
     @Test
-    fun `every idea comes to every play style and leads to Europa and its Superconductors`() {
+    fun `every idea comes to every play style and leads to the finished Dyson Sphere`() {
         val players =
             PlayStyle.entries.sideBySide { style ->
                 // Whoever stays at level 6 on purpose needs more patience.
@@ -169,7 +169,7 @@ class PacingTest {
     private companion object {
         const val DAYS = 5
         const val PATIENT_DAYS = 16
-        const val WIDE_DAYS = 48
+        const val WIDE_DAYS = 64
         const val LONG_DAY = 720
         const val WHOLE_DAY = 1_440
         val chain =

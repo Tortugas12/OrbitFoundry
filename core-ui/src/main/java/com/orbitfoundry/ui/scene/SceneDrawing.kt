@@ -228,7 +228,9 @@ private fun DrawScope.drawGround(
 ) {
     val tokens = marksOnGround(view.light, tools.tokens)
     val journey = tools.journey
-    if (motion.launch == null && view.site != null && journey != null) drawSite(journey, view.site, layout, tokens)
+    if (motion.launch == null && view.site != null && journey != null) {
+        drawSite(journey, view.site, layout, tokens, motion.clock.seconds)
+    }
     for (plot in layout.plots) {
         drawDistrictFrame(plot, view.districts.first { it.id == plot.id }, view.selectedDistrict == plot.id, tokens)
     }

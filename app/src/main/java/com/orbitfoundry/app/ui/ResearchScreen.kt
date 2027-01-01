@@ -1,5 +1,6 @@
 package com.orbitfoundry.app.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -29,7 +30,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.orbitfoundry.app.R
+import com.orbitfoundry.sim.DysonSphere
 import com.orbitfoundry.sim.GameState
+import com.orbitfoundry.sim.JourneyState
 import com.orbitfoundry.sim.ProjectId
 import com.orbitfoundry.sim.ProjectState
 import com.orbitfoundry.sim.Projects
@@ -42,7 +45,19 @@ import com.orbitfoundry.ui.theme.LocalOrbitColors
 private const val MAX_COLUMNS = 3
 private val columnWidth = 340.dp
 
-/** Every idea on the way to the Moon. The ones nobody has had yet are shadows with a clue. */
+/** What can be worked on, then what is still a riddle, then what is done. */
+internal fun researchOrder(journey: JourneyState): List<ProjectId> =
+    ProjectId.entries.sortedBy {
+        if (journey.isDone(it)) {
+            2
+        } else if (journey.isKnown(it)) {
+            0
+        } else {
+            1
+        }
+    }
+
+/** Every idea on the way out. The ones nobody has had yet are shadows with a clue. */
 @Composable
 internal fun ResearchScreen(
     state: GameState,
@@ -74,7 +89,7 @@ internal fun ResearchScreen(
                     Text(stringResource(R.string.action_crew_log), style = MaterialTheme.typography.labelMedium)
                 }
             }
-            for (row in ProjectId.entries.chunked(columns)) {
+            for (row in researchOrder(state.journey).chunked(columns)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     for (id in row) ProjectCard(state, id, onAction, Modifier.weight(1f))
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
@@ -130,6 +145,15 @@ internal fun ProjectCard(
     }
 }
 
+@StringRes
+private fun launchLabelRes(id: ProjectId): Int =
+    when (id) {
+        ProjectId.ENGINE_TEST_STAND -> R.string.action_start_engine
+        ProjectId.DYSON_CORE -> R.string.action_switch_on
+        in DysonSphere.parts -> R.string.action_send_to_sun
+        else -> R.string.action_launch
+    }
+
 @Composable
 private fun ProjectProgress(
     state: GameState,
@@ -157,8 +181,6 @@ private fun ProjectProgress(
             onClick = { onAction(SimInputEvent.DeliverToProject(id)) }
         )
     } else if (!project.isDone) {
-        val isEngine = id == ProjectId.ENGINE_TEST_STAND
-        val label = if (isEngine) R.string.action_start_engine else R.string.action_launch
         Button(
             onClick = { onAction(SimInputEvent.LaunchProject(id)) },
             shape = RoundedCornerShape(14.dp),
@@ -166,7 +188,7 @@ private fun ProjectProgress(
                 ButtonDefaults.buttonColors(containerColor = tokens.warningAmber, contentColor = tokens.onWarm),
             modifier = Modifier.fillMaxWidth().testTag(OrbitTestTags.launchButton(id.name))
         ) {
-            Text(stringResource(label), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(launchLabelRes(id)), style = MaterialTheme.typography.titleMedium)
         }
         val note = if (project.shortFlights > 0) R.string.note_launch_again else R.string.note_launch_free
         Text(stringResource(note), style = MaterialTheme.typography.labelSmall, color = tokens.onSurfaceMuted)

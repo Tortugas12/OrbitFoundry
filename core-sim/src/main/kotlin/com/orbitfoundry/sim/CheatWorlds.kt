@@ -57,6 +57,14 @@ internal object CheatWorlds {
     fun withSuperconductors(state: GameState): GameState =
         knowing(onEuropa(state), ProjectId.SUPERCONDUCTION, TechId.SUPERCONDUCTORS, ResourceType.CRYO_ICE)
 
+    fun readyForSphere(state: GameState): GameState {
+        val settled = Landing.settle(withSuperconductors(state), mutableListOf())
+        return Projects.findIdeas(builtUp(settled, BodyId.EUROPA, CheatPlans.europa), mutableListOf())
+    }
+
+    fun readyToSwitchOn(state: GameState): GameState =
+        readyFor(withRoad(readyForSphere(state), ProjectId.DYSON_STATION), ProjectId.DYSON_CORE)
+
     /** Every world the crew has built up gets the material the new machine is made of. */
     private fun knowing(
         state: GameState,
@@ -74,37 +82,37 @@ internal object CheatWorlds {
         return ready.copy(knowledge = ready.knowledge + tech)
     }
 
-    /** As if every project up to this one had been built. */
-    private fun withRoad(
-        state: GameState,
-        last: ProjectId
-    ): GameState {
-        // What there is to do on a world nobody has been to yet is left to the player.
-        val before = ProjectId.entries.filter { it < last && state.body(Projects.def(it).district.bodyId).unlocked }
-        val done =
-            (before + last).associateWith {
-                ProjectState(delivered = Projects.def(it).deliveries.size, isDone = true)
-            }
-        return state.copy(journey = JourneyState(state.journey.projects + done))
-    }
-
-    private fun readyFor(
-        state: GameState,
-        id: ProjectId
-    ): GameState =
-        if (state.journey.isDone(id)) {
-            state
-        } else {
-            val ready = ProjectState(delivered = Projects.def(id).deliveries.size)
-            state.copy(journey = JourneyState(state.journey.projects + (id to ready)))
-        }
-
     fun withFusion(state: GameState): GameState {
         val built = withRoad(withSpaceport(state), ProjectId.FUSION)
         val earth = StoragePlanner.withRoomFor(built.body(BodyId.EARTH), built, listOf(ResourceType.HELIUM3))
         return built.withBody(CheatLevels.filled(earth)).copy(knowledge = built.knowledge + TechId.FUSION)
     }
 }
+
+/** As if every project up to this one had been built. */
+private fun withRoad(
+    state: GameState,
+    last: ProjectId
+): GameState {
+    // What there is to do on a world nobody has been to yet is left to the player.
+    val before = ProjectId.entries.filter { it < last && state.body(Projects.def(it).district.bodyId).unlocked }
+    val done =
+        (before + last).associateWith {
+            ProjectState(delivered = Projects.def(it).deliveries.size, isDone = true)
+        }
+    return state.copy(journey = JourneyState(state.journey.projects + done))
+}
+
+private fun readyFor(
+    state: GameState,
+    id: ProjectId
+): GameState =
+    if (state.journey.isDone(id)) {
+        state
+    } else {
+        val ready = ProjectState(delivered = Projects.def(id).deliveries.size)
+        state.copy(journey = JourneyState(state.journey.projects + (id to ready)))
+    }
 
 /** What goes on the pads that are still free, one building for each. */
 private object CheatPlans {
@@ -161,6 +169,28 @@ private object CheatPlans {
             ModuleType.LAUNCH_PAD,
             ModuleType.FUEL_REFINERY,
             ModuleType.FUSION_REACTOR
+        )
+
+    /** Hot factories keep the drills beside them from freezing. */
+    val europa =
+        listOf(
+            // The crew has brought this one along.
+            ModuleType.SOLAR_ARRAY,
+            ModuleType.ORE_EXTRACTOR,
+            ModuleType.ALLOY_SMELTER,
+            ModuleType.ICE_DRILL,
+            ModuleType.ALLOY_SMELTER,
+            ModuleType.COMPONENT_FAB,
+            ModuleType.HULL_SHIPYARD,
+            ModuleType.SUPERCONDUCTOR,
+            ModuleType.RADIATOR_FIN,
+            ModuleType.FUSION_REACTOR,
+            ModuleType.FUSION_REACTOR,
+            ModuleType.RADIATOR_FIN,
+            ModuleType.SOLAR_ARRAY,
+            ModuleType.FUEL_REFINERY,
+            ModuleType.LAUNCH_PAD,
+            ModuleType.SOLAR_ARRAY
         )
 
     /** Miners on some of the rocks, while new ones drift in on the others. */

@@ -17,6 +17,7 @@ import com.orbitfoundry.sim.Deposits
 import com.orbitfoundry.sim.DistrictBudget
 import com.orbitfoundry.sim.DistrictId
 import com.orbitfoundry.sim.Districts
+import com.orbitfoundry.sim.DysonSphere
 import com.orbitfoundry.sim.Evolutions
 import com.orbitfoundry.sim.GameClock
 import com.orbitfoundry.sim.GameState
@@ -124,7 +125,7 @@ internal fun buildSceneView(
         routes = GoodsFlows.of(body, uiState.gameState),
         connectedPads = GoodsFlows.connectedPads(body),
         isMoving = uiState.movingFromPad != null,
-        site = projectSite(uiState.gameState).takeIf { body.id == BodyId.EARTH },
+        site = projectSite(uiState.gameState, body.id),
         ships = shipsNear(body, uiState.gameState),
         camp = campOn(body.id, uiState.gameState),
         rocks = rocksOf(body, uiState.gameState)
@@ -160,7 +161,7 @@ private fun campOn(
     // At home the lander stands where the projects do, once there is room and the crew has been anywhere.
     if (world == BodyId.EARTH) {
         return Camp(world).copy(newest = newest).takeIf {
-            newest != world && projectSite(state) == null
+            newest != world && projectSite(state)?.isInOrbit != false
         }
     }
     val project = campProjects[world]
@@ -172,11 +173,20 @@ private fun campOn(
 /** The farthest world the crew has reached. Its rocket and its lander are the best there are. */
 internal fun newestWorld(state: GameState): BodyId = state.bodies.values.filter { it.unlocked }.maxOf { it.id }
 
-/** The road into space comes first. A side project stands there while the road waits for an idea. */
-internal fun projectSite(state: GameState): ProjectSite? {
-    val open = ProjectId.entries.filter { state.journey.isKnown(it) && !state.journey.isDone(it) }
-    val atHome = open.firstOrNull { Projects.def(it).district.bodyId == BodyId.EARTH }
-    val shown = Projects.current(state, BodyId.EARTH) ?: atHome ?: return null
+/**
+ * The road into space comes first. A side project stands there while the road waits for an idea. Other worlds only show
+ * their part of the Dyson Sphere this way, because what else is built there stands beside the lander.
+ */
+internal fun projectSite(
+    state: GameState,
+    world: BodyId = BodyId.EARTH
+): ProjectSite? {
+    val open =
+        ProjectId.entries.filter {
+            Projects.def(it).district.bodyId == world && state.journey.isKnown(it) && !state.journey.isDone(it)
+        }
+    val onRoad = Projects.current(state, world).takeIf { world == BodyId.EARTH }
+    val shown = onRoad ?: open.firstOrNull { world == BodyId.EARTH || it in DysonSphere.parts } ?: return null
     return ProjectSite(shown, state.journey.projects.getValue(shown).delivered)
 }
 
@@ -360,7 +370,7 @@ internal fun sceneLabels(
             def.id to if (def.id in body.openDistricts) name else stringResource(R.string.district_closed_label, name)
         }
     val site =
-        projectSite(state)?.takeIf { body.id == BodyId.EARTH }?.let {
+        projectSite(state, body.id)?.let {
             val name = stringResource(projectNameRes(it.project))
             stringResource(R.string.project_site, name, it.delivered, Projects.def(it.project).deliveries.size)
         }

@@ -88,6 +88,24 @@ class ShippingTest {
     }
 
     @Test
+    fun `what a project waits for goes before everything else the player has not chosen`() {
+        val start = TestStates.send(SimulationEngine.createInitialState(), SimInputEvent.EnterCode("DYSON")).state
+        val belt = start.body(BodyId.BELT)
+        val hulls = belt.copy(stockpiles = belt.stockpiles + (ResourceType.HULLS to 0.0))
+        val last = Projects.def(ProjectId.DYSON_RING).deliveries.size - 1
+        val ring = ProjectId.DYSON_RING to ProjectState(delivered = last)
+        val state = start.withBody(hulls).copy(journey = JourneyState(start.journey.projects + ring))
+        val key = CargoKey(BodyId.BELT, ResourceType.HULLS)
+        assertEquals(key, Shipping.requests(state).first().key)
+        // Once enough of it is there, it is scarcity that counts again.
+        val needed = Projects.nextDelivery(state, ProjectId.DYSON_RING)?.get(ResourceType.HULLS) ?: 0.0
+        val stocked = state.withBody(belt.copy(stockpiles = belt.stockpiles + (ResourceType.HULLS to needed)))
+        val poor = stocked.body(BodyId.MOON).let { it.copy(stockpiles = it.stockpiles + (ResourceType.HULLS to 0.0)) }
+        val other = Shipping.requests(stocked.withBody(poor)).firstOrNull { it.key.resource == ResourceType.HULLS }
+        assertTrue("$other", other == null || other.key != key)
+    }
+
+    @Test
     fun `a world keeps most of its own goods and never asks for more than it has space for`() {
         val start = quiet(earthStock = mapOf(ResourceType.ALLOYS to 100.0, ResourceType.FUEL to 1_000.0))
         val flown = SimulationEngine.step(start, 1.0).state

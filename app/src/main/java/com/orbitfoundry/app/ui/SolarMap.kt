@@ -54,8 +54,10 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.orbitfoundry.app.R
 import com.orbitfoundry.sim.BodyId
+import com.orbitfoundry.sim.DysonSphere
 import com.orbitfoundry.sim.GameState
 import com.orbitfoundry.sim.NumberFormatter
+import com.orbitfoundry.sim.ProjectId
 import com.orbitfoundry.sim.ShuttleInFlight
 import com.orbitfoundry.ui.canvas.ShipOnMap
 import com.orbitfoundry.ui.canvas.SkyCamera
@@ -84,6 +86,8 @@ private sealed interface SkyPick {
 
     /** Null is the world that nobody knows anything about. */
     data class World(val world: BodyId?) : SkyPick
+
+    data object Sphere : SkyPick
 }
 
 /** The camera, and a clock that runs smoothly between two steps of the game. */
@@ -149,13 +153,15 @@ internal fun SolarMap(
             landed = state.bodies.values.filter { it.unlocked && it.id != BodyId.EARTH }.map { it.id }.toSet(),
             known = knownWorlds(state),
             ships = ships,
-            pickedShip = (pick as? SkyPick.Ship)?.id
+            pickedShip = (pick as? SkyPick.Ship)?.id,
+            sphere = DysonSphere.built(state)
         )
     val measurer = rememberTextMeasurer(cacheSize = 24)
     val style = MaterialTheme.typography.labelMedium
     val names = BodyId.entries.associateWith { stringResource(worldNameRes(it)) }
     val unknown = stringResource(R.string.world_unknown)
     val giant = stringResource(R.string.world_jupiter)
+    val sphere = stringResource(R.string.sky_sphere)
     BoxWithConstraints(modifier = modifier.clipToBounds().background(tokens.background)) {
         val fontScale = LocalDensity.current.fontScale
         sky.window = Size(maxWidth.value, maxHeight.value)
@@ -168,6 +174,7 @@ internal fun SolarMap(
                                 when (name) {
                                     is SkyName.World -> names.getValue(name.world)
                                     SkyName.Giant -> giant
+                                    SkyName.Sphere -> sphere
                                     SkyName.Unknown -> unknown
                                 },
                             style = style,
@@ -178,6 +185,9 @@ internal fun SolarMap(
                     drawText(text, color, Offset(spot.x - text.size.width / 2f, spot.y))
                 }
             }
+        }
+        if (state.journey.isKnown(ProjectId.DYSON_RING)) {
+            SkyTarget(sphere, OrbitTestTags.skyTarget("sphere"), sky, { it.sun to 0f }) { pick = SkyPick.Sphere }
         }
         for (world in BodyId.entries) {
             WorldTarget(sky, state, world, here, isKnown = world in news.known) {
@@ -379,15 +389,8 @@ private fun BoxScope.PickCard(
             ResourceIcon(ship.resource)
             ShipFacts(ship, state, Modifier.weight(1f, fill = false))
         } else {
-            val world = (pick as SkyPick.World).world
-            val text =
-                if (world == null) {
-                    stringResource(R.string.sky_unknown_text)
-                } else {
-                    stringResource(R.string.sky_not_landed, stringResource(worldInTextRes(world)))
-                }
             Text(
-                text = text,
+                text = placeText(pick, state),
                 style = MaterialTheme.typography.bodyMedium,
                 color = tokens.onSurface,
                 modifier = Modifier.weight(1f, fill = false)
@@ -395,6 +398,32 @@ private fun BoxScope.PickCard(
         }
         TextButton(onClick = onClose) { Text(stringResource(R.string.action_close)) }
     }
+}
+
+@Composable
+private fun placeText(
+    pick: SkyPick,
+    state: GameState
+): String {
+    val world = (pick as? SkyPick.World)?.world
+    return when {
+        pick is SkyPick.Sphere -> sphereText(state)
+        world == null -> stringResource(R.string.sky_unknown_text)
+        else -> stringResource(R.string.sky_not_landed, stringResource(worldInTextRes(world)))
+    }
+}
+
+@Composable
+private fun sphereText(state: GameState): String {
+    val count = DysonSphere.built(state).size
+    val parts =
+        if (DysonSphere.isOn(state)) {
+            stringResource(R.string.sky_sphere_on)
+        } else {
+            stringResource(R.string.sky_sphere_parts, count, DysonSphere.parts.size)
+        }
+    if (count == 0) return parts
+    return parts + " " + stringResource(R.string.sky_sphere_power, spherePower(state))
 }
 
 @Composable

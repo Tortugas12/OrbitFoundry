@@ -99,7 +99,7 @@ the map, is part of the background and drawn in code (`GiantDrawing.kt`).
 
 ## The Dyson Sphere
 
-All pictures are there and wait for their update: `art/dyson/` holds the six parts and the finished sphere.
+The six parts and the finished sphere have their real pictures. The originals are in `art/dyson/`.
 
 ## 8. New worlds
 

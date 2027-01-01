@@ -181,7 +181,9 @@ object ThrottleCalculator {
             }
         val cooling = def.coolingProvided * made * Weather.coolingFactor(body, state)
         return PadLoad(
-            produced = def.powerProduced * made * source * Overdrive.outputFactor(state, district),
+            produced =
+                def.powerProduced * made * source * Overdrive.outputFactor(state, district) *
+                    DysonSphere.powerFactor(state),
             demand = def.powerDemand * used * DistrictLinks.powerMultiplier(body, pad.index),
             heat = def.heatGenerated * used * Overdrive.heatFactor(state, district),
             cooling = cooling,

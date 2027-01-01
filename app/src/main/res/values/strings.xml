@@ -261,6 +261,8 @@
   <string name="project_site">%1$s, %2$d of %3$d deliveries made</string>
   <string name="action_deliver">Make delivery %1$d of %2$d</string>
   <string name="action_launch">Launch</string>
+  <string name="action_send_to_sun">Send it to the Sun</string>
+  <string name="action_switch_on">Switch the sphere on</string>
   <string name="action_start_engine">Start the engine</string>
   <string name="note_launch_free">Costs nothing, however it goes.</string>
   <string name="note_launch_again">It fell short, and the crew knows why. This time it will get there.</string>
@@ -328,6 +330,30 @@
   <string name="project_superconduction_desc">Cool a coil with Cryo-Ice, and power runs through it without losing a thing.</string>
   <string name="project_superconduction_reward">Superconductors for every world.</string>
   <string name="project_superconduction_clue">Cables get warm. What if they were really, really cold?</string>
+  <string name="project_dyson_ring">Foundation ring</string>
+  <string name="project_dyson_ring_desc">Titanium beams, joined end to end until they meet again. Everything else will hold on to it.</string>
+  <string name="project_dyson_ring_reward">a frame around the Sun, and a tenth more power on every world.</string>
+  <string name="project_dyson_ring_clue">What could be worth building with the metal of a whole belt?</string>
+  <string name="project_dyson_collector">Power collector</string>
+  <string name="project_dyson_collector_desc">A dish as wide as a city. Helium-3 keeps the glowing thing in its middle in a good mood.</string>
+  <string name="project_dyson_collector_reward">a tenth more power on every world.</string>
+  <string name="project_dyson_collector_clue">Somebody has to catch all that light.</string>
+  <string name="project_dyson_sail">Mirror sail</string>
+  <string name="project_dyson_sail_desc">Glass from Martian sand, thinner than a hair and covered in gold.</string>
+  <string name="project_dyson_sail_reward">a tenth more power on every world.</string>
+  <string name="project_dyson_sail_clue">Sunlight goes everywhere. It should go where it is needed.</string>
+  <string name="project_dyson_cooling">Cooling ring</string>
+  <string name="project_dyson_cooling_desc">Cryo-Ice runs around and around, so that nothing melts that close to the Sun.</string>
+  <string name="project_dyson_cooling_reward">a tenth more power on every world.</string>
+  <string name="project_dyson_cooling_clue">Anything that gets this close to the Sun needs a cold drink.</string>
+  <string name="project_dyson_station">Control station</string>
+  <string name="project_dyson_station_desc">Desks, windows and a very good coffee machine. From here one person can steer the light of a star.</string>
+  <string name="project_dyson_station_reward">a tenth more power on every world.</string>
+  <string name="project_dyson_station_clue">So many parts, and nobody tells them what to do.</string>
+  <string name="project_dyson_core">Sphere core</string>
+  <string name="project_dyson_core_desc">A little of every world goes into it. Once it is in its place, the Dyson Sphere can be switched on.</string>
+  <string name="project_dyson_core_reward">the whole Sun.</string>
+  <string name="project_dyson_core_clue">Five parts turn around the Sun and wait for a heart.</string>
 
   <!-- Solar System -->
   <string name="solar_title">Solar System</string>
@@ -342,6 +368,10 @@
   <string name="world_belt_in_text">the Belt</string>
   <string name="world_europa_in_text">Europa</string>
   <string name="world_jupiter">Jupiter</string>
+  <string name="sky_sphere">Dyson Sphere</string>
+  <string name="sky_sphere_parts">%1$d of %2$d parts are at the Sun.</string>
+  <string name="sky_sphere_on">It is complete and running.</string>
+  <string name="sky_sphere_power">Every world makes %1$s more power.</string>
   <string name="world_unknown">Too far to tell</string>
   <string name="sky_hint">Tap a world on the map to fly there, or a ship to see what it carries.</string>
   <string name="sky_here">You are on %1$s. Back to the factory</string>
@@ -384,6 +414,13 @@
   <string name="arrival_stats">Day %1$d • %2$d building levels • %3$d launches</string>
   <string name="arrival_cargo">In the lander: %1$s and a %2$s</string>
   <string name="arrival_start">Start building</string>
+  <string name="sphere_film_description">Flying to the Sun: %1$s</string>
+  <string name="sphere_part_flies">%1$s: on the way to the Sun</string>
+  <string name="sphere_part_works">%1$s: every world now makes %2$s more power</string>
+  <string name="finale_title">To be continued</string>
+  <string name="finale_text">The Dyson Sphere runs. For one long moment it ran far too well, and not a single star was where it should be.</string>
+  <string name="finale_safe">Your worlds are safe and carry on, with %1$s more power on each of them.</string>
+  <string name="finale_back">Back to your worlds</string>
 
   <!-- Day and night on the Moon -->
   <string name="sunset_in">Sunset in %1$d min</string>
@@ -627,6 +664,14 @@
   <string name="crew_line_submarine_done">There are warm springs down there! And something blinked at me. Could have been a lamp. Was it a lamp?</string>
   <string name="crew_line_superconduction_idea">A coil in this ice would carry power without losing any. Half of what we make just warms up the cables.</string>
   <string name="crew_line_superconduction_done">The coil floats all by itself. I keep poking it. It keeps floating.</string>
+  <string name="crew_line_sphere_idea">I did the sums three times. If we build around the Sun instead of beside it, we never run out of power again. Each world can make one part.</string>
+  <string name="crew_line_sphere_ring_done">It fits. I flew once around the Sun with the biggest ring anyone ever built, and I only scratched it a little.</string>
+  <string name="crew_line_sphere_collector_done">The dish is up, and my kettle boils twice as fast. That may be a coincidence.</string>
+  <string name="crew_line_sphere_sail_done">Unfolding a mirror that size takes one button and a lot of held breath.</string>
+  <string name="crew_line_sphere_cooling_done">Ice from Europa, right next to the Sun, and it stays frozen. I checked. Then I checked again.</string>
+  <string name="crew_line_sphere_station_done">Lights on, coffee on. Everything up here is waiting for one last part.</string>
+  <string name="crew_line_sphere_core_idea">A core made of something from every world would wake all of it up at once. The numbers look good. Almost too good.</string>
+  <string name="crew_line_sphere_on">For a moment there were other stars. All of them. Then we were back, and nobody can tell me where we had been. Ellis is writing it all down.</string>
 
   <!-- While you were away -->
   <string name="offline_title">While you were away</string>

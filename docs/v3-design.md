@@ -41,7 +41,7 @@ a quarter of their speed while the player is away, for up to 12 hours.
 
 The buildings tell the same story on the way: Earth looks old and used, and each world after it cleaner and finer.
 
-## What exists now (the whole solar system up to Europa)
+## What exists now (the whole home solar system)
 
 | Step | Content | State |
 |---|---|---|
@@ -51,8 +51,10 @@ The buildings tell the same story on the way: Earth looks old and used, and each
 | 4 | Mars: dust storms, Silica, Wind Turbines, Robot Hubs | **Done** |
 | 5 | The Belt: rocks that run low, Titanium, Reclaimers | **Done** |
 | 6 | Europa: drills that freeze, Cryo-Ice, Superconductors | **Done** |
+| 7 | The Dyson Sphere: six parts, and the end of the home solar system for now | **Done** |
 
-The Dyson Sphere follows as one update. The app ends on Europa until then, so it should not go out as a store release.
+Switching the sphere on ends with "To be continued". Nothing is taken away, and all worlds carry on. The first strange
+universe follows.
 
 ### Districts
 
@@ -197,6 +199,27 @@ brings machines that are useful on the older ones.
 - The thermometers show a zone with a cold end only where a drill stands. A snowflake marks a district where one freezes.
 - `EuropaTest` keeps the sorted and the mixed way to build apart, and checks that the hint for frozen drills works.
 
+### The Dyson Sphere
+
+`DysonSphere.kt`. Six projects, and every world builds the one that is made of its own material.
+
+| Part | Built on | Made of | After |
+|---|---|---|---|
+| Foundation ring | Belt | Titanium | Superconductors |
+| Power collector | Moon | Helium-3 | Foundation ring |
+| Mirror sail | Mars | Silica | Foundation ring |
+| Cooling ring | Europa | Cryo-Ice | Foundation ring |
+| Control station | Earth | Components, Hulls, Fuel | All three of the above |
+| Sphere core | Earth | Something from every world | Control station |
+
+- Each part gives every world a tenth more power from all its power buildings, 60% in the end.
+- A part takes shape above the lander, because it is far too big for the ground, and then flies to the Sun in a film.
+- On the map the parts stand around the Sun. A tap on them tells how many there are and what they give.
+- With the core the sphere is switched on. It runs too well, and for a moment the sky is full of other stars. That is
+  where the accident will lead to the next universe.
+- Ships bring what a project waits for before anything else the player hasn't put first. Otherwise upgrades everywhere
+  would use up the Hulls.
+
 ### Ideas and projects
 
 `Projects.kt`. Doing things gives the crew ideas, an idea becomes a project, and a project takes 2 to 4 deliveries. It
@@ -218,6 +241,7 @@ takes shape on the horizon. Ideas that haven't come yet are silhouettes with a c
 | Europa landing | Recycling | Europa and Ice Drills |
 | Submarine | A drill that stood in the cold | Drills that freeze later |
 | Superconductors | The first Cryo-Ice | Superconductors |
+| The six parts of the Dyson Sphere | See above | A tenth more power on every world each |
 
 Ideas follow from what the player has, so they can come late but can't be missed. They may come while the player is
 away. Deliveries, launches and choices are always the player's.
@@ -333,6 +357,8 @@ Factories leave enough stock in place to afford the next level of whatever makes
 | `RECLAIMERS` | The same, and Reclaimers can be built |
 | `EUROPA` | The crew lands on Europa |
 | `SUPERCONDUCTORS` | The same, and Superconductors can be built |
+| `DYSON` | Europa is built up as well, and the Dyson Sphere can be begun |
+| `SPHERE` | Five parts are at the Sun, and the last one is ready to switch the sphere on |
 | `LEVEL 1` to `LEVEL 25` | Every building and silo is at this level |
 | `FILL` | Every silo is full |
 | `HOUR` | One hour goes by at full speed |

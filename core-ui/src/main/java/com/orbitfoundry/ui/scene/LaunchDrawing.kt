@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
+import com.orbitfoundry.sim.DysonSphere
 import com.orbitfoundry.sim.ProjectId
 import com.orbitfoundry.ui.theme.OrbitColorTokens
 import kotlin.math.PI
@@ -17,7 +18,18 @@ import kotlin.math.sin
 data class ProjectSite(
     val project: ProjectId,
     val delivered: Int
-)
+) {
+    /** The parts of the Dyson Sphere are far too big for the ground. They float above the crew's lander. */
+    val isInOrbit: Boolean
+        get() = project in DysonSphere.parts
+
+    fun place(layout: SceneLayout): Rect {
+        if (!isInOrbit) return layout.site
+        val site = layout.site
+        val lift = site.height * 1.12f
+        return site.translate(Offset(0f, -lift.coerceAtMost(site.top)))
+    }
+}
 
 /** A launch while it is being shown. */
 data class LaunchMoment(
@@ -86,14 +98,15 @@ internal fun DrawScope.drawSite(
     art: JourneyArt,
     site: ProjectSite,
     layout: SceneLayout,
-    tokens: OrbitColorTokens
-) = drawUnfinished(
-    art,
-    ProjectArt.onSite(site.project),
-    layout.site,
-    finished(site.project, site.delivered),
-    tokens.onSurface
-)
+    tokens: OrbitColorTokens,
+    seconds: Float
+) {
+    val place = site.place(layout)
+    val sway = if (site.isInOrbit) place.height * 0.025f * sin(seconds * 0.9f) else 0f
+    val frame = place.translate(Offset(0f, sway))
+    val share = finished(site.project, site.delivered)
+    drawUnfinished(art, ProjectArt.onSite(site.project), frame, share, tokens.onSurface)
+}
 
 internal fun DrawScope.drawLaunch(
     art: JourneyArt,

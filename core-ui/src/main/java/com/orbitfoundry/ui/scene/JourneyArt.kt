@@ -61,7 +61,14 @@ internal enum class JourneyPicture(
     EUROPA_SHIP(R.drawable.ship_cargo_europa, Nozzle(0.96f, 0.22f)),
     EUROPA(R.drawable.planet_europa),
     SUBMARINE(R.drawable.prj_submarine),
-    SUPERCONDUCTOR(R.drawable.bld_europa_superconductor)
+    SUPERCONDUCTOR(R.drawable.bld_europa_superconductor),
+    FOUNDATION_RING(R.drawable.dys_foundation_ring),
+    COLLECTOR(R.drawable.dys_power_collector),
+    SAIL(R.drawable.dys_mirror_sail),
+    COOLING_RING(R.drawable.dys_cooling_ring),
+    STATION(R.drawable.dys_control_station),
+    CORE(R.drawable.dys_core),
+    SPHERE(R.drawable.dys_sphere)
 }
 
 /** The pictures of rockets, landers, cargo ships, projects and worlds. */

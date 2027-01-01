@@ -163,7 +163,7 @@ internal fun SceneActions.hit(
         pad != null -> onPad(pad)
         SceneGeometry.isSiloAt(layout, point) -> onSilo()
         district != null -> onDistrict(district)
-        view.site != null && layout.site.contains(point) -> onProject()
+        view.site?.place(layout)?.contains(point) == true -> onProject()
         point.y < layout.horizonY -> onSky()
         hasMenu -> onOutside()
     }
@@ -212,7 +212,8 @@ private fun SceneTargets(
         Box(modifier = Modifier.follow(camera, sky).then(text))
     }
     labels.site?.let { site ->
-        SceneTarget(OrbitTestTags.PROJECT_SITE, layout.site, site, camera) { actions.onProject() }
+        val place = view.site?.place(layout) ?: layout.site
+        SceneTarget(OrbitTestTags.PROJECT_SITE, place, site, camera) { actions.onProject() }
     }
     val silo = "${labels.silo.title}. ${labels.silo.place}"
     SceneTarget(OrbitTestTags.SILO, layout.silo, silo, camera) { actions.onSilo() }

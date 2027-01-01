@@ -20,7 +20,13 @@ enum class ProjectId {
     RECYCLING,
     EUROPA_LANDING,
     SUBMARINE,
-    SUPERCONDUCTION
+    SUPERCONDUCTION,
+    DYSON_RING,
+    DYSON_COLLECTOR,
+    DYSON_SAIL,
+    DYSON_COOLING,
+    DYSON_STATION,
+    DYSON_CORE
 }
 
 data class ProjectDefinition(
@@ -31,8 +37,8 @@ data class ProjectDefinition(
     val deliveries: List<Map<ResourceType, Double>>,
     /** Ends with a moment the player sets off. */
     val hasLaunch: Boolean = true,
-    /** Has to be done before the idea for this one can come. */
-    val after: ProjectId? = null
+    /** All of them have to be done before the idea for this one can come. */
+    val after: List<ProjectId> = emptyList()
 )
 
 @Serializable
@@ -79,7 +85,11 @@ object Projects {
             ProjectId.SUPERCONDUCTION to (BodyId.EUROPA to ResourceType.CRYO_ICE)
         )
 
-    private val definitions: Map<ProjectId, ProjectDefinition> =
+    private val definitions: Map<ProjectId, ProjectDefinition> by lazy {
+        (road + DysonSphere.projects).associateBy { it.id }
+    }
+
+    private val road: List<ProjectDefinition> =
         listOf(
             ProjectDefinition(
                 id = ProjectId.BETTER_DRILLING,
@@ -110,7 +120,7 @@ object Projects {
                         mapOf(ResourceType.COMPONENTS to 8_000.0),
                         mapOf(ResourceType.FUEL to 6_000.0)
                     ),
-                after = ProjectId.ENGINE_TEST_STAND
+                after = listOf(ProjectId.ENGINE_TEST_STAND)
             ),
             ProjectDefinition(
                 id = ProjectId.SATELLITE,
@@ -121,7 +131,7 @@ object Projects {
                         mapOf(ResourceType.HULLS to 6_000.0),
                         mapOf(ResourceType.FUEL to 10_000.0)
                     ),
-                after = ProjectId.TEST_ROCKET
+                after = listOf(ProjectId.TEST_ROCKET)
             ),
             ProjectDefinition(
                 id = ProjectId.MOON_LANDING,
@@ -133,7 +143,7 @@ object Projects {
                         mapOf(ResourceType.HULLS to 9_000.0),
                         mapOf(ResourceType.FUEL to 16_000.0)
                     ),
-                after = ProjectId.SATELLITE
+                after = listOf(ProjectId.SATELLITE)
             ),
             ProjectDefinition(
                 id = ProjectId.FUSION,
@@ -145,7 +155,7 @@ object Projects {
                         mapOf(ResourceType.HELIUM3 to 1_000.0, ResourceType.HULLS to 10_000.0)
                     ),
                 hasLaunch = false,
-                after = ProjectId.MOON_LANDING
+                after = listOf(ProjectId.MOON_LANDING)
             ),
             ProjectDefinition(
                 id = ProjectId.MARS_LANDING,
@@ -157,7 +167,7 @@ object Projects {
                         mapOf(ResourceType.HULLS to 16_000.0),
                         mapOf(ResourceType.FUEL to 40_000.0, ResourceType.HELIUM3 to 4_000.0)
                     ),
-                after = ProjectId.FUSION
+                after = listOf(ProjectId.FUSION)
             ),
             ProjectDefinition(
                 id = ProjectId.WEATHER_MAST,
@@ -168,7 +178,7 @@ object Projects {
                         mapOf(ResourceType.SILICA to 500.0)
                     ),
                 hasLaunch = false,
-                after = ProjectId.MARS_LANDING
+                after = listOf(ProjectId.MARS_LANDING)
             ),
             ProjectDefinition(
                 id = ProjectId.ROBOTICS,
@@ -180,7 +190,7 @@ object Projects {
                         mapOf(ResourceType.SILICA to 2_500.0, ResourceType.HULLS to 8_000.0)
                     ),
                 hasLaunch = false,
-                after = ProjectId.MARS_LANDING
+                after = listOf(ProjectId.MARS_LANDING)
             ),
             ProjectDefinition(
                 id = ProjectId.BELT_LANDING,
@@ -192,7 +202,7 @@ object Projects {
                         mapOf(ResourceType.HULLS to 20_000.0),
                         mapOf(ResourceType.FUEL to 50_000.0, ResourceType.HELIUM3 to 4_000.0)
                     ),
-                after = ProjectId.ROBOTICS
+                after = listOf(ProjectId.ROBOTICS)
             ),
             ProjectDefinition(
                 id = ProjectId.PROSPECTOR,
@@ -203,7 +213,7 @@ object Projects {
                         mapOf(ResourceType.TITANIUM to 800.0)
                     ),
                 hasLaunch = false,
-                after = ProjectId.BELT_LANDING
+                after = listOf(ProjectId.BELT_LANDING)
             ),
             ProjectDefinition(
                 id = ProjectId.RECYCLING,
@@ -215,7 +225,7 @@ object Projects {
                         mapOf(ResourceType.TITANIUM to 3_000.0, ResourceType.HULLS to 10_000.0)
                     ),
                 hasLaunch = false,
-                after = ProjectId.BELT_LANDING
+                after = listOf(ProjectId.BELT_LANDING)
             ),
             ProjectDefinition(
                 id = ProjectId.EUROPA_LANDING,
@@ -227,7 +237,7 @@ object Projects {
                         mapOf(ResourceType.HULLS to 23_000.0),
                         mapOf(ResourceType.FUEL to 60_000.0, ResourceType.HELIUM3 to 5_000.0)
                     ),
-                after = ProjectId.RECYCLING
+                after = listOf(ProjectId.RECYCLING)
             ),
             ProjectDefinition(
                 id = ProjectId.SUBMARINE,
@@ -238,7 +248,7 @@ object Projects {
                         mapOf(ResourceType.CRYO_ICE to 5_000.0)
                     ),
                 hasLaunch = false,
-                after = ProjectId.EUROPA_LANDING
+                after = listOf(ProjectId.EUROPA_LANDING)
             ),
             ProjectDefinition(
                 id = ProjectId.SUPERCONDUCTION,
@@ -250,9 +260,9 @@ object Projects {
                         mapOf(ResourceType.CRYO_ICE to 3_500.0, ResourceType.HULLS to 12_000.0)
                     ),
                 hasLaunch = false,
-                after = ProjectId.EUROPA_LANDING
+                after = listOf(ProjectId.EUROPA_LANDING)
             )
-        ).associateBy { it.id }
+        )
 
     fun def(id: ProjectId): ProjectDefinition = definitions.getValue(id)
 
@@ -320,8 +330,10 @@ object Projects {
             ProjectId.SUBMARINE -> Ice.hasSeenFrost(state.body(BodyId.EUROPA), state)
             ProjectId.ROBOTICS, ProjectId.RECYCLING, ProjectId.SUPERCONDUCTION -> hasFind(state, id)
             ProjectId.TEST_ROCKET, ProjectId.SATELLITE,
-            ProjectId.MARS_LANDING, ProjectId.BELT_LANDING, ProjectId.EUROPA_LANDING ->
-                after != null && state.journey.isDone(after)
+            ProjectId.MARS_LANDING, ProjectId.BELT_LANDING, ProjectId.EUROPA_LANDING,
+            ProjectId.DYSON_RING, ProjectId.DYSON_COLLECTOR, ProjectId.DYSON_SAIL,
+            ProjectId.DYSON_COOLING, ProjectId.DYSON_STATION, ProjectId.DYSON_CORE ->
+                after.isNotEmpty() && after.all { state.journey.isDone(it) }
         }
     }
 

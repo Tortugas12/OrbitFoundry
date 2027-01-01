@@ -8,6 +8,8 @@ import com.orbitfoundry.app.audio.SoundPlayer
 import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.DistrictId
 import com.orbitfoundry.sim.Districts
+import com.orbitfoundry.sim.DysonSphere
+import com.orbitfoundry.sim.ProjectId
 import com.orbitfoundry.sim.SimEmittedEvent
 import com.orbitfoundry.sim.SimInputEvent
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -97,7 +99,7 @@ class SceneNavigation internal constructor(
     fun travelTo(world: BodyId) {
         val state = uiState.value
         selectTab(GameTab.FACTORY)
-        if (state.voyage == null && world != state.selectedBody && state.gameState.body(world).unlocked) {
+        if (!state.isFilm && world != state.selectedBody && state.gameState.body(world).unlocked) {
             startVoyage(Voyage(state.selectedBody, world, isFirst = false))
         }
     }
@@ -128,9 +130,17 @@ class SceneNavigation internal constructor(
 
     private fun playCue(cue: SoundCue) = soundPlayer.play(cue, uiState.value.gameState.settings.sfxMuted)
 
-    /** The whole planet, with nothing in front of the horizon. */
-    internal fun watchLaunch() {
+    fun finishAssembly() {
+        uiState.update { it.copy(assembly = null) }
+    }
+
+    /** The whole planet, with nothing in front of the horizon. Parts of the Dyson Sphere have a film of their own. */
+    internal fun watchLaunch(project: ProjectId) {
         selectTab(GameTab.FACTORY)
+        if (project in DysonSphere.parts) {
+            uiState.update { it.copy(assembly = project, launch = null, movingFromPad = null) }
+            return
+        }
         showOverview()
     }
 

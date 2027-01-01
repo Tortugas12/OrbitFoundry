@@ -134,12 +134,18 @@ data class OrbitUiState(
     val padBehind: Int? = null,
     val launch: LaunchInProgress? = null,
     val voyage: Voyage? = null,
+    /** The part of the Dyson Sphere that is being flown to the Sun. */
+    val assembly: ProjectId? = null,
     /** Said just now and not shown yet, oldest first. */
     val crewLines: List<CrewLine> = emptyList(),
     val initialized: Boolean = false
 ) {
     val tab: GameTab
         get() = if (selectedTab in GameTab.available(gameState)) selectedTab else GameTab.FACTORY
+
+    /** A film covers everything else. */
+    val isFilm: Boolean
+        get() = voyage != null || assembly != null
 
     val hasSelection: Boolean
         get() = selectedPad != null || selectedDistrict != null || isSiloSelected

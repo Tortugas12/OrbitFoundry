@@ -122,7 +122,13 @@ internal object ProjectArt {
             ProjectId.RECYCLING to listOf(ArtPiece(JourneyPicture.RECLAIMER, height = 1f)),
             ProjectId.EUROPA_LANDING to europaLander,
             ProjectId.SUBMARINE to listOf(ArtPiece(JourneyPicture.SUBMARINE, height = 0.66f, bottom = 0.90f)),
-            ProjectId.SUPERCONDUCTION to listOf(ArtPiece(JourneyPicture.SUPERCONDUCTOR, height = 1f))
+            ProjectId.SUPERCONDUCTION to listOf(ArtPiece(JourneyPicture.SUPERCONDUCTOR, height = 1f)),
+            ProjectId.DYSON_RING to listOf(ArtPiece(JourneyPicture.FOUNDATION_RING, height = 0.77f, bottom = 0.88f)),
+            ProjectId.DYSON_COLLECTOR to listOf(ArtPiece(JourneyPicture.COLLECTOR, height = 0.96f)),
+            ProjectId.DYSON_SAIL to listOf(ArtPiece(JourneyPicture.SAIL, height = 0.96f)),
+            ProjectId.DYSON_COOLING to listOf(ArtPiece(JourneyPicture.COOLING_RING, height = 0.88f, bottom = 0.94f)),
+            ProjectId.DYSON_STATION to listOf(ArtPiece(JourneyPicture.STATION, height = 0.98f)),
+            ProjectId.DYSON_CORE to listOf(ArtPiece(JourneyPicture.CORE, height = 1f))
         )
 
     val withPicture: Set<ProjectId>

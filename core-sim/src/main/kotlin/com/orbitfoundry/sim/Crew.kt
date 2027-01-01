@@ -61,7 +61,15 @@ enum class CrewLine(val speaker: CrewMember) {
     FIRST_CRYO_ICE(CrewMember.ELLIS),
     SUBMARINE_DONE(CrewMember.JUNO),
     SUPERCONDUCTION_IDEA(CrewMember.ELLIS),
-    SUPERCONDUCTION_DONE(CrewMember.DOT)
+    SUPERCONDUCTION_DONE(CrewMember.DOT),
+    SPHERE_IDEA(CrewMember.ELLIS),
+    SPHERE_RING_DONE(CrewMember.JUNO),
+    SPHERE_COLLECTOR_DONE(CrewMember.DOT),
+    SPHERE_SAIL_DONE(CrewMember.JUNO),
+    SPHERE_COOLING_DONE(CrewMember.ELLIS),
+    SPHERE_STATION_DONE(CrewMember.DOT),
+    SPHERE_CORE_IDEA(CrewMember.ELLIS),
+    SPHERE_ON(CrewMember.JUNO)
 }
 
 /** Which lines have been said, oldest first, so they can be read again. */
@@ -187,9 +195,22 @@ object Crew {
             CrewLine.SUBMARINE_DONE -> journey.isDone(ProjectId.SUBMARINE)
             CrewLine.SUPERCONDUCTION_IDEA -> journey.isKnown(ProjectId.SUPERCONDUCTION)
             CrewLine.SUPERCONDUCTION_DONE -> journey.isDone(ProjectId.SUPERCONDUCTION)
-            else -> false
+            CrewLine.SPHERE_IDEA -> journey.isKnown(ProjectId.DYSON_RING)
+            CrewLine.SPHERE_CORE_IDEA -> journey.isKnown(ProjectId.DYSON_CORE)
+            else -> atTheSun[line]?.let { journey.isDone(it) } == true
         }
     }
+
+    /** What the crew says when a part of the sphere has arrived. */
+    private val atTheSun =
+        mapOf(
+            CrewLine.SPHERE_RING_DONE to ProjectId.DYSON_RING,
+            CrewLine.SPHERE_COLLECTOR_DONE to ProjectId.DYSON_COLLECTOR,
+            CrewLine.SPHERE_SAIL_DONE to ProjectId.DYSON_SAIL,
+            CrewLine.SPHERE_COOLING_DONE to ProjectId.DYSON_COOLING,
+            CrewLine.SPHERE_STATION_DONE to ProjectId.DYSON_STATION,
+            CrewLine.SPHERE_ON to ProjectId.DYSON_CORE
+        )
 
     private fun hasModern(body: BodyState): Boolean =
         Modernization.lookOf(body) != body.id || body.pads.any { Modernization.lookOf(it, body.id) != body.id }

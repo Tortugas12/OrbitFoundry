@@ -13,6 +13,8 @@ package com.orbitfoundry.sim
  * - `RECLAIMERS`: the same, and every world knows how to build Reclaimers.
  * - `EUROPA`: the Belt is built up as well, and the crew lands on Europa.
  * - `SUPERCONDUCTORS`: the same, and every world knows how to build Superconductors.
+ * - `DYSON`: Europa is built up as well, and the Dyson Sphere can be begun.
+ * - `SPHERE`: five parts are at the Sun, and the sixth is ready to switch the sphere on.
  * - `LEVEL 10`: every building and silo is at this level, 1 to 25.
  * - `FILL`: every silo is full.
  * - `HOUR`: one hour goes by at full speed.
@@ -54,6 +56,8 @@ object CheatCodes {
             "RECLAIMERS" to CheatWorlds::withReclaimers,
             "EUROPA" to CheatWorlds::onEuropa,
             "SUPERCONDUCTORS" to CheatWorlds::withSuperconductors,
+            "DYSON" to CheatWorlds::readyForSphere,
+            "SPHERE" to CheatWorlds::readyToSwitchOn,
             "FILL" to { CheatLevels.onWorlds(it, CheatLevels::filled) }
         )
 

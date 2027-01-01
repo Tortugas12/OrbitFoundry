@@ -30,13 +30,27 @@ object Shipping {
     private const val MAX_LAUNCHES_PER_TICK = 10
     private const val SMALLEST_LOAD = 1.0
 
-    /** Everything any world asks for right now, in the order it is sent. */
+    /**
+     * Everything any world asks for right now, in the order it is sent: what the player puts first, then what projects
+     * still wait for, then what is scarcest.
+     */
     fun requests(state: GameState): List<CargoRequest> {
         val open = state.bodies.values.filter { it.unlocked }
         if (open.size < 2) return emptyList()
         val first = state.shipping.first.withIndex().associate { (place, key) -> key to place }
+        val projects = open.associate { it.id to savedForProject(state, it.id) }
+
+        fun isForProject(request: CargoRequest): Boolean =
+            request.have + request.coming < (projects.getValue(request.key.target)[request.key.resource] ?: 0.0)
+
         return open.flatMap { requestsOf(it, state) }
-            .sortedWith(compareBy({ first[it.key] ?: Int.MAX_VALUE }, { (it.have + it.coming) / it.wanted }))
+            .sortedWith(
+                compareBy(
+                    { first[it.key] ?: Int.MAX_VALUE },
+                    { !isForProject(it) },
+                    { (it.have + it.coming) / it.wanted }
+                )
+            )
     }
 
     private fun requestsOf(

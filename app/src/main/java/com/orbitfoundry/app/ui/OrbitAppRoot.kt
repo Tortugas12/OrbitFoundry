@@ -171,19 +171,10 @@ private fun AdaptiveGameScaffold(
         val tabs: @Composable (Modifier) -> Unit = {
             GameTabs(uiState.gameState, uiState.selectedBody, uiState.tab, viewModel.navigation::selectEntry, it)
         }
-        uiState.voyage?.let { voyage ->
-            VoyageScreen(
-                uiState = uiState,
-                voyage = voyage,
-                displayScale = scale,
-                isWaiting = hasOverlay,
-                onTouchdown = viewModel.navigation::touchedDown,
-                onDone = viewModel.navigation::finishVoyage
-            )
-        }
+        Films(uiState, viewModel, scale)
         ScaledDisplay(scale) {
             // Nothing else is there during a trip, for screen readers and the keyboard as well.
-            if (uiState.voyage == null) {
+            if (!uiState.isFilm) {
                 Column(modifier = Modifier.fillMaxSize()) {
                     TopHudBar(
                         state = uiState.gameState,
@@ -225,7 +216,29 @@ private fun AdaptiveGameScaffold(
                 StatusToastPill(message, Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp))
             }
         }
-        ArrivalVeil(isTravelling = uiState.voyage != null)
+        ArrivalVeil(isTravelling = uiState.isFilm)
+    }
+}
+
+@Composable
+private fun Films(
+    uiState: OrbitUiState,
+    viewModel: OrbitViewModel,
+    scale: Float
+) {
+    val isWaiting = uiState.activeOverlay != ActiveOverlay.NONE
+    uiState.voyage?.let { voyage ->
+        VoyageScreen(
+            uiState = uiState,
+            voyage = voyage,
+            displayScale = scale,
+            isWaiting = isWaiting,
+            onTouchdown = viewModel.navigation::touchedDown,
+            onDone = viewModel.navigation::finishVoyage
+        )
+    }
+    uiState.assembly?.let { part ->
+        SphereScreen(uiState.gameState, part, scale, isWaiting, viewModel.navigation::finishAssembly)
     }
 }
 

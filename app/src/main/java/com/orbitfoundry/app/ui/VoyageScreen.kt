@@ -193,7 +193,7 @@ internal fun ArrivalVeil(isTravelling: Boolean) {
 
 private val skipKeys = setOf(Key.Enter, Key.NumPadEnter, Key.Spacebar, Key.Escape, Key.DirectionCenter)
 
-private fun Modifier.skipOnKey(
+internal fun Modifier.skipOnKey(
     isEnabled: Boolean,
     onSkip: () -> Unit
 ): Modifier =
@@ -237,7 +237,7 @@ private fun WorldShot(
     val body = uiState.gameState.body(uiState.selectedBody)
     val isFirst = projector.voyage.isFirst
     // The crew uses its own spot on the horizon, except at home while a project stands there.
-    val isSpotTaken = !isFirst && body.id == BodyId.EARTH && projectSite(uiState.gameState) != null
+    val isSpotTaken = !isFirst && body.id == BodyId.EARTH && projectSite(uiState.gameState)?.isInOrbit == false
     val pad = body.pads.firstOrNull { it.activeType == ModuleType.LAUNCH_PAD }?.index.takeIf { isSpotTaken }
     val whole = rememberSceneView(uiState, pictures)
     val art by rememberJourneyArt()
@@ -396,14 +396,7 @@ private fun ArrivalCard(
                 }
         )
         ArrivalText(stringResource(R.string.arrival_text))
-        val levels =
-            state.bodies.values.sumOf {
-                    body ->
-                body.pads.sumOf { if (it.activeType == null) 0 else it.level }
-            }
-        val launches = state.journey.launches()
-        val day = GameClock.of(state.simTimeSec).day
-        ArrivalText(stringResource(R.string.arrival_stats, day, levels, launches))
+        ArrivalText(journeyStats(state))
         ArrivalText(cargoText(state, state.body(world)))
         Button(
             onClick = onStart,
@@ -417,7 +410,14 @@ private fun ArrivalCard(
 }
 
 @Composable
-private fun ArrivalText(text: String) =
+internal fun journeyStats(state: GameState): String {
+    val buildings = state.bodies.values.flatMap { it.pads }.filter { it.activeType != null }
+    val day = GameClock.of(state.simTimeSec).day
+    return stringResource(R.string.arrival_stats, day, buildings.sumOf { it.level }, state.journey.launches())
+}
+
+@Composable
+internal fun ArrivalText(text: String) =
     Text(
         text = text,
         style = MaterialTheme.typography.bodyMedium,

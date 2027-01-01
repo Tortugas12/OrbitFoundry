@@ -12,10 +12,13 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.DeterministicRng
+import com.orbitfoundry.sim.ProjectId
 import com.orbitfoundry.ui.scene.JourneyArt
 import com.orbitfoundry.ui.scene.JourneyPicture
+import com.orbitfoundry.ui.scene.SphereState
 import com.orbitfoundry.ui.scene.drawFlyingCargoShip
 import com.orbitfoundry.ui.scene.drawPicture
+import com.orbitfoundry.ui.scene.drawSphere
 import com.orbitfoundry.ui.scene.noise
 import com.orbitfoundry.ui.theme.OrbitColorTokens
 import kotlin.math.PI
@@ -30,6 +33,8 @@ private const val LINE = 1.2f
 private const val PATH_LINE = 2f
 private const val FAR_ALPHA = 0.55f
 private const val SUN_SIZE = 0.072f
+private const val SUN_INSIDE = 0.47f
+private const val SPHERE_TALL = 2.6f
 private const val BELT_ROCKS = 340
 private const val BELT_WIDTH = 0.13f
 private const val PATH_STEPS = 40
@@ -67,7 +72,9 @@ class SkyNews(
     val known: Set<BodyId>,
     val ships: List<ShipOnMap>,
     /** The ship whose way is shown more clearly. */
-    val pickedShip: String? = null
+    val pickedShip: String? = null,
+    /** What is there of the Dyson Sphere. */
+    val sphere: Set<ProjectId> = emptySet()
 )
 
 /** Where things are on screen right now, in dp. Fingers and screen readers need to know as well. */
@@ -77,8 +84,9 @@ class SkyView(
 ) {
     private val short = minOf(camera.window.width, camera.window.height)
 
-    internal val sun: Offset = camera.toScreen(Offset.Zero, sec)
+    val sun: Offset = camera.toScreen(Offset.Zero, sec)
     internal val sunRadius: Float = short * SUN_SIZE * camera.growth
+    internal val sphereReach: Float = sunRadius * SUN_INSIDE * SPHERE_TALL
     val shipSide: Float = (short * SHIP_SIZE * camera.growth).coerceIn(SMALLEST_SHIP, LARGEST_SHIP)
 
     /** The giant planet that Europa goes around. Nobody can land there. */
@@ -112,6 +120,8 @@ sealed interface SkyName {
 
     data object Giant : SkyName
 
+    data object Sphere : SkyName
+
     /** Nobody knows yet what this is. */
     data object Unknown : SkyName
 }
@@ -127,7 +137,8 @@ fun DrawScope.drawSolarSystem(
 ) {
     drawFarStars(view, tokens)
     for (world in BodyId.entries) drawOrbit(world, view, news, tokens)
-    drawSun(view)
+    drawSunAndSphere(art, view, news, seconds)
+    if (news.sphere.isNotEmpty()) label(SkyName.Sphere, view.sun + Offset(0f, view.sphereReach + LABEL_GAP))
     for (ship in news.ships) drawWay(ship, view, isPicked = ship.id == news.pickedShip, tokens)
     // What is nearer to the viewer lies over what is behind it.
     val worlds = BodyId.entries.sortedBy { view.center(it).y }
@@ -180,12 +191,29 @@ private fun DrawScope.drawKnownWorld(
     if (world in news.landed) drawFlag(art, center - Offset(0f, radius), radius)
 }
 
-private fun DrawScope.drawSun(view: SkyView) {
-    val sun = view.sun
-    val glow = view.sunRadius * 3.2f
+/** Once something is built around it, the Sun makes room for that. */
+private fun DrawScope.drawSunAndSphere(
+    art: JourneyArt?,
+    view: SkyView,
+    news: SkyNews,
+    seconds: Float
+) {
+    if (art == null || news.sphere.isEmpty()) {
+        drawSun(view.sun, view.sunRadius)
+    } else {
+        val radius = view.sunRadius * SUN_INSIDE
+        drawSphere(art, SphereState(news.sphere), view.sun, radius, seconds) { drawSun(view.sun, radius) }
+    }
+}
+
+private fun DrawScope.drawSun(
+    sun: Offset,
+    radius: Float
+) {
+    val glow = radius * 3.2f
     val shine = listOf(sunEdge.copy(alpha = 0.55f), Color.Transparent)
     drawCircle(Brush.radialGradient(shine, sun, glow), glow, sun)
-    drawCircle(Brush.radialGradient(listOf(sunCore, sunEdge), sun, view.sunRadius), view.sunRadius, sun)
+    drawCircle(Brush.radialGradient(listOf(sunCore, sunEdge), sun, radius), radius, sun)
 }
 
 private fun DrawScope.drawOrbit(

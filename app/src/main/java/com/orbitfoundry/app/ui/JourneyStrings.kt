@@ -156,6 +156,48 @@ private val projectTexts: Map<ProjectId, ProjectText> =
                 R.string.project_superconduction_desc,
                 R.string.project_superconduction_reward,
                 R.string.project_superconduction_clue
+            ),
+        ProjectId.DYSON_RING to
+            ProjectText(
+                R.string.project_dyson_ring,
+                R.string.project_dyson_ring_desc,
+                R.string.project_dyson_ring_reward,
+                R.string.project_dyson_ring_clue
+            ),
+        ProjectId.DYSON_COLLECTOR to
+            ProjectText(
+                R.string.project_dyson_collector,
+                R.string.project_dyson_collector_desc,
+                R.string.project_dyson_collector_reward,
+                R.string.project_dyson_collector_clue
+            ),
+        ProjectId.DYSON_SAIL to
+            ProjectText(
+                R.string.project_dyson_sail,
+                R.string.project_dyson_sail_desc,
+                R.string.project_dyson_sail_reward,
+                R.string.project_dyson_sail_clue
+            ),
+        ProjectId.DYSON_COOLING to
+            ProjectText(
+                R.string.project_dyson_cooling,
+                R.string.project_dyson_cooling_desc,
+                R.string.project_dyson_cooling_reward,
+                R.string.project_dyson_cooling_clue
+            ),
+        ProjectId.DYSON_STATION to
+            ProjectText(
+                R.string.project_dyson_station,
+                R.string.project_dyson_station_desc,
+                R.string.project_dyson_station_reward,
+                R.string.project_dyson_station_clue
+            ),
+        ProjectId.DYSON_CORE to
+            ProjectText(
+                R.string.project_dyson_core,
+                R.string.project_dyson_core_desc,
+                R.string.project_dyson_core_reward,
+                R.string.project_dyson_core_clue
             )
     )
 
@@ -226,7 +268,15 @@ private val crewLines: Map<CrewLine, Int> =
         CrewLine.FIRST_CRYO_ICE to R.string.crew_line_first_cryo_ice,
         CrewLine.SUBMARINE_DONE to R.string.crew_line_submarine_done,
         CrewLine.SUPERCONDUCTION_IDEA to R.string.crew_line_superconduction_idea,
-        CrewLine.SUPERCONDUCTION_DONE to R.string.crew_line_superconduction_done
+        CrewLine.SUPERCONDUCTION_DONE to R.string.crew_line_superconduction_done,
+        CrewLine.SPHERE_IDEA to R.string.crew_line_sphere_idea,
+        CrewLine.SPHERE_RING_DONE to R.string.crew_line_sphere_ring_done,
+        CrewLine.SPHERE_COLLECTOR_DONE to R.string.crew_line_sphere_collector_done,
+        CrewLine.SPHERE_SAIL_DONE to R.string.crew_line_sphere_sail_done,
+        CrewLine.SPHERE_COOLING_DONE to R.string.crew_line_sphere_cooling_done,
+        CrewLine.SPHERE_STATION_DONE to R.string.crew_line_sphere_station_done,
+        CrewLine.SPHERE_CORE_IDEA to R.string.crew_line_sphere_core_idea,
+        CrewLine.SPHERE_ON to R.string.crew_line_sphere_on
     )
 
 @StringRes
