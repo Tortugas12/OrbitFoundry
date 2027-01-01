@@ -19,6 +19,7 @@ import com.orbitfoundry.sim.BodyState
 import com.orbitfoundry.sim.DistrictId
 import com.orbitfoundry.sim.Districts
 import com.orbitfoundry.sim.GameState
+import com.orbitfoundry.sim.Ice
 import com.orbitfoundry.sim.NumberFormatter
 import com.orbitfoundry.sim.Overdrive
 import com.orbitfoundry.sim.ThrottleCalculator
@@ -77,6 +78,20 @@ internal fun DistrictPanel(
                 color = tokens.onSurfaceMuted
             )
         }
+        if (def.hasRocks) {
+            Text(
+                text = stringResource(R.string.district_rocks),
+                style = MaterialTheme.typography.labelMedium,
+                color = tokens.onSurfaceMuted
+            )
+        }
+        if (def.standsOnIce) {
+            Text(
+                text = stringResource(R.string.district_ice),
+                style = MaterialTheme.typography.labelMedium,
+                color = tokens.onSurfaceMuted
+            )
+        }
         if (isOpen) {
             HeatMeter(state, body, districtId)
             OverdriveSection(state, districtId, onOverdrive)
@@ -95,11 +110,14 @@ private fun HeatMeter(
     val tokens = LocalOrbitColors.current
     val planet = ThrottleCalculator.computeBodyBudget(body, state)
     val budget = planet.districts[districtId] ?: return
-    DistrictThermometer(budget, state.settings.temperatureUnit)
+    val coldest = Ice.coldLimitNow(body, districtId, state)
+    DistrictThermometer(budget, state.settings.temperatureUnit, coldest = coldest)
     Text(
         text =
             if (budget.isHot) {
                 stringResource(R.string.heat_hot, NumberFormatter.formatPercent(budget.thermalThrottle))
+            } else if (coldest != null && budget.isCold) {
+                stringResource(R.string.heat_frozen, NumberFormatter.formatPercent(budget.drillWork))
             } else {
                 stringResource(R.string.heat_fine)
             },

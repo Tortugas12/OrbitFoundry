@@ -30,13 +30,27 @@ object Shipping {
     private const val MAX_LAUNCHES_PER_TICK = 10
     private const val SMALLEST_LOAD = 1.0
 
-    /** Everything any world asks for right now, in the order it is sent. */
+    /**
+     * Everything any world asks for right now, in the order it is sent: what the player puts first, then what projects
+     * still wait for, then what is scarcest.
+     */
     fun requests(state: GameState): List<CargoRequest> {
         val open = state.bodies.values.filter { it.unlocked }
         if (open.size < 2) return emptyList()
         val first = state.shipping.first.withIndex().associate { (place, key) -> key to place }
+        val projects = open.associate { it.id to savedForProject(state, it.id) }
+
+        fun isForProject(request: CargoRequest): Boolean =
+            request.have + request.coming < (projects.getValue(request.key.target)[request.key.resource] ?: 0.0)
+
         return open.flatMap { requestsOf(it, state) }
-            .sortedWith(compareBy({ first[it.key] ?: Int.MAX_VALUE }, { (it.have + it.coming) / it.wanted }))
+            .sortedWith(
+                compareBy(
+                    { first[it.key] ?: Int.MAX_VALUE },
+                    { !isForProject(it) },
+                    { (it.have + it.coming) / it.wanted }
+                )
+            )
     }
 
     private fun requestsOf(
@@ -45,7 +59,7 @@ object Shipping {
     ): List<CargoRequest> {
         val needs = StoragePlanner.needs(body, state)
         val firstLevels = firstLevelPrices(body, state)
-        return needs.keys.filter { asksFor(body, it) }.mapNotNull { resource ->
+        return needs.keys.filter { asksFor(body, it, state) }.mapNotNull { resource ->
             val space = CommonSilo.spaceFor(body.silo, resource)
             val need = maxOf(needs.getValue(resource), firstLevels[resource] ?: 0.0)
             val key = CargoKey(body.id, resource)
@@ -64,11 +78,25 @@ object Shipping {
     /** Earth only asks for what it can't make. A young world is glad of any help. */
     private fun asksFor(
         body: BodyState,
-        resource: ResourceType
+        resource: ResourceType,
+        state: GameState
     ): Boolean {
-        val home = Catalog.producerOf(resource)?.let { Catalog.moduleDef(it).onlyOn }
-        return if (body.id == BodyId.EARTH) home != null && home != body.id else home != body.id
+        val homes = Catalog.worldsOf(resource)
+        if (homes.none { state.body(it).unlocked }) return false
+        return if (body.id == BodyId.EARTH) body.id !in homes else homes != setOf(body.id)
     }
+
+    /**
+     * What only some worlds have comes straight from there. Everything else comes from those who have enough
+     * themselves. Otherwise two worlds would keep sending each other the same goods.
+     */
+    private fun canSpare(
+        from: BodyId,
+        resource: ResourceType,
+        requests: List<CargoRequest>
+    ): Boolean =
+        from in Catalog.worldsOf(resource) &&
+            requests.none { it.key.target == from && it.key.resource == resource && it.missing > 0.0 }
 
     private fun firstLevelPrices(
         body: BodyState,
@@ -105,7 +133,7 @@ object Shipping {
     ): Double {
         val def = Evolutions.workingDef(pad) ?: return 0.0
         val boost = DistrictLinks.outputMultiplier(body, pad.index) * Catalog.bodyDef(body.id).payloadMultiplier
-        return def.cargo * Catalog.levelScale(pad.level) * boost
+        return def.cargo * Catalog.outputScale(pad.level, body.id) * boost
     }
 
     fun fuelFor(
@@ -113,7 +141,7 @@ object Shipping {
         pad: Pad
     ): Double {
         val def = Evolutions.workingDef(pad) ?: return 0.0
-        return def.launchFuel * Catalog.levelScale(pad.level) * Catalog.bodyDef(body.id).launchFuelMultiplier
+        return def.launchFuel * Catalog.useScale(pad.level, body.id) * Catalog.bodyDef(body.id).launchFuelMultiplier
     }
 
     fun advance(
@@ -138,6 +166,8 @@ object Shipping {
                 val moved = shuttle.copy(remainingSec = (shuttle.remainingSec - deltaSec).coerceAtLeast(0.0))
                 if (moved.remainingSec > 0.0) return@mapNotNull moved
                 val target = current.body(moved.target)
+                // Nobody lands in a storm.
+                if (Weather.isStorm(target, state)) return@mapNotNull moved
                 val have = target.stock(moved.resource)
                 val room = (CommonSilo.spaceFor(target.silo, moved.resource) - have).coerceAtLeast(0.0)
                 val unloaded = min(room, moved.amount)
@@ -168,6 +198,10 @@ object Shipping {
                 val before = state.shipping.waits.firstOrNull { it.bodyId == body.id && it.padIndex == pad.index }
                 val speed = Districts.districtOf(body.id, pad.index)?.let { budget.throttleFor(it) } ?: 1.0
                 val wait = LaunchWait(body.id, pad.index, (before?.sec ?: 0.0) - deltaSec * speed)
+                if (Weather.isStorm(body, state)) {
+                    waits += wait.copy(sec = wait.sec.coerceAtLeast(0.0))
+                    continue
+                }
                 val (after, left) = launchFrom(current, pad, wait, events)
                 current = after
                 waits += left
@@ -206,9 +240,16 @@ object Shipping {
         val fuel = fuelFor(source, pad)
         if (source.stock(ResourceType.FUEL) < fuel) return null
         val capacity = cargoOf(source, pad)
+        val requests = requests(state)
+        val possible =
+            requests.filter { it.key.target != from && !it.isPaused && canSpare(from, it.key.resource, requests) }
+        val saved = savedForProject(state, from)
         val load =
-            requests(state).filter { it.key.target != from && !it.isPaused }.firstNotNullOfOrNull { request ->
-                val spare = (source.stock(request.key.resource) - fuel) * MAX_STOCK_SHARE
+            possible.firstNotNullOfOrNull { request ->
+                val resource = request.key.resource
+                // What the player puts first goes out even while a project waits for it.
+                val kept = if (request.key == state.shipping.first.firstOrNull()) 0.0 else saved[resource] ?: 0.0
+                val spare = minOf((source.stock(resource) - fuel) * MAX_STOCK_SHARE, source.stock(resource) - kept)
                 val amount = minOf(capacity, request.missing, spare)
                 val enough = min(request.missing, capacity * WORTH_FLYING).coerceAtLeast(SMALLEST_LOAD)
                 if (amount >= enough) request.key to amount else null
@@ -231,3 +272,9 @@ object Shipping {
             .copy(shuttles = state.shuttles + shuttle, nextShuttleSeq = state.nextShuttleSeq + 1L)
     }
 }
+
+/** Other worlds would otherwise carry off the goods that a project here is waiting for. */
+private fun savedForProject(
+    state: GameState,
+    world: BodyId
+): Map<ResourceType, Double> = Projects.current(state, world)?.let { Projects.nextDelivery(state, it) }.orEmpty()

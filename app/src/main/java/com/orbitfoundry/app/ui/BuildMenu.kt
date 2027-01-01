@@ -34,6 +34,7 @@ import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.BuildingReport
 import com.orbitfoundry.sim.Districts
 import com.orbitfoundry.sim.GameState
+import com.orbitfoundry.sim.Ice
 import com.orbitfoundry.sim.ModuleType
 import com.orbitfoundry.sim.NumberFormatter
 import com.orbitfoundry.sim.ResourceType
@@ -134,9 +135,16 @@ private fun BuildRow(
                 } else {
                     PowerPreview(budget, effect)
                 }
-                for (change in effect.temperature.values) {
+                for ((district, change) in effect.temperature) {
                     if (shownDegrees(change, state.settings.temperatureUnit) == 0L) continue
-                    Thermometer(ThermometerReading.of(budget.bodyId, change.before, change.after), isSlim = true)
+                    val coldest =
+                        if (Ice.isDrill(option.type)) {
+                            Ice.coldLimit(district, state)
+                        } else {
+                            Ice.coldLimitNow(state.body(budget.bodyId), district, state)
+                        }
+                    val reading = ThermometerReading.of(budget.bodyId, change.before, change.after, coldest)
+                    Thermometer(reading, isSlim = true)
                 }
             }
             BuildPrice(price)

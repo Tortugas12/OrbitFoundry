@@ -48,11 +48,21 @@ data class SceneLayout(
             return Rect(left, horizonY - height, left + height, horizonY)
         }
 
+    /** Where cargo ships land while there is no Launch Pad. The crew's lander keeps its own spot. */
+    val cargoSite: Rect
+        get() {
+            val side = horizonY * CARGO_SITE_HEIGHT
+            val middle = size.width * CARGO_SITE_X
+            return Rect(middle - side / 2f, horizonY - side, middle + side / 2f, horizonY)
+        }
+
     fun plot(id: DistrictId): DistrictPlot = plots.first { it.id == id }
 }
 
 private const val SITE_HEIGHT = 0.52f
 private const val SITE_X = 0.18f
+private const val CARGO_SITE_HEIGHT = 0.46f
+private const val CARGO_SITE_X = 0.72f
 
 object SceneGeometry {
     /** A building's picture reaches this many pad radii above and below the middle of its pad. */

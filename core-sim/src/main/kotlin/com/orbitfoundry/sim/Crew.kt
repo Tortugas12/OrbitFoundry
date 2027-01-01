@@ -40,7 +40,36 @@ enum class CrewLine(val speaker: CrewMember) {
     FIRST_CARGO(CrewMember.JUNO),
     FUSION_IDEA(CrewMember.ELLIS),
     FUSION_DONE(CrewMember.DOT),
-    FIRST_MODERN(CrewMember.DOT)
+    FIRST_MODERN(CrewMember.DOT),
+    MARS_IDEA(CrewMember.JUNO),
+    MARS_DONE(CrewMember.JUNO),
+    FIRST_STORM(CrewMember.ELLIS),
+    FIRST_SILICA(CrewMember.DOT),
+    MAST_DONE(CrewMember.ELLIS),
+    ROBOTS_IDEA(CrewMember.ELLIS),
+    ROBOTS_DONE(CrewMember.DOT),
+    BELT_IDEA(CrewMember.JUNO),
+    BELT_DONE(CrewMember.JUNO),
+    FIRST_OLD_ROCK(CrewMember.ELLIS),
+    FIRST_TITANIUM(CrewMember.DOT),
+    PROSPECTOR_DONE(CrewMember.JUNO),
+    RECYCLING_IDEA(CrewMember.DOT),
+    RECYCLING_DONE(CrewMember.ELLIS),
+    EUROPA_IDEA(CrewMember.JUNO),
+    EUROPA_DONE(CrewMember.JUNO),
+    FIRST_FROST(CrewMember.DOT),
+    FIRST_CRYO_ICE(CrewMember.ELLIS),
+    SUBMARINE_DONE(CrewMember.JUNO),
+    SUPERCONDUCTION_IDEA(CrewMember.ELLIS),
+    SUPERCONDUCTION_DONE(CrewMember.DOT),
+    SPHERE_IDEA(CrewMember.ELLIS),
+    SPHERE_RING_DONE(CrewMember.JUNO),
+    SPHERE_COLLECTOR_DONE(CrewMember.DOT),
+    SPHERE_SAIL_DONE(CrewMember.JUNO),
+    SPHERE_COOLING_DONE(CrewMember.ELLIS),
+    SPHERE_STATION_DONE(CrewMember.DOT),
+    SPHERE_CORE_IDEA(CrewMember.ELLIS),
+    SPHERE_ON(CrewMember.JUNO)
 }
 
 /** Which lines have been said, oldest first, so they can be read again. */
@@ -113,10 +142,76 @@ object Crew {
             CrewLine.MOON_DONE -> journey.isDone(ProjectId.MOON_LANDING)
             CrewLine.FUSION_IDEA -> journey.isKnown(ProjectId.FUSION)
             CrewLine.FUSION_DONE -> journey.isDone(ProjectId.FUSION)
-            else -> false
+            else -> isMarsLineDue(state, line)
         }
     }
 
+    private fun isMarsLineDue(
+        state: GameState,
+        line: CrewLine
+    ): Boolean {
+        val journey = state.journey
+        val mars = state.body(BodyId.MARS)
+        return when (line) {
+            CrewLine.MARS_IDEA -> journey.isKnown(ProjectId.MARS_LANDING)
+            CrewLine.MARS_DONE -> journey.isDone(ProjectId.MARS_LANDING)
+            CrewLine.FIRST_STORM -> Weather.hasSeenStorm(mars, state)
+            CrewLine.FIRST_SILICA -> mars.stock(ResourceType.SILICA) >= 1.0
+            CrewLine.MAST_DONE -> journey.isDone(ProjectId.WEATHER_MAST)
+            CrewLine.ROBOTS_IDEA -> journey.isKnown(ProjectId.ROBOTICS)
+            CrewLine.ROBOTS_DONE -> journey.isDone(ProjectId.ROBOTICS)
+            else -> isBeltLineDue(state, line)
+        }
+    }
+
+    private fun isBeltLineDue(
+        state: GameState,
+        line: CrewLine
+    ): Boolean {
+        val journey = state.journey
+        val belt = state.body(BodyId.BELT)
+        return when (line) {
+            CrewLine.BELT_IDEA -> journey.isKnown(ProjectId.BELT_LANDING)
+            CrewLine.BELT_DONE -> journey.isDone(ProjectId.BELT_LANDING)
+            CrewLine.FIRST_OLD_ROCK -> Deposits.hasSeenOldRock(belt)
+            CrewLine.FIRST_TITANIUM -> belt.stock(ResourceType.TITANIUM) >= 1.0
+            CrewLine.PROSPECTOR_DONE -> journey.isDone(ProjectId.PROSPECTOR)
+            CrewLine.RECYCLING_IDEA -> journey.isKnown(ProjectId.RECYCLING)
+            CrewLine.RECYCLING_DONE -> journey.isDone(ProjectId.RECYCLING)
+            else -> isEuropaLineDue(state, line)
+        }
+    }
+
+    private fun isEuropaLineDue(
+        state: GameState,
+        line: CrewLine
+    ): Boolean {
+        val journey = state.journey
+        return when (line) {
+            CrewLine.EUROPA_IDEA -> journey.isKnown(ProjectId.EUROPA_LANDING)
+            CrewLine.EUROPA_DONE -> journey.isDone(ProjectId.EUROPA_LANDING)
+            CrewLine.FIRST_FROST -> journey.isKnown(ProjectId.SUBMARINE)
+            CrewLine.FIRST_CRYO_ICE -> state.body(BodyId.EUROPA).stock(ResourceType.CRYO_ICE) >= 1.0
+            CrewLine.SUBMARINE_DONE -> journey.isDone(ProjectId.SUBMARINE)
+            CrewLine.SUPERCONDUCTION_IDEA -> journey.isKnown(ProjectId.SUPERCONDUCTION)
+            CrewLine.SUPERCONDUCTION_DONE -> journey.isDone(ProjectId.SUPERCONDUCTION)
+            CrewLine.SPHERE_IDEA -> journey.isKnown(ProjectId.DYSON_RING)
+            CrewLine.SPHERE_CORE_IDEA -> journey.isKnown(ProjectId.DYSON_CORE)
+            else -> atTheSun[line]?.let { journey.isDone(it) } == true
+        }
+    }
+
+    /** What the crew says when a part of the sphere has arrived. */
+    private val atTheSun =
+        mapOf(
+            CrewLine.SPHERE_RING_DONE to ProjectId.DYSON_RING,
+            CrewLine.SPHERE_COLLECTOR_DONE to ProjectId.DYSON_COLLECTOR,
+            CrewLine.SPHERE_SAIL_DONE to ProjectId.DYSON_SAIL,
+            CrewLine.SPHERE_COOLING_DONE to ProjectId.DYSON_COOLING,
+            CrewLine.SPHERE_STATION_DONE to ProjectId.DYSON_STATION,
+            CrewLine.SPHERE_ON to ProjectId.DYSON_CORE
+        )
+
     private fun hasModern(body: BodyState): Boolean =
-        Modernization.isModern(body) || body.pads.any { Modernization.isModern(it, body.id) }
+        Modernization.lookOf(body) != body.id || body.pads.any { Modernization.lookOf(it, body.id) != body.id }
 }

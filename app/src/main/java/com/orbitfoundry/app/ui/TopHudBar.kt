@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
@@ -57,9 +58,10 @@ import kotlin.math.abs
 import kotlin.math.floor
 
 private const val MIN_SHOWN_RATE = 0.05
+private const val WORLDS_BESIDE_STOCK = 2
 private val warmPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
 
-/** Stock and how full its space is, power made and needed, and the few things to press. A narrow window gives the stock its own line. */
+/** Stock and how full its space is, power made and needed, and the few things to press. */
 @Composable
 internal fun TopHudBar(
     state: GameState,
@@ -73,14 +75,18 @@ internal fun TopHudBar(
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalOrbitColors.current
+    // The stock gets its own line where the window is narrow, or once the names of many worlds would push it out of view.
+    val hasStockLine = isNarrow || state.bodies.values.count { it.unlocked } > WORLDS_BESIDE_STOCK
     Column(modifier = modifier.fillMaxWidth().testTag(OrbitTestTags.TOP_HUD).background(tokens.surface)) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 8.dp, top = if (hasStockLine) 4.dp else 0.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (isNarrow) {
                 PowerMeter(state, bodyId, isNarrow, Modifier.weight(1f))
+            } else if (hasStockLine) {
+                Box(modifier = Modifier.weight(1f)) { PowerMeter(state, bodyId, isNarrow) }
             } else {
                 ChipRow(modifier = Modifier.weight(1f)) {
                     PowerMeter(state, bodyId, isNarrow)
@@ -97,7 +103,7 @@ internal fun TopHudBar(
                 )
             }
         }
-        if (isNarrow) {
+        if (hasStockLine) {
             ChipRow(modifier = Modifier.fillMaxWidth().padding(start = 8.dp, bottom = 6.dp)) {
                 StockChips(state, bodyId, stage, onOpenSilo)
             }

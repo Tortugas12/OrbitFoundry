@@ -9,10 +9,16 @@ data class DistrictBudget(
     val thermalRatio: Double,
     val thermalThrottle: Double,
     /** In °F. */
-    val temperature: Double
+    val temperature: Double,
+    /** What the cold leaves of the speed of a drill, see [Ice]. */
+    val drillWork: Double = 1.0
 ) {
     val isHot: Boolean
         get() = thermalRatio < 1.0
+
+    /** Too cold for drills. */
+    val isCold: Boolean
+        get() = drillWork < 1.0
 }
 
 /** Power is one grid for the whole planet. Heat stays in its district and slows everything there, solar panels too. */
@@ -53,7 +59,9 @@ internal data class PadLoad(
     /** Cooling that also reaches the other districts. */
     val shared: Double,
     /** Energy it can hold. */
-    val storage: Double
+    val storage: Double,
+    /** What the ice below it takes away. */
+    val ice: Double = 0.0
 )
 
 object ThrottleCalculator {
@@ -94,7 +102,8 @@ object ThrottleCalculator {
                 val ratio = computeRatio(cooling, load.heat)
                 val throttle = computeSoftThrottleFromRatio(ratio)
                 val temperature = Temperature.of(body.id, load.heat, cooling)
-                load.id to DistrictBudget(load.id, load.heat, cooling, ratio, throttle, temperature)
+                val drills = Ice.drillWork(load.id, state, load.heat, cooling)
+                load.id to DistrictBudget(load.id, load.heat, cooling, ratio, throttle, temperature, drills)
             }
         val produced = loads.sumOf { it.produced * districts.getValue(it.id).thermalThrottle }
         val capacity = loads.sumOf { it.storage }
@@ -139,13 +148,13 @@ object ThrottleCalculator {
     ): Load {
         val bodyDef = Catalog.bodyDef(body.id)
         val load = Load(district)
-        load.cooling = FREE_DISTRICT_COOLING * bodyDef.coolingMultiplier
+        load.cooling = FREE_DISTRICT_COOLING * bodyDef.coolingMultiplier * Weather.coolingFactor(body, state)
         for (pad in Districts.openPads(body, district)) {
             val own = padLoad(body, state, pad, fueled) ?: continue
             load.produced += own.produced
             load.demand += own.demand
             load.heat += own.heat
-            load.cooling += own.cooling
+            load.cooling += own.cooling + own.ice
             load.shared += own.shared
             load.storage += own.storage
         }
@@ -161,22 +170,26 @@ object ThrottleCalculator {
     ): PadLoad? {
         val def = Evolutions.workingDef(pad) ?: return null
         val district = Districts.districtOf(body.id, pad.index)
-        val used = Catalog.levelScale(pad.level)
-        val made = used * DistrictLinks.outputMultiplier(body, pad.index)
+        val used = Catalog.useScale(pad.level, body.id)
+        val made = Catalog.outputScale(pad.level, body.id) * DistrictLinks.outputMultiplier(body, pad.index)
         val source =
             when (def.type) {
                 ModuleType.SOLAR_ARRAY -> Nights.sunAt(body, state, district)
                 ModuleType.FUSION_REACTOR -> Fusion.outputWith(fueled)
+                ModuleType.WIND_TURBINE -> Weather.windAt(body, state)
                 else -> 1.0
             }
-        val cooling = def.coolingProvided * made
+        val cooling = def.coolingProvided * made * Weather.coolingFactor(body, state)
         return PadLoad(
-            produced = def.powerProduced * made * source * Overdrive.outputFactor(state, district),
-            demand = def.powerDemand * used,
+            produced =
+                def.powerProduced * made * source * Overdrive.outputFactor(state, district) *
+                    DysonSphere.powerFactor(state),
+            demand = def.powerDemand * used * DistrictLinks.powerMultiplier(body, pad.index),
             heat = def.heatGenerated * used * Overdrive.heatFactor(state, district),
             cooling = cooling,
             shared = cooling * (def.sharedCooling + (district?.let { Districts.def(it).windShare } ?: 0.0)),
-            storage = def.storage * made
+            storage = def.storage * made,
+            ice = Ice.coolingUnder(body.id, pad, district)
         )
     }
 

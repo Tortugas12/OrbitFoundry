@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -26,7 +24,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.orbitfoundry.app.R
-import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.BodyState
 import com.orbitfoundry.sim.CargoKey
 import com.orbitfoundry.sim.CargoRequest
@@ -39,13 +36,11 @@ import com.orbitfoundry.sim.SimInputEvent
 import com.orbitfoundry.ui.components.StorageBar
 import com.orbitfoundry.ui.theme.LocalOrbitColors
 
-/** What every world asks for, in the order it is sent, and the way from here to the other worlds. */
+/** What every world asks for, in the order it is sent. */
 @Composable
 internal fun ShippingPanel(
     state: GameState,
-    here: BodyId,
     onAction: (SimInputEvent) -> Unit,
-    onTravel: (BodyId) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalOrbitColors.current
@@ -60,7 +55,15 @@ internal fun ShippingPanel(
                 .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        for (world in worlds.filter { it.id != here }) TravelButton(world.id, onTravel)
+        Text(
+            text = stringResource(R.string.sky_hint),
+            style = MaterialTheme.typography.bodyMedium,
+            color = tokens.onSurfaceMuted
+        )
+        // The next world comes before the errands for those the crew has reached.
+        val journey = state.journey
+        val next = farLandings.values.firstOrNull { journey.isKnown(it) && !journey.isDone(it) }
+        if (next != null) ProjectCard(state, next, onAction)
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 text = stringResource(R.string.shipping_title),
@@ -86,24 +89,6 @@ internal fun ShippingPanel(
         for (request in requests) {
             RequestCard(request, request.key == first, state.settings.numberFormatMode, onAction)
         }
-    }
-}
-
-@Composable
-private fun TravelButton(
-    world: BodyId,
-    onTravel: (BodyId) -> Unit
-) {
-    val tokens = LocalOrbitColors.current
-    Button(
-        onClick = { onTravel(world) },
-        shape = RoundedCornerShape(14.dp),
-        colors =
-            ButtonDefaults.buttonColors(containerColor = tokens.primaryAccent, contentColor = tokens.background),
-        modifier = Modifier.fillMaxWidth().testTag(OrbitTestTags.travelButton(world))
-    ) {
-        val name = stringResource(worldInTextRes(world))
-        Text(stringResource(R.string.action_travel, name), style = MaterialTheme.typography.titleMedium)
     }
 }
 

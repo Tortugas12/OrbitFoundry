@@ -35,7 +35,7 @@ object SaveCodec {
         val root = json.decodeFromString(JsonObject.serializer(), rawJson)
         versionProblem((root["schemaVersion"] as? JsonPrimitive)?.intOrNull)?.let { throw it }
         val read = json.decodeFromJsonElement(GameState.serializer(), SaveUpgrade.refundOldSilos(root))
-        val state = SaveUpgrade.addSilos(read)
+        val state = SaveUpgrade.addSilos(SaveUpgrade.addWorlds(read))
         findStructuralProblem(state)?.let { throw SerializationException("Invalid save: $it") }
         return state
     }

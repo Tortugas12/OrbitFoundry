@@ -14,6 +14,16 @@ data class BodyDefinition(
     val payloadMultiplier: Double = 1.0,
     /** Where the sun sets, solar panels stand still in the dark. On Earth only the sky changes. */
     val hasNights: Boolean = false,
+    /** Dust storms come and go, see [Weather]. */
+    val hasStorms: Boolean = false,
+    /** Its districts lie on rocks that run low, see [Deposits]. */
+    val hasRocks: Boolean = false,
+    /** What wind turbines get in calm weather. 0 where there is no air. */
+    val windMultiplier: Double = 0.0,
+    /** Machines get better with every new world. Everything one makes and works through grows by this. */
+    val machineScale: Double = 1.0,
+    /** Its power, heat and launch fuel grow by this, and that is less. */
+    val machineUse: Double = 1.0,
     /** In °F, with nothing running. */
     val baseTemperature: Double = 70.0
 )
@@ -39,8 +49,16 @@ data class ModuleDefinition(
     val launchSec: Double = 0.0,
     /** Knowledge needed before this can be built. */
     val requires: TechId? = null,
-    /** The only world where it is of any use, or null for all of them. */
-    val onlyOn: BodyId? = null
+    /** The worlds where it is of any use. */
+    val worlds: Set<BodyId> = BodyId.entries.toSet(),
+    /** Every other factory in its district makes this much more, without using more. The best one counts. */
+    val help: Double = 0.0,
+    /** Every other factory in its district needs about this much less. The best one counts. */
+    val saves: Double = 0.0,
+    /** Every other building in its district runs on about this much less power. The best one counts. */
+    val savesPower: Double = 0.0,
+    /** Helps every open district of its world. */
+    val helpsEverywhere: Boolean = false
 )
 
 private data class LaterGoods(
@@ -74,7 +92,8 @@ object Catalog {
                     solarMultiplier = 1.0,
                     coolingMultiplier = 1.0,
                     launchFuelMultiplier = 1.0,
-                    supplyLinkMultiplier = 2.0
+                    supplyLinkMultiplier = 2.0,
+                    windMultiplier = 1.0
                 ),
             BodyId.MOON to
                 BodyDefinition(
@@ -83,7 +102,44 @@ object Catalog {
                     coolingMultiplier = 0.65,
                     launchFuelMultiplier = 0.5,
                     payloadMultiplier = 1.5,
-                    hasNights = true
+                    hasNights = true,
+                    machineScale = 1.5,
+                    machineUse = 1.3
+                ),
+            BodyId.MARS to
+                BodyDefinition(
+                    id = BodyId.MARS,
+                    solarMultiplier = 0.6,
+                    coolingMultiplier = 0.8,
+                    launchFuelMultiplier = 0.7,
+                    payloadMultiplier = 1.25,
+                    hasStorms = true,
+                    windMultiplier = 0.6,
+                    machineScale = 2.2,
+                    machineUse = 1.7
+                ),
+            BodyId.BELT to
+                BodyDefinition(
+                    id = BodyId.BELT,
+                    solarMultiplier = 0.45,
+                    coolingMultiplier = 0.75,
+                    launchFuelMultiplier = 0.4,
+                    payloadMultiplier = 1.5,
+                    hasRocks = true,
+                    machineScale = 3.2,
+                    machineUse = 2.2
+                ),
+            BodyId.EUROPA to
+                BodyDefinition(
+                    id = BodyId.EUROPA,
+                    solarMultiplier = 0.35,
+                    coolingMultiplier = 1.0,
+                    launchFuelMultiplier = 0.5,
+                    payloadMultiplier = 1.5,
+                    machineScale = 4.5,
+                    machineUse = 2.8,
+                    // The top of the target zone is where ice melts.
+                    baseTemperature = -18.0
                 )
         )
 
@@ -156,14 +212,14 @@ object Catalog {
                 powerDemand = 7.0,
                 heatGenerated = 3.0,
                 outputsPerSec = mapOf(ResourceType.HELIUM3 to 0.25),
-                onlyOn = BodyId.MOON
+                worlds = setOf(BodyId.MOON)
             ),
             ModuleDefinition(
                 type = ModuleType.BATTERY_BANK,
                 baseCost = mapOf(ResourceType.ALLOYS to 50.0, ResourceType.COMPONENTS to 20.0),
                 heatGenerated = 1.0,
                 storage = 43_200.0,
-                onlyOn = BodyId.MOON
+                worlds = setOf(BodyId.MOON, BodyId.MARS)
             ),
             ModuleDefinition(
                 type = ModuleType.FUSION_REACTOR,
@@ -172,6 +228,63 @@ object Catalog {
                 heatGenerated = 3.0,
                 inputsPerSec = mapOf(ResourceType.HELIUM3 to 0.02),
                 requires = TechId.FUSION
+            ),
+            ModuleDefinition(
+                type = ModuleType.SILICA_SIFTER,
+                baseCost = mapOf(ResourceType.ALLOYS to 100.0, ResourceType.COMPONENTS to 40.0),
+                powerDemand = 7.0,
+                heatGenerated = 3.0,
+                outputsPerSec = mapOf(ResourceType.SILICA to 0.25),
+                worlds = setOf(BodyId.MARS)
+            ),
+            ModuleDefinition(
+                type = ModuleType.WIND_TURBINE,
+                baseCost = mapOf(ResourceType.COMPONENTS to 50.0, ResourceType.SILICA to 30.0),
+                powerProduced = 22.0,
+                heatGenerated = 1.0,
+                coolingProvided = 6.0,
+                requires = TechId.WIND_POWER,
+                worlds = setOf(BodyId.EARTH, BodyId.MARS)
+            ),
+            ModuleDefinition(
+                type = ModuleType.ROBOT_HUB,
+                baseCost = mapOf(ResourceType.COMPONENTS to 90.0, ResourceType.SILICA to 60.0),
+                powerDemand = 7.0,
+                heatGenerated = 4.0,
+                requires = TechId.ROBOTICS,
+                help = 0.15
+            ),
+            ModuleDefinition(
+                type = ModuleType.TITANIUM_MINER,
+                baseCost = mapOf(ResourceType.ALLOYS to 120.0, ResourceType.COMPONENTS to 50.0),
+                powerDemand = 7.0,
+                heatGenerated = 3.0,
+                outputsPerSec = mapOf(ResourceType.TITANIUM to 0.25),
+                worlds = setOf(BodyId.BELT)
+            ),
+            ModuleDefinition(
+                type = ModuleType.RECLAIMER,
+                baseCost = mapOf(ResourceType.COMPONENTS to 100.0, ResourceType.TITANIUM to 60.0),
+                powerDemand = 7.0,
+                heatGenerated = 4.0,
+                requires = TechId.RECYCLING,
+                saves = 0.25
+            ),
+            ModuleDefinition(
+                type = ModuleType.ICE_DRILL,
+                baseCost = mapOf(ResourceType.ALLOYS to 140.0, ResourceType.COMPONENTS to 60.0),
+                powerDemand = 7.0,
+                heatGenerated = 2.0,
+                outputsPerSec = mapOf(ResourceType.CRYO_ICE to 0.25),
+                worlds = setOf(BodyId.EUROPA)
+            ),
+            ModuleDefinition(
+                type = ModuleType.SUPERCONDUCTOR,
+                baseCost = mapOf(ResourceType.COMPONENTS to 120.0, ResourceType.CRYO_ICE to 60.0),
+                powerDemand = 3.0,
+                heatGenerated = 2.0,
+                requires = TechId.SUPERCONDUCTORS,
+                savesPower = 0.35
             )
         ).associateBy { it.type }
 
@@ -186,7 +299,7 @@ object Catalog {
     ): Boolean {
         val def = moduleDef(type)
         val isKnown = def.requires == null || def.requires in state.knowledge
-        return isKnown && (def.onlyOn == null || def.onlyOn == bodyId)
+        return isKnown && bodyId in def.worlds
     }
 
     fun availableModules(
@@ -196,6 +309,13 @@ object Catalog {
 
     fun producerOf(resource: ResourceType): ModuleType? =
         ModuleType.entries.firstOrNull { resource in moduleDef(it).outputsPerSec }
+
+    /** The worlds where this can be made at all. */
+    fun worldsOf(resource: ResourceType): Set<BodyId> =
+        producerOf(resource)?.let { moduleDef(it).worlds } ?: BodyId.entries.toSet()
+
+    /** Goods from further down the chain that an upgrade to this level takes, whatever the building. */
+    fun laterGoodsFor(level: Int): List<ResourceType> = laterGoods.filter { level >= it.fromLevel }.map { it.resource }
 
     fun moduleCostForLevel(
         type: ModuleType,
@@ -216,6 +336,18 @@ object Catalog {
         val linear = 1.0 + (level - 1).coerceAtLeast(0) * LEVEL_STEP
         return steps.entries.fold(linear) { scale, (at, factor) -> if (level >= at) scale * factor else scale }
     }
+
+    /** What a building makes and works through, compared to a new one on Earth. */
+    fun outputScale(
+        level: Int,
+        bodyId: BodyId
+    ): Double = levelScale(level) * bodyDef(bodyId).machineScale
+
+    /** Its power, heat and launch fuel, compared to a new one on Earth. */
+    fun useScale(
+        level: Int,
+        bodyId: BodyId
+    ): Double = levelScale(level) * bodyDef(bodyId).machineUse
 
     fun nextMilestone(level: Int): Int? = milestoneLevels.firstOrNull { it > level }
 }

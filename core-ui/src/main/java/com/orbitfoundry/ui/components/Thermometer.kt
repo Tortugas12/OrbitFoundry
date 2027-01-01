@@ -32,8 +32,8 @@ private val thermalColors = listOf(Color(0xFF4C8DFF), Color(0xFF45C4C9), Color(0
 /** Where things sit on a thermometer, as shares of its length. */
 data class ThermometerReading(
     val now: Float,
-    /** The zone in which everything runs at full speed. It starts at the cold end, because Earth is never too cold. */
-    val zoneEnd: Float,
+    /** Where everything runs at full speed. */
+    val zone: ClosedFloatingPointRange<Float>,
     /** Where the temperature would go. */
     val next: Float? = null
 ) {
@@ -45,12 +45,15 @@ data class ThermometerReading(
         fun of(
             bodyId: BodyId,
             fahrenheit: Double,
-            next: Double? = null
+            next: Double? = null,
+            /** Most things are never too cold, so their zone starts at the cold end. */
+            coldest: Double? = null
         ): ThermometerReading {
             val start = Catalog.bodyDef(bodyId).baseTemperature - BELOW_BASE
 
             fun share(value: Double) = ((value - start) / (BELOW_BASE + ABOVE_BASE)).coerceIn(0.0, 1.0).toFloat()
-            return ThermometerReading(share(fahrenheit), share(Temperature.zoneTop(bodyId)), next?.let { share(it) })
+            val zone = (coldest?.let { share(it) } ?: 0f)..share(Temperature.zoneTop(bodyId))
+            return ThermometerReading(share(fahrenheit), zone, next?.let { share(it) })
         }
     }
 }
@@ -70,7 +73,7 @@ fun Thermometer(
         val pointer = size.height * 0.42f
         val side = pointer * 0.6f
         val bar = Rect(side, pointer * 0.8f, size.width - side, size.height)
-        drawThermalBar(bar, reading.zoneEnd, tokens)
+        drawThermalBar(bar, reading.zone, tokens)
         if (reading.next != null) {
             drawPointer(bar, next, pointer, tokens, isGhost = true)
         }
@@ -81,19 +84,22 @@ fun Thermometer(
 /** Also used for the small ones on the signs in the scene. */
 internal fun DrawScope.drawThermalBar(
     bar: Rect,
-    zoneEnd: Float,
+    zone: ClosedFloatingPointRange<Float>,
     tokens: OrbitColorTokens
 ) {
     val corner = CornerRadius(bar.height / 2f)
     val outside = 0.38f
     val line = bar.height * 0.14f
-    val end = bar.left + bar.width * zoneEnd
+    val start = bar.left + bar.width * zone.start
+    val end = bar.left + bar.width * zone.endInclusive
     drawThermalScale(bar, corner, thermalColors.map { it.copy(alpha = outside).compositeOver(tokens.background) })
-    clipRect(right = end) {
+    clipRect(left = if (zone.start > 0f) start else 0f, right = end) {
         drawThermalScale(bar, corner, thermalColors)
         drawRoundRect(tokens.onSurface, bar.topLeft, bar.size, corner, Stroke(line))
     }
-    drawLine(tokens.onSurface, Offset(end, bar.top - line), Offset(end, bar.bottom + line), line * 2f)
+    for (x in listOfNotNull(start.takeIf { zone.start > 0f }, end)) {
+        drawLine(tokens.onSurface, Offset(x, bar.top - line), Offset(x, bar.bottom + line), line * 2f)
+    }
 }
 
 /**

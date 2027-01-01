@@ -79,7 +79,7 @@ internal fun BatteryChip(
     }
 }
 
-/** Below the power bar: what the batteries hold, and how fast the planet is once the sun is gone. */
+/** Below the power bar: what the batteries hold, and how fast the planet is at night or in a storm. */
 @Composable
 internal fun BatteryAndNight(
     state: GameState,
@@ -96,7 +96,7 @@ internal fun BatteryAndNight(
                 BatteryGauge(share.toFloat())
             }
         }
-        FactRow(stringResource(R.string.night_speed), NumberFormatter.formatPercent(outlook.speed))
+        FactRow(hardTimesLabel(outlook), NumberFormatter.formatPercent(outlook.speed))
     }
 }
 

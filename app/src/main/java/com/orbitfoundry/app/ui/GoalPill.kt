@@ -30,6 +30,7 @@ import com.orbitfoundry.sim.Advice
 import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.BodyState
 import com.orbitfoundry.sim.BottleneckAdvisor
+import com.orbitfoundry.sim.Catalog
 import com.orbitfoundry.sim.DistrictId
 import com.orbitfoundry.sim.Districts
 import com.orbitfoundry.sim.GameState
@@ -149,7 +150,7 @@ internal fun GoalPill(
         Column(modifier = Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             when (topic) {
                 is PillTopic.Fix -> {
-                    Text(problemText(topic.advice.problem), style = MaterialTheme.typography.labelMedium)
+                    Text(problemText(topic.advice.problem, body.id), style = MaterialTheme.typography.labelMedium)
                     val fix = topic.advice.action?.let { actionText(it, body) }
                     Text(
                         text = fix ?: stringResource(R.string.advice_space),
@@ -182,15 +183,25 @@ private fun GoalProgress(fraction: Float) {
 }
 
 private fun badgeFor(problem: Problem): StatusHealth =
-    if (problem is Problem.Overheating) StatusHealth.HEAT_SOFT_THROTTLED else StatusHealth.POWER_SOFT_THROTTLED
+    when (problem) {
+        is Problem.Overheating -> StatusHealth.HEAT_SOFT_THROTTLED
+        is Problem.Freezing -> StatusHealth.FROZEN
+        else -> StatusHealth.POWER_SOFT_THROTTLED
+    }
 
 @Composable
-private fun problemText(problem: Problem): String =
+private fun problemText(
+    problem: Problem,
+    world: BodyId
+): String =
     when (problem) {
         Problem.LowPower -> stringResource(R.string.problem_low_power)
-        Problem.DarkNight -> stringResource(R.string.problem_dark)
+        Problem.DarkNight ->
+            stringResource(if (Catalog.bodyDef(world).hasStorms) R.string.problem_storm else R.string.problem_dark)
         is Problem.Overheating ->
             stringResource(R.string.problem_heat, stringResource(districtNameRes(problem.district)))
+        is Problem.Freezing ->
+            stringResource(R.string.problem_freezing, stringResource(districtNameRes(problem.district)))
         is Problem.MissingInput ->
             stringResource(
                 R.string.problem_input,
@@ -201,6 +212,8 @@ private fun problemText(problem: Problem): String =
             stringResource(R.string.problem_storage, stringResource(resourceNameRes(problem.resource)))
         is Problem.NoSpace ->
             stringResource(R.string.problem_no_space, stringResource(resourceNameRes(problem.resource)))
+        is Problem.EmptyRock ->
+            stringResource(R.string.problem_rock, stringResource(moduleNameRes(problem.miner)))
     }
 
 @Composable

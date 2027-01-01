@@ -65,15 +65,10 @@ class CasualPlayer(
         val stepsNow = built.sumOf { it.level } + delivered + earth.silo.level
         if (stepsNow > steps) stepMinutes.add(minutesPlayed)
         steps = stepsNow
+        val settled = BodyId.entries.filter { it != BodyId.EARTH && state.body(it).unlocked }.map { state.body(it) }
         val events =
-            state.body(BodyId.MOON).let { moon ->
-                if (moon.unlocked) {
-                    moon.openDistricts.map {
-                        it.name
-                    } + moon.builtPads().map { "MOON_${it.activeType}" }
-                } else {
-                    emptyList()
-                }
+            settled.flatMap { world ->
+                world.openDistricts.map { it.name } + world.builtPads().map { "${world.id}_${it.activeType}" }
             } + earth.openDistricts.map { it.name } +
                 earth.builtPads().mapNotNull { it.activeType?.name } +
                 Catalog.milestoneLevels.filter { top >= it }.map { "LEVEL_$it" } +
@@ -149,7 +144,7 @@ class CasualPlayer(
 
     private fun hasWholeChain(body: BodyState): Boolean {
         val built = body.builtPads().groupingBy { it.activeType }.eachCount()
-        val wanted = (if (body.id == BodyId.EARTH) wishlist else moonWishlist).groupingBy { it }.eachCount()
+        val wanted = (if (body.id == BodyId.EARTH) wishlist else wishlistOf(body.id)).groupingBy { it }.eachCount()
         return wanted.all { (type, count) -> (built[type] ?: 0) >= count }
     }
 
@@ -158,7 +153,7 @@ class CasualPlayer(
         val built = body.builtPads().groupingBy { it.activeType }.eachCount()
         val seen = mutableMapOf<ModuleType, Int>()
         val type =
-            (if (body.id == BodyId.EARTH) earthWishlist() else moonWishlist).firstOrNull { wanted ->
+            wishlistOf(body.id).firstOrNull { wanted ->
                 val nth = (seen[wanted] ?: 0) + 1
                 seen[wanted] = nth
                 (built[wanted] ?: 0) < nth
@@ -193,15 +188,27 @@ class CasualPlayer(
         body: BodyState,
         upgrade: SimInputEvent
     ): Boolean {
-        val current = Projects.current(state)?.takeIf { Projects.def(it).district.bodyId == body.id }
+        val current = Projects.current(state, body.id)
         val project = current?.let { Projects.nextDelivery(state, it) }
         val goal = Districts.nextToOpen(body)?.openCost ?: project.orEmpty()
         val cost = ActionProcessor.costOf(state, upgrade)
-        return cost.none { (resource, amount) -> amount > (goal[resource] ?: Double.MAX_VALUE) * SAVING_SHARE }
+        val isFar = state.body(BodyId.MOON).unlocked
+        return cost.none { (resource, amount) ->
+            // By the time they fly to other planets, people know what takes long and save for it.
+            val isShort = isFar && body.stock(resource) < (goal[resource] ?: 0.0) + amount
+            amount > (goal[resource] ?: Double.MAX_VALUE) * if (isShort) TIGHT_SHARE else SAVING_SHARE
+        }
     }
 
-    private fun earthWishlist(): List<ModuleType> =
-        if (TechId.ROCKETRY in state.knowledge) listOf(ModuleType.LAUNCH_PAD) + wishlist else wishlist
+    private fun wishlistOf(world: BodyId): List<ModuleType> =
+        when (world) {
+            BodyId.EARTH ->
+                if (TechId.ROCKETRY in state.knowledge) listOf(ModuleType.LAUNCH_PAD) + wishlist else wishlist
+            BodyId.MOON -> moonWishlist
+            BodyId.MARS -> marsWishlist
+            BodyId.BELT -> beltWishlist
+            BodyId.EUROPA -> europaWishlist
+        }
 
     companion object {
         private const val PLAY_MINUTES_PER_DAY = 120
@@ -209,11 +216,40 @@ class CasualPlayer(
         private const val DAY_SEC = 86_400.0
         private const val ACTIONS_PER_MINUTE = 3
         private const val SAVING_SHARE = 0.25
+        private const val TIGHT_SHARE = 0.1
         private const val CARELESS_LIMIT = 0.5
 
         /** Finishing the chain is worth a small slowdown. */
         private const val WIDE_LIMIT = 0.75
         private const val WIDE_LEVEL_LIMIT = 6
+
+        private val marsWishlist =
+            listOf(
+                ModuleType.ORE_EXTRACTOR,
+                ModuleType.SILICA_SIFTER,
+                ModuleType.ALLOY_SMELTER,
+                ModuleType.LAUNCH_PAD,
+                ModuleType.COMPONENT_FAB,
+                ModuleType.FUEL_REFINERY
+            )
+
+        private val beltWishlist =
+            listOf(
+                ModuleType.ORE_EXTRACTOR,
+                ModuleType.TITANIUM_MINER,
+                ModuleType.ALLOY_SMELTER,
+                ModuleType.LAUNCH_PAD,
+                ModuleType.COMPONENT_FAB
+            )
+
+        private val europaWishlist =
+            listOf(
+                ModuleType.ORE_EXTRACTOR,
+                ModuleType.ICE_DRILL,
+                ModuleType.ALLOY_SMELTER,
+                ModuleType.LAUNCH_PAD,
+                ModuleType.COMPONENT_FAB
+            )
 
         private val moonWishlist =
             listOf(

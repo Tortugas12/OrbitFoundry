@@ -42,7 +42,34 @@ internal enum class JourneyPicture(
     EARTH_SHIP(R.drawable.ship_cargo_earth, Nozzle(0.92f, 0.30f)),
     MOON_SHIP(R.drawable.ship_cargo_moon, Nozzle(0.96f, 0.45f)),
     EARTH(R.drawable.planet_earth),
-    MOON(R.drawable.planet_moon)
+    MOON(R.drawable.planet_moon),
+    MARS_ROCKET(R.drawable.prj_mars_ship, Nozzle(0.985f, 0.42f)),
+    MARS_LANDER(R.drawable.prj_mars_lander, Nozzle(0.90f, 0.14f)),
+    MARS_SHIP(R.drawable.ship_cargo_mars, Nozzle(0.95f, 0.20f)),
+    MARS(R.drawable.planet_mars),
+    WEATHER_MAST(R.drawable.prj_weather_mast),
+    ROBOTS(R.drawable.bld_mars_robot_hub),
+    BELT_ROCKET(R.drawable.prj_belt_ship, Nozzle(0.985f, 0.80f)),
+    BELT_LANDER(R.drawable.prj_belt_lander, Nozzle(0.88f, 0.14f)),
+    BELT_SHIP(R.drawable.ship_cargo_belt, Nozzle(0.92f, 0.22f)),
+    BELT(R.drawable.planet_belt),
+    DRIFT_ROCK(R.drawable.prj_drift_rock),
+    PROSPECTOR(R.drawable.prj_prospector),
+    RECLAIMER(R.drawable.bld_belt_reclaimer),
+    EUROPA_ROCKET(R.drawable.prj_europa_ship, Nozzle(0.985f, 0.31f)),
+    EUROPA_LANDER(R.drawable.prj_europa_lander, Nozzle(0.90f, 0.14f)),
+    EUROPA_SHIP(R.drawable.ship_cargo_europa, Nozzle(0.96f, 0.22f)),
+    EUROPA(R.drawable.planet_europa),
+    JUPITER(R.drawable.planet_jupiter),
+    SUBMARINE(R.drawable.prj_submarine),
+    SUPERCONDUCTOR(R.drawable.bld_europa_superconductor),
+    FOUNDATION_RING(R.drawable.dys_foundation_ring),
+    COLLECTOR(R.drawable.dys_power_collector),
+    SAIL(R.drawable.dys_mirror_sail),
+    COOLING_RING(R.drawable.dys_cooling_ring),
+    STATION(R.drawable.dys_control_station),
+    CORE(R.drawable.dys_core),
+    SPHERE(R.drawable.dys_sphere)
 }
 
 /** The pictures of rockets, landers, cargo ships, projects and worlds. */
@@ -53,6 +80,9 @@ class JourneyArt internal constructor(private val pictures: Map<JourneyPicture, 
         when (world) {
             BodyId.EARTH -> of(JourneyPicture.EARTH)
             BodyId.MOON -> of(JourneyPicture.MOON)
+            BodyId.MARS -> of(JourneyPicture.MARS)
+            BodyId.BELT -> of(JourneyPicture.BELT)
+            BodyId.EUROPA -> of(JourneyPicture.EUROPA)
         }
 
     companion object {

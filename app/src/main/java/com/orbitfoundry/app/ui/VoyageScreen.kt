@@ -78,7 +78,9 @@ import com.orbitfoundry.sim.Projects
 import com.orbitfoundry.ui.canvas.rememberSceneClock
 import com.orbitfoundry.ui.scene.BuildingPictures
 import com.orbitfoundry.ui.scene.LunarLight
+import com.orbitfoundry.ui.scene.MarsLight
 import com.orbitfoundry.ui.scene.SceneGeometry
+import com.orbitfoundry.ui.scene.Trip
 import com.orbitfoundry.ui.scene.VoyageFilm
 import com.orbitfoundry.ui.scene.VoyageStage
 import com.orbitfoundry.ui.scene.crewShipPlace
@@ -92,7 +94,9 @@ import kotlin.math.floor
 
 private const val MS_PER_SEC = 1_000f
 private const val FLAG_SEC = 2.2f
+private const val VEIL_MS = 450
 private const val FIRST_LIGHT = 0.06f
+private const val FIRST_MORNING = 9.5f
 private const val LOW_WINDOW = 480f
 private const val LOW_CARD_SHARE = 0.48f
 private val captionColor = Color(0xFFF1F5F9)
@@ -161,7 +165,7 @@ internal fun VoyageScreen(
                 .semantics { contentDescription = description }
     ) {
         if (stage == VoyageStage.SPACE) {
-            SpaceShot(projector)
+            SpaceShot(projector, voyage.trip(uiState.gameState))
         } else {
             val world = if (stage == VoyageStage.LIFTOFF) voyage.from else voyage.to
             WorldShot(uiState.watching(world), projector, pictures.getValue(world), stage)
@@ -177,9 +181,19 @@ internal fun VoyageScreen(
     }
 }
 
+/** The film of a trip ends in the dark, and the factory comes out of it. It never stands in the way of a finger. */
+@Composable
+internal fun ArrivalVeil(isTravelling: Boolean) {
+    val darkness = remember { Animatable(0f) }
+    LaunchedEffect(isTravelling) {
+        if (isTravelling) darkness.snapTo(1f) else darkness.animateTo(0f, tween(VEIL_MS, easing = LinearEasing))
+    }
+    if (!isTravelling) Canvas(Modifier.fillMaxSize()) { drawRect(Color.Black, alpha = darkness.value) }
+}
+
 private val skipKeys = setOf(Key.Enter, Key.NumPadEnter, Key.Spacebar, Key.Escape, Key.DirectionCenter)
 
-private fun Modifier.skipOnKey(
+internal fun Modifier.skipOnKey(
     isEnabled: Boolean,
     onSkip: () -> Unit
 ): Modifier =
@@ -189,19 +203,25 @@ private fun Modifier.skipOnKey(
         skips
     }
 
+private fun Voyage.trip(state: GameState) = Trip(from, to, newestWorld(state))
+
 /** The same game seen from another world, with nothing selected. */
 private fun OrbitUiState.watching(world: BodyId): OrbitUiState =
     copy(selectedBody = world, selectedPad = null, selectedDistrict = null, isSiloSelected = false)
 
 @Composable
-private fun SpaceShot(projector: Projector) {
+private fun SpaceShot(
+    projector: Projector,
+    trip: Trip
+) {
     val clock = rememberSceneClock(emptyList())
     val art by rememberJourneyArt()
     Canvas(Modifier.fillMaxSize()) {
         val sizeInDp = size / density
         scale(density, Offset.Zero) {
-            val voyage = projector.voyage
-            art?.let { drawCrossing(it, voyage.from, voyage.to, projector.moment, sizeInDp, clock.seconds) }
+            art?.let {
+                drawCrossing(it, trip, projector.moment, sizeInDp, clock.seconds)
+            }
         }
     }
 }
@@ -216,15 +236,27 @@ private fun WorldShot(
 ) {
     val body = uiState.gameState.body(uiState.selectedBody)
     val isFirst = projector.voyage.isFirst
-    // The very first ships start and land on the horizon, where the project stood.
-    val pad = body.pads.firstOrNull { it.activeType == ModuleType.LAUNCH_PAD }?.index.takeIf { !isFirst }
+    // The crew uses its own spot on the horizon, except at home while a project stands there.
+    val isSpotTaken = !isFirst && body.id == BodyId.EARTH && projectSite(uiState.gameState)?.isInOrbit == false
+    val pad = body.pads.firstOrNull { it.activeType == ModuleType.LAUNCH_PAD }?.index.takeIf { isSpotTaken }
     val whole = rememberSceneView(uiState, pictures)
     val art by rememberJourneyArt()
     val light = whole.light
     // Skipping ahead must not make the first crew land in the dark.
-    val shownLight = if (isFirst && light is LunarLight) LunarLight(maxOf(light.phase, FIRST_LIGHT)) else light
+    val shownLight =
+        when {
+            isFirst && light is LunarLight -> LunarLight(maxOf(light.phase, FIRST_LIGHT))
+            isFirst && light is MarsLight -> MarsLight(FIRST_MORNING)
+            else -> light
+        }
     val view =
-        whole.copy(light = shownLight, showsMarks = false, site = null, hasLander = whole.hasLander && pad != null)
+        whole.copy(
+            light = shownLight,
+            showsMarks = false,
+            site = whole.site.takeIf { pad != null },
+            camp = whole.camp?.copy(hasLander = false).takeIf { !isFirst },
+            ships = whole.ships.filter { pad == null || it.pad != pad }
+        )
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val size = Size(maxWidth.value, maxHeight.value)
         val layout = remember(view.world, size) { SceneGeometry.layout(view.world, size) }
@@ -250,8 +282,9 @@ private fun WorldShot(
                 art?.let { drawFlag(it, ground, (seconds / FLAG_SEC).coerceIn(0f, 1f)) }
             }
         }
+        val trip = projector.voyage.trip(uiState.gameState)
         SceneCanvas(camera) { seconds ->
-            art?.let { drawCrewShip(it, projector.film, projector.moment, view.world, ground, seconds) }
+            art?.let { drawCrewShip(it, projector.film, projector.moment, trip, ground, seconds) }
         }
     }
 }
@@ -363,14 +396,7 @@ private fun ArrivalCard(
                 }
         )
         ArrivalText(stringResource(R.string.arrival_text))
-        val levels =
-            state.bodies.values.sumOf {
-                    body ->
-                body.pads.sumOf { if (it.activeType == null) 0 else it.level }
-            }
-        val launches = state.journey.launches()
-        val day = GameClock.of(state.simTimeSec).day
-        ArrivalText(stringResource(R.string.arrival_stats, day, levels, launches))
+        ArrivalText(journeyStats(state))
         ArrivalText(cargoText(state, state.body(world)))
         Button(
             onClick = onStart,
@@ -384,7 +410,14 @@ private fun ArrivalCard(
 }
 
 @Composable
-private fun ArrivalText(text: String) =
+internal fun journeyStats(state: GameState): String {
+    val buildings = state.bodies.values.flatMap { it.pads }.filter { it.activeType != null }
+    val day = GameClock.of(state.simTimeSec).day
+    return stringResource(R.string.arrival_stats, day, buildings.sumOf { it.level }, state.journey.launches())
+}
+
+@Composable
+internal fun ArrivalText(text: String) =
     Text(
         text = text,
         style = MaterialTheme.typography.bodyMedium,

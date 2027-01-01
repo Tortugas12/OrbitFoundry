@@ -21,6 +21,8 @@ import com.orbitfoundry.app.R
 import com.orbitfoundry.sim.ActionEffect
 import com.orbitfoundry.sim.BuildingReport
 import com.orbitfoundry.sim.Change
+import com.orbitfoundry.sim.DistrictId
+import com.orbitfoundry.sim.NightOutlook
 import com.orbitfoundry.sim.NumberFormatMode
 import com.orbitfoundry.sim.NumberFormatter
 import com.orbitfoundry.sim.OverdriveReach
@@ -53,6 +55,9 @@ internal fun BuildingStats(
             power(R.string.now_uses, now.powerUsed, after.powerUsed, mode, moreIsBetter = false) +
             energy(now.storage, after.storage, mode) +
             amount(R.string.now_carries, now.cargo, after.cargo, mode) +
+            help(R.string.now_helps, now.help, after.help, sign = "+") +
+            help(R.string.now_saves, now.saves, after.saves, sign = "") +
+            help(R.string.now_saves_power, now.savesPower, after.savesPower, sign = "") +
             amount(R.string.now_cools, now.cooling, after.cooling, mode) +
             heat(now.temperature, after.temperature, settings)
     val shown = if (onlyChanges) lines.filter { it.isChange } else lines
@@ -86,7 +91,7 @@ internal fun RemovalStats(
                 label = stringResource(districtNameRes(district)),
                 before = temperatureText(change.before, settings.temperatureUnit),
                 after = temperatureText(change.after, settings.temperatureUnit),
-                isBetter = change.after < change.before,
+                isBetter = report.effect.likes(district, change),
                 symbol = Symbol.HEAT
             )
         }
@@ -102,18 +107,27 @@ internal fun RemovalStats(
     SpeedChanges(report.effect)
 }
 
+/** Cooler is better, except for drills in the cold. */
+internal fun ActionEffect.likes(
+    district: DistrictId,
+    change: Change
+): Boolean = drills[district]?.let { it.after > it.before } ?: (change.after < change.before)
+
 /** Only worth a line when buildings would really run faster or slower. */
 @Composable
 internal fun SpeedChanges(effect: ActionEffect) {
     val planet = stringResource(R.string.now_planet_speed)
     val night =
         effect.night?.let {
-            speed(stringResource(R.string.night_speed), Change(it.before.speed, it.after.speed))
+            speed(hardTimesLabel(it.after), Change(it.before.speed, it.after.speed))
         }
     val lines =
         listOfNotNull(speed(planet, effect.power), night) +
             effect.heat.map { (district, change) ->
                 speed(stringResource(R.string.now_district_speed, stringResource(districtNameRes(district))), change)
+            } +
+            effect.drills.map { (district, change) ->
+                speed(stringResource(R.string.now_drill_speed, stringResource(districtNameRes(district))), change)
             }
     for (line in lines) if (line.isChange) StatRow(line)
 }
@@ -136,6 +150,23 @@ internal fun PushStats(change: PushChange) {
 private fun reachText(reach: OverdriveReach): String {
     val districts = pluralStringResource(R.plurals.push_districts, reach.districts, reach.districts)
     return stringResource(R.string.push_reach, districts, NumberFormatter.formatDuration(reach.seconds.toLong()))
+}
+
+@Composable
+internal fun hardTimesLabel(outlook: NightOutlook): String =
+    stringResource(if (outlook.isStorm) R.string.storm_speed else R.string.night_speed)
+
+/** What a Robot Hub adds to the factories in its reach, or what a Reclaimer saves them. */
+@Composable
+private fun help(
+    label: Int,
+    before: Double,
+    after: Double,
+    sign: String
+): List<StatLine> {
+    if (before <= 0.0 && after <= 0.0) return emptyList()
+    val old = sign + NumberFormatter.formatPercent(before)
+    return listOf(StatLine(stringResource(label), old, sign + NumberFormatter.formatPercent(after), after > before))
 }
 
 /** What a battery holds. */

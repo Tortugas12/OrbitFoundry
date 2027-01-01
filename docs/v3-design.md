@@ -41,15 +41,20 @@ a quarter of their speed while the player is away, for up to 12 hours.
 
 The buildings tell the same story on the way: Earth looks old and used, and each world after it cleaner and finer.
 
-## What exists now (Milestone 1: Earth and the Moon)
+## What exists now (the whole home solar system)
 
 | Step | Content | State |
 |---|---|---|
 | 1 | New rules, new Earth, new screen | **Done** |
 | 2 | Living scene, thermometers, shuttles, projects, evolutions, first launch, satellite | **Done** |
-| 3 | The Moon: day and night, batteries, fusion, shipping, the flight there | **Done**, to be played before Milestone 2 |
+| 3 | The Moon: day and night, batteries, fusion, shipping, the flight there | **Done** |
+| 4 | Mars: dust storms, Silica, Wind Turbines, Robot Hubs | **Done** |
+| 5 | The Belt: rocks that run low, Titanium, Reclaimers | **Done** |
+| 6 | Europa: drills that freeze, Cryo-Ice, Superconductors | **Done** |
+| 7 | The Dyson Sphere: six parts, and the end of the home solar system for now | **Done** |
 
-The app ends on the Moon until Milestone 2, so it should not go out as a store release.
+Switching the sphere on ends with "To be continued". Nothing is taken away, and all worlds carry on. The first strange
+universe follows.
 
 ### Districts
 
@@ -112,10 +117,108 @@ comes from space nobody needs, and from everyone only where there is too little 
   what stays. Ships start by themselves from Launch Pads and need fuel.
 - **Fusion:** Helium-3 shipped home finishes the project. A Solar Array then converts into a Fusion Reactor and keeps its
   level. It burns Helium-3, and still makes a little without.
-- **Helium-3 on Earth** (`Modernization.kt`): from level 11 on every upgrade there needs some, that of the silo too. The
-  first one rebuilds the building, and from then on it looks like its counterpart on the Moon. The sorters follow the silo.
 - Every change between two worlds is flown: a liftoff, the way through space, a landing. The first trip to a world is
   longer and ends with a celebration. It can always be skipped.
+
+### Levels above 10
+
+`Modernization.kt`. Every world begins at level 1, with better machines than the one before. From level 11 on an upgrade
+also takes the material of a newer world, for buildings and the silo alike. The first upgrade of each kind rebuilds the
+building, and from then on it looks like its counterpart there.
+
+The whole solar system:
+
+| World | 11–14 | 15–18 | 19–22 | 23–25 |
+|---|---|---|---|---|
+| Earth | Helium-3 (Moon) | Silica (Mars) | Titanium (Belt) | Cryo-Ice (Europa) |
+| Moon | Silica | Titanium | Cryo-Ice | Cryo-Ice |
+| Mars | Titanium | Cryo-Ice | Cryo-Ice | Cryo-Ice |
+| Belt | Cryo-Ice | Cryo-Ice | Cryo-Ice | Cryo-Ice |
+
+The panel says which world a level waits for. Europa is the newest world, so nothing limits it. Each new world also
+brings machines that are useful on the older ones.
+
+### Mars
+
+| District | Pads | Fits |
+|---|---|---|
+| Dunes | 4 | Ore Extractor, Silica Sifter |
+| Canyon | 5 | Factories, Robot Hub |
+| Windy Rim | 3 | Power and cooling. 30% of the cooling made there reaches the other districts |
+| Red Port | 3 | Refinery, Launch Pad |
+
+- **Dust storms** (`Weather.kt`): one storm of 40 minutes in every 2 hours, in game time. The first comes late. In a
+  storm there is little sun and no ship can fly, but the wind drives turbines, cools everything and brings Silica.
+  Nothing ever breaks.
+- **Silica Sifter:** a little Silica in calm air, a lot in a storm.
+- **Wind Turbine:** power by day and night, and a little cooling. Steady on Earth, weak on Mars except in a storm, and of
+  no use on the airless Moon. The Mars landing brings it.
+- **Robot Hub:** helps every factory in its district to make more. A second one in reach adds nothing. For every world.
+- **Weather mast:** a project on Mars. It announces storms and brings a quarter more Silica in each of them.
+- `MarsTest` keeps several ways through a storm close to each other.
+
+### The Belt
+
+| District | Pads | Fits | Price |
+|---|---|---|---|
+| Near Rocks | 5 | Ore Extractor, Titanium Miner | open from the start |
+| Anchor Yard | 4 | Factories | 1,500 Alloys, 400 Components |
+| Belt Dock | 4 | Refinery, Launch Pad, power, Radiator Fin | 7,000 Alloys, 400 Titanium |
+| Far Rocks | 4 | Ore Extractor, Titanium Miner | 9,000 Components, 1,500 Titanium |
+
+- **Rocks that run low** (`Deposits.kt`): every pad of the two rock districts holds a rock. Miners work at 140% on a new
+  one and at 60% on an empty one, and off the rocks too. A rock lasts an hour of full work, whatever the level.
+- Once nobody digs in a rock, a new one drifts in within 30 minutes. Moving is free, so a miner can hop between rocks.
+  Whoever leaves the miners where they are still has a factory that runs.
+- **Titanium Miner:** only in the Belt. Titanium is for levels 19 and up on Earth, 15 on the Moon and 11 on Mars.
+- **Reclaimer:** factories in its district need a quarter less of everything. A second one in reach adds nothing. For
+  every world.
+- **Prospector probe:** a project in the Belt. New rocks drift in twice as fast.
+- There is no ground and no day: the districts are rocks that float among the stars.
+- With more than three worlds they share one tab, which opens a list. The number keys still work.
+- `BeltTest` keeps several ways to run the Belt close to each other.
+
+### Europa
+
+| District | Pads | Fits | Ground |
+|---|---|---|---|
+| Ice Field | 5 | Ore Extractor, Ice Drill | Ice |
+| Pale Ridge | 4 | Factories, Robot Hub, Reclaimer, Superconductor | Ice |
+| Rock Rift | 4 | Power, Radiator Fin, Ice Drill | Rock |
+| Ice Harbor | 3 | Refinery, Launch Pad | Ice |
+
+- **The ice** (`Ice.kt`) cools every building that stands on it, the bigger the more. A district is therefore as warm as
+  its buildings are on average, and levels change little about that. Above 32 °F the ice thins and the usual heat slows
+  everything down.
+- **Drills freeze.** Below half of a district's warmth they slow down, to 40% at worst. So a drill likes a hot factory
+  beside it, and the hot versions are suddenly the good ones. Other buildings don't mind the cold.
+- **Ice Drill:** only on Europa. Cryo-Ice is for levels 23 and up on Earth, 19 on the Moon, 15 on Mars and 11 in the Belt.
+- **Superconductor:** every other building in its district runs on about a third less power. A second one in reach adds
+  nothing. For every world.
+- **Submarine:** a project on Europa. It finds warm springs, and drills then freeze much later.
+- The thermometers show a zone with a cold end only where a drill stands. A snowflake marks a district where one freezes.
+- `EuropaTest` keeps the sorted and the mixed way to build apart, and checks that the hint for frozen drills works.
+
+### The Dyson Sphere
+
+`DysonSphere.kt`. Six projects, and every world builds the one that is made of its own material.
+
+| Part | Built on | Made of | After |
+|---|---|---|---|
+| Foundation ring | Belt | Titanium | Superconductors |
+| Power collector | Moon | Helium-3 | Foundation ring |
+| Mirror sail | Mars | Silica | Foundation ring |
+| Cooling ring | Europa | Cryo-Ice | Foundation ring |
+| Control station | Earth | Components, Hulls, Fuel | All three of the above |
+| Sphere core | Earth | Something from every world | Control station |
+
+- Each part gives every world a tenth more power from all its power buildings, 60% in the end.
+- A part takes shape above the lander, because it is far too big for the ground, and then flies to the Sun in a film.
+- On the map the parts stand around the Sun. A tap on them tells how many there are and what they give.
+- With the core the sphere is switched on. It runs too well, and for a moment the sky is full of other stars. That is
+  where the accident will lead to the next universe.
+- Ships bring what a project waits for before anything else the player hasn't put first. Otherwise upgrades everywhere
+  would use up the Hulls.
 
 ### Ideas and projects
 
@@ -129,6 +232,16 @@ takes shape on the horizon. Ideas that haven't come yet are silhouettes with a c
 | Test rocket | The engine test | The first launch. It falls short half the time, and the next try always works |
 | Satellite | The test rocket | The Solar System |
 | Moon landing | The satellite and Hulls in stock | The Moon |
+| Mars landing | Fusion | Mars and Wind Turbines |
+| Weather mast | The first storm | A forecast, more Silica in storms |
+| Robotics | The first Silica | Robot Hubs |
+| Belt landing | Robotics | The Belt and Titanium Miners |
+| Prospector probe | A rock that is half empty | New rocks in half the time |
+| Recycling | The first Titanium | Reclaimers |
+| Europa landing | Recycling | Europa and Ice Drills |
+| Submarine | A drill that stood in the cold | Drills that freeze later |
+| Superconductors | The first Cryo-Ice | Superconductors |
+| The six parts of the Dyson Sphere | See above | A tenth more power on every world each |
 
 Ideas follow from what the player has, so they can come late but can't be missed. They may come while the player is
 away. Deliveries, launches and choices are always the player's.
@@ -214,6 +327,11 @@ Factories leave enough stock in place to afford the next level of whatever makes
   device, everything stands still.
 - Touch: tap, drag, pinch. Mouse: click, right-click to upgrade, wheel to zoom, hover for names. Keyboard: Tab, arrows
   and Enter to pick, Space for Overdrive, C to catch the shuttle, Esc to step back.
+- The Solar System map can be dragged and zoomed. Worlds move along their orbits with the game's time (`SkyMap.kt`), and
+  cargo ships fly along dashed curves to where their goal will be when they arrive (`SkyFlight`). Tapping a world flies
+  there, tapping a ship says what it carries.
+- The crew flies the rocket and the lander of the farthest world it has reached, on every trip and wherever it stands.
+  Cargo ships use the Launch Pads, or a spot of their own on a world without one.
 - Tabs: one per world, then Solar System and Research, or keys 1 to 4. Each appears once there is something in it.
 
 ### Saves
@@ -233,6 +351,14 @@ Factories leave enough stock in place to afford the next level of whatever makes
 | `LIFTOFF` | The same, and the Moon rocket stands ready to launch |
 | `MOON` | The crew lands on the Moon |
 | `FUSION` | The same, and Fusion Reactors can be built |
+| `MARS` | The crew lands on Mars |
+| `ROBOTS` | The same, and Robot Hubs can be built |
+| `BELT` | The crew lands in the Belt |
+| `RECLAIMERS` | The same, and Reclaimers can be built |
+| `EUROPA` | The crew lands on Europa |
+| `SUPERCONDUCTORS` | The same, and Superconductors can be built |
+| `DYSON` | Europa is built up as well, and the Dyson Sphere can be begun |
+| `SPHERE` | Five parts are at the Sun, and the last one is ready to switch the sphere on |
 | `LEVEL 1` to `LEVEL 25` | Every building and silo is at this level |
 | `FILL` | Every silo is full |
 | `HOUR` | One hour goes by at full speed |

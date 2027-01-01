@@ -17,6 +17,9 @@ internal fun worldNameRes(id: BodyId): Int =
     when (id) {
         BodyId.EARTH -> R.string.world_earth
         BodyId.MOON -> R.string.world_moon
+        BodyId.MARS -> R.string.world_mars
+        BodyId.BELT -> R.string.world_belt
+        BodyId.EUROPA -> R.string.world_europa
     }
 
 /** The world's name as it stands in a sentence. */
@@ -25,6 +28,9 @@ internal fun worldInTextRes(id: BodyId): Int =
     when (id) {
         BodyId.EARTH -> R.string.world_earth_in_text
         BodyId.MOON -> R.string.world_moon_in_text
+        BodyId.MARS -> R.string.world_mars_in_text
+        BodyId.BELT -> R.string.world_belt_in_text
+        BodyId.EUROPA -> R.string.world_europa_in_text
     }
 
 /** A factory's tab is called after the world it stands on. */
@@ -36,49 +42,176 @@ internal fun tabNameRes(entry: TabEntry): Int =
         GameTab.RESEARCH -> R.string.tab_research
     }
 
-@StringRes
-internal fun projectNameRes(id: ProjectId): Int =
-    when (id) {
-        ProjectId.BETTER_DRILLING -> R.string.project_better_drilling
-        ProjectId.ENGINE_TEST_STAND -> R.string.project_engine_test_stand
-        ProjectId.TEST_ROCKET -> R.string.project_test_rocket
-        ProjectId.SATELLITE -> R.string.project_satellite
-        ProjectId.MOON_LANDING -> R.string.project_moon_landing
-        ProjectId.FUSION -> R.string.project_fusion
-    }
+private class ProjectText(
+    @StringRes val name: Int,
+    @StringRes val desc: Int,
+    @StringRes val reward: Int,
+    @StringRes val clue: Int
+)
+
+/** A map and not a when, because every world adds some. `TextsTest` checks that none is missing. */
+private val projectTexts: Map<ProjectId, ProjectText> =
+    mapOf(
+        ProjectId.BETTER_DRILLING to
+            ProjectText(
+                R.string.project_better_drilling,
+                R.string.project_better_drilling_desc,
+                R.string.project_better_drilling_reward,
+                R.string.project_better_drilling_clue
+            ),
+        ProjectId.ENGINE_TEST_STAND to
+            ProjectText(
+                R.string.project_engine_test_stand,
+                R.string.project_engine_test_stand_desc,
+                R.string.project_engine_test_stand_reward,
+                R.string.project_engine_test_stand_clue
+            ),
+        ProjectId.TEST_ROCKET to
+            ProjectText(
+                R.string.project_test_rocket,
+                R.string.project_test_rocket_desc,
+                R.string.project_test_rocket_reward,
+                R.string.project_test_rocket_clue
+            ),
+        ProjectId.SATELLITE to
+            ProjectText(
+                R.string.project_satellite,
+                R.string.project_satellite_desc,
+                R.string.project_satellite_reward,
+                R.string.project_satellite_clue
+            ),
+        ProjectId.MOON_LANDING to
+            ProjectText(
+                R.string.project_moon_landing,
+                R.string.project_moon_landing_desc,
+                R.string.project_moon_landing_reward,
+                R.string.project_moon_landing_clue
+            ),
+        ProjectId.FUSION to
+            ProjectText(
+                R.string.project_fusion,
+                R.string.project_fusion_desc,
+                R.string.project_fusion_reward,
+                R.string.project_fusion_clue
+            ),
+        ProjectId.MARS_LANDING to
+            ProjectText(
+                R.string.project_mars_landing,
+                R.string.project_mars_landing_desc,
+                R.string.project_mars_landing_reward,
+                R.string.project_mars_landing_clue
+            ),
+        ProjectId.WEATHER_MAST to
+            ProjectText(
+                R.string.project_weather_mast,
+                R.string.project_weather_mast_desc,
+                R.string.project_weather_mast_reward,
+                R.string.project_weather_mast_clue
+            ),
+        ProjectId.ROBOTICS to
+            ProjectText(
+                R.string.project_robotics,
+                R.string.project_robotics_desc,
+                R.string.project_robotics_reward,
+                R.string.project_robotics_clue
+            ),
+        ProjectId.BELT_LANDING to
+            ProjectText(
+                R.string.project_belt_landing,
+                R.string.project_belt_landing_desc,
+                R.string.project_belt_landing_reward,
+                R.string.project_belt_landing_clue
+            ),
+        ProjectId.PROSPECTOR to
+            ProjectText(
+                R.string.project_prospector,
+                R.string.project_prospector_desc,
+                R.string.project_prospector_reward,
+                R.string.project_prospector_clue
+            ),
+        ProjectId.RECYCLING to
+            ProjectText(
+                R.string.project_recycling,
+                R.string.project_recycling_desc,
+                R.string.project_recycling_reward,
+                R.string.project_recycling_clue
+            ),
+        ProjectId.EUROPA_LANDING to
+            ProjectText(
+                R.string.project_europa_landing,
+                R.string.project_europa_landing_desc,
+                R.string.project_europa_landing_reward,
+                R.string.project_europa_landing_clue
+            ),
+        ProjectId.SUBMARINE to
+            ProjectText(
+                R.string.project_submarine,
+                R.string.project_submarine_desc,
+                R.string.project_submarine_reward,
+                R.string.project_submarine_clue
+            ),
+        ProjectId.SUPERCONDUCTION to
+            ProjectText(
+                R.string.project_superconduction,
+                R.string.project_superconduction_desc,
+                R.string.project_superconduction_reward,
+                R.string.project_superconduction_clue
+            ),
+        ProjectId.DYSON_RING to
+            ProjectText(
+                R.string.project_dyson_ring,
+                R.string.project_dyson_ring_desc,
+                R.string.project_dyson_ring_reward,
+                R.string.project_dyson_ring_clue
+            ),
+        ProjectId.DYSON_COLLECTOR to
+            ProjectText(
+                R.string.project_dyson_collector,
+                R.string.project_dyson_collector_desc,
+                R.string.project_dyson_collector_reward,
+                R.string.project_dyson_collector_clue
+            ),
+        ProjectId.DYSON_SAIL to
+            ProjectText(
+                R.string.project_dyson_sail,
+                R.string.project_dyson_sail_desc,
+                R.string.project_dyson_sail_reward,
+                R.string.project_dyson_sail_clue
+            ),
+        ProjectId.DYSON_COOLING to
+            ProjectText(
+                R.string.project_dyson_cooling,
+                R.string.project_dyson_cooling_desc,
+                R.string.project_dyson_cooling_reward,
+                R.string.project_dyson_cooling_clue
+            ),
+        ProjectId.DYSON_STATION to
+            ProjectText(
+                R.string.project_dyson_station,
+                R.string.project_dyson_station_desc,
+                R.string.project_dyson_station_reward,
+                R.string.project_dyson_station_clue
+            ),
+        ProjectId.DYSON_CORE to
+            ProjectText(
+                R.string.project_dyson_core,
+                R.string.project_dyson_core_desc,
+                R.string.project_dyson_core_reward,
+                R.string.project_dyson_core_clue
+            )
+    )
 
 @StringRes
-internal fun projectDescRes(id: ProjectId): Int =
-    when (id) {
-        ProjectId.BETTER_DRILLING -> R.string.project_better_drilling_desc
-        ProjectId.ENGINE_TEST_STAND -> R.string.project_engine_test_stand_desc
-        ProjectId.TEST_ROCKET -> R.string.project_test_rocket_desc
-        ProjectId.SATELLITE -> R.string.project_satellite_desc
-        ProjectId.MOON_LANDING -> R.string.project_moon_landing_desc
-        ProjectId.FUSION -> R.string.project_fusion_desc
-    }
+internal fun projectNameRes(id: ProjectId): Int = projectTexts.getValue(id).name
 
 @StringRes
-internal fun projectRewardRes(id: ProjectId): Int =
-    when (id) {
-        ProjectId.BETTER_DRILLING -> R.string.project_better_drilling_reward
-        ProjectId.ENGINE_TEST_STAND -> R.string.project_engine_test_stand_reward
-        ProjectId.TEST_ROCKET -> R.string.project_test_rocket_reward
-        ProjectId.SATELLITE -> R.string.project_satellite_reward
-        ProjectId.MOON_LANDING -> R.string.project_moon_landing_reward
-        ProjectId.FUSION -> R.string.project_fusion_reward
-    }
+internal fun projectDescRes(id: ProjectId): Int = projectTexts.getValue(id).desc
 
 @StringRes
-internal fun projectClueRes(id: ProjectId): Int =
-    when (id) {
-        ProjectId.BETTER_DRILLING -> R.string.project_better_drilling_clue
-        ProjectId.ENGINE_TEST_STAND -> R.string.project_engine_test_stand_clue
-        ProjectId.TEST_ROCKET -> R.string.project_test_rocket_clue
-        ProjectId.SATELLITE -> R.string.project_satellite_clue
-        ProjectId.MOON_LANDING -> R.string.project_moon_landing_clue
-        ProjectId.FUSION -> R.string.project_fusion_clue
-    }
+internal fun projectRewardRes(id: ProjectId): Int = projectTexts.getValue(id).reward
+
+@StringRes
+internal fun projectClueRes(id: ProjectId): Int = projectTexts.getValue(id).clue
 
 @StringRes
 internal fun crewNameRes(member: CrewMember): Int =
@@ -114,7 +247,36 @@ private val crewLines: Map<CrewLine, Int> =
         CrewLine.FIRST_CARGO to R.string.crew_line_first_cargo,
         CrewLine.FUSION_IDEA to R.string.crew_line_fusion_idea,
         CrewLine.FUSION_DONE to R.string.crew_line_fusion_done,
-        CrewLine.FIRST_MODERN to R.string.crew_line_first_modern
+        CrewLine.FIRST_MODERN to R.string.crew_line_first_modern,
+        CrewLine.MARS_IDEA to R.string.crew_line_mars_idea,
+        CrewLine.MARS_DONE to R.string.crew_line_mars_done,
+        CrewLine.FIRST_STORM to R.string.crew_line_first_storm,
+        CrewLine.FIRST_SILICA to R.string.crew_line_first_silica,
+        CrewLine.MAST_DONE to R.string.crew_line_mast_done,
+        CrewLine.ROBOTS_IDEA to R.string.crew_line_robots_idea,
+        CrewLine.ROBOTS_DONE to R.string.crew_line_robots_done,
+        CrewLine.BELT_IDEA to R.string.crew_line_belt_idea,
+        CrewLine.BELT_DONE to R.string.crew_line_belt_done,
+        CrewLine.FIRST_OLD_ROCK to R.string.crew_line_first_old_rock,
+        CrewLine.FIRST_TITANIUM to R.string.crew_line_first_titanium,
+        CrewLine.PROSPECTOR_DONE to R.string.crew_line_prospector_done,
+        CrewLine.RECYCLING_IDEA to R.string.crew_line_recycling_idea,
+        CrewLine.RECYCLING_DONE to R.string.crew_line_recycling_done,
+        CrewLine.EUROPA_IDEA to R.string.crew_line_europa_idea,
+        CrewLine.EUROPA_DONE to R.string.crew_line_europa_done,
+        CrewLine.FIRST_FROST to R.string.crew_line_first_frost,
+        CrewLine.FIRST_CRYO_ICE to R.string.crew_line_first_cryo_ice,
+        CrewLine.SUBMARINE_DONE to R.string.crew_line_submarine_done,
+        CrewLine.SUPERCONDUCTION_IDEA to R.string.crew_line_superconduction_idea,
+        CrewLine.SUPERCONDUCTION_DONE to R.string.crew_line_superconduction_done,
+        CrewLine.SPHERE_IDEA to R.string.crew_line_sphere_idea,
+        CrewLine.SPHERE_RING_DONE to R.string.crew_line_sphere_ring_done,
+        CrewLine.SPHERE_COLLECTOR_DONE to R.string.crew_line_sphere_collector_done,
+        CrewLine.SPHERE_SAIL_DONE to R.string.crew_line_sphere_sail_done,
+        CrewLine.SPHERE_COOLING_DONE to R.string.crew_line_sphere_cooling_done,
+        CrewLine.SPHERE_STATION_DONE to R.string.crew_line_sphere_station_done,
+        CrewLine.SPHERE_CORE_IDEA to R.string.crew_line_sphere_core_idea,
+        CrewLine.SPHERE_ON to R.string.crew_line_sphere_on
     )
 
 @StringRes
@@ -236,6 +398,76 @@ private val evolutionTexts: Map<Pair<ModuleType, EvolutionTier>, List<EvolutionT
             listOf(
                 EvolutionText(R.string.evo_baseload, R.string.evo_baseload_desc),
                 EvolutionText(R.string.evo_reserve, R.string.evo_reserve_desc)
+            ),
+        (ModuleType.SILICA_SIFTER to EvolutionTier.VERSION) to
+            listOf(
+                EvolutionText(R.string.evo_shaker, R.string.evo_shaker_desc),
+                EvolutionText(R.string.evo_static_screen, R.string.evo_static_screen_desc)
+            ),
+        (ModuleType.SILICA_SIFTER to EvolutionTier.SPECIALTY) to
+            listOf(
+                EvolutionText(R.string.evo_wide_funnel, R.string.evo_wide_funnel_desc),
+                EvolutionText(R.string.evo_grit_sorter, R.string.evo_grit_sorter_desc)
+            ),
+        (ModuleType.WIND_TURBINE to EvolutionTier.VERSION) to
+            listOf(
+                EvolutionText(R.string.evo_fast_rotor, R.string.evo_fast_rotor_desc),
+                EvolutionText(R.string.evo_broad_blades, R.string.evo_broad_blades_desc)
+            ),
+        (ModuleType.WIND_TURBINE to EvolutionTier.SPECIALTY) to
+            listOf(
+                EvolutionText(R.string.evo_high_tower, R.string.evo_high_tower_desc),
+                EvolutionText(R.string.evo_air_mover, R.string.evo_air_mover_desc)
+            ),
+        (ModuleType.ROBOT_HUB to EvolutionTier.VERSION) to
+            listOf(
+                EvolutionText(R.string.evo_hydraulic_arms, R.string.evo_hydraulic_arms_desc),
+                EvolutionText(R.string.evo_electric_arms, R.string.evo_electric_arms_desc)
+            ),
+        (ModuleType.ROBOT_HUB to EvolutionTier.SPECIALTY) to
+            listOf(
+                EvolutionText(R.string.evo_specialists, R.string.evo_specialists_desc),
+                EvolutionText(R.string.evo_roaming_robots, R.string.evo_roaming_robots_desc)
+            ),
+        (ModuleType.TITANIUM_MINER to EvolutionTier.VERSION) to
+            listOf(
+                EvolutionText(R.string.evo_grinder, R.string.evo_grinder_desc),
+                EvolutionText(R.string.evo_plasma_cutter, R.string.evo_plasma_cutter_desc)
+            ),
+        (ModuleType.TITANIUM_MINER to EvolutionTier.SPECIALTY) to
+            listOf(
+                EvolutionText(R.string.evo_core_miner, R.string.evo_core_miner_desc),
+                EvolutionText(R.string.evo_rubble_sorter, R.string.evo_rubble_sorter_desc)
+            ),
+        (ModuleType.RECLAIMER to EvolutionTier.VERSION) to
+            listOf(
+                EvolutionText(R.string.evo_smelt_ring, R.string.evo_smelt_ring_desc),
+                EvolutionText(R.string.evo_magnet_ring, R.string.evo_magnet_ring_desc)
+            ),
+        (ModuleType.RECLAIMER to EvolutionTier.SPECIALTY) to
+            listOf(
+                EvolutionText(R.string.evo_deep_sort, R.string.evo_deep_sort_desc),
+                EvolutionText(R.string.evo_scrap_drones, R.string.evo_scrap_drones_desc)
+            ),
+        (ModuleType.ICE_DRILL to EvolutionTier.VERSION) to
+            listOf(
+                EvolutionText(R.string.evo_heated_auger, R.string.evo_heated_auger_desc),
+                EvolutionText(R.string.evo_ice_saw, R.string.evo_ice_saw_desc)
+            ),
+        (ModuleType.ICE_DRILL to EvolutionTier.SPECIALTY) to
+            listOf(
+                EvolutionText(R.string.evo_deep_core, R.string.evo_deep_core_desc),
+                EvolutionText(R.string.evo_gas_trap, R.string.evo_gas_trap_desc)
+            ),
+        (ModuleType.SUPERCONDUCTOR to EvolutionTier.VERSION) to
+            listOf(
+                EvolutionText(R.string.evo_passive_coil, R.string.evo_passive_coil_desc),
+                EvolutionText(R.string.evo_pumped_coil, R.string.evo_pumped_coil_desc)
+            ),
+        (ModuleType.SUPERCONDUCTOR to EvolutionTier.SPECIALTY) to
+            listOf(
+                EvolutionText(R.string.evo_dense_coil, R.string.evo_dense_coil_desc),
+                EvolutionText(R.string.evo_long_lines, R.string.evo_long_lines_desc)
             )
     )
 

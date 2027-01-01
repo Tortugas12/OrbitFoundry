@@ -126,7 +126,7 @@ class OrbitViewModel(
                 crewLines = it.crewLines + newLines(result)
             )
         }
-        if (launched != null) navigation.watchLaunch()
+        if (launched != null) navigation.watchLaunch(launched.projectId)
         // The settings make way for what a code has done. After a mistyped one they stay open.
         if (SimEmittedEvent.CodeWorked in result.emittedEvents) dismissOverlay()
         navigation.flyToNewWorld(result.emittedEvents)
@@ -291,6 +291,7 @@ class OrbitViewModel(
                 gameState = state,
                 launch = null,
                 voyage = null,
+                assembly = null,
                 selectedBody = it.selectedBody.orHome(state),
                 crewLines = emptyList()
             )

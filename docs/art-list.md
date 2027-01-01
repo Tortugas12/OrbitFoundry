@@ -66,17 +66,17 @@ two should be easy to tell apart by their outline.
 
 | Building | Low power, hot | High power, cool |
 |---|---|---|
-| Ore Extractor | `bld_earth_ore_extractor_thermal.png` Glowing red-hot drill | `bld_earth_ore_extractor_electric.png` Slim drill with coils |
-| Alloy Smelter | `bld_earth_alloy_smelter_blast.png` Tall blast furnace | `bld_earth_alloy_smelter_induction.png` Low furnace with a copper coil |
-| Component Fab | `bld_earth_component_fab_press.png` Heavy stamping press | `bld_earth_component_fab_laser.png` Glass hall with laser arms |
-| Hull Shipyard | `bld_earth_hull_shipyard_welding.png` Welding frames and sparks | `bld_earth_hull_shipyard_magnetic.png` Hull floating between magnets |
-| Fuel Refinery | `bld_earth_fuel_refinery_cracking.png` Tall column with a flame | `bld_earth_fuel_refinery_electrolyzer.png` Clear tanks with bubbles |
-| Solar Array | `bld_earth_solar_array_concentrator.png` Mirrors around a bright tower | `bld_earth_solar_array_wide.png` Many flat panels |
-| Radiator Fin | `bld_earth_radiator_fin_bank.png` A row of large fins | `bld_earth_radiator_fin_cryo.png` Frosted tank with cold mist |
-| Launch Pad | `bld_earth_launch_pad_rocket.png` Pad with a service tower | `bld_earth_launch_pad_rail.png` Long upward-curving rail |
+| Ore Extractor | `bld_earth_ore_extractor_thermal.webp` Glowing red-hot drill | `bld_earth_ore_extractor_electric.webp` Slim drill with coils |
+| Alloy Smelter | `bld_earth_alloy_smelter_blast.webp` Tall blast furnace | `bld_earth_alloy_smelter_induction.webp` Low furnace with a copper coil |
+| Component Fab | `bld_earth_component_fab_press.webp` Heavy stamping press | `bld_earth_component_fab_laser.webp` Glass hall with laser arms |
+| Hull Shipyard | `bld_earth_hull_shipyard_welding.webp` Welding frames and sparks | `bld_earth_hull_shipyard_magnetic.webp` Hull floating between magnets |
+| Fuel Refinery | `bld_earth_fuel_refinery_cracking.webp` Tall column with a flame | `bld_earth_fuel_refinery_electrolyzer.webp` Clear tanks with bubbles |
+| Solar Array | `bld_earth_solar_array_concentrator.webp` Mirrors around a bright tower | `bld_earth_solar_array_wide.webp` Many flat panels |
+| Radiator Fin | `bld_earth_radiator_fin_bank.webp` A row of large fins | `bld_earth_radiator_fin_cryo.webp` Frosted tank with cold mist |
+| Launch Pad | `bld_earth_launch_pad_rocket.webp` Pad with a service tower | `bld_earth_launch_pad_rail.webp` Long upward-curving rail |
 
-The common silo has two versions as well: `bld_earth_common_silo_vault.png` (the same silo with thicker, taller tanks) and
-`bld_earth_common_silo_depot.png` (the same silo with robot arms and open racks). The four conveyor openings must stay
+The common silo has two versions as well: `bld_earth_common_silo_vault.webp` (the same silo with thicker, taller tanks) and
+`bld_earth_common_silo_depot.webp` (the same silo with robot arms and open racks). The four conveyor openings must stay
 where they are.
 
 ## 4. The Moon
@@ -84,8 +84,29 @@ where they are.
 The silo, Hull Shipyard, Fuel Refinery, Helium-3 Harvester, Battery Bank, Launch Pad and both sorters are in the game. The
 originals are in `art/moon/`. They also stand on Earth once a building there was raised with Helium-3.
 
+## 5. Mars
+
+Every object of Mars has its real picture. The originals are in `art/mars/`.
+
+## 6. The Belt
+
+Every object of the Belt has its real picture. The originals are in `art/belt/`.
+
+## 7. Europa
+
+Every object of Europa has its real picture. The originals are in `art/europa/`. Jupiter, which stands in its sky and on
+the map, has one too.
+
+## The Dyson Sphere
+
+The six parts and the finished sphere have their real pictures. The originals are in `art/dyson/`.
+
+## 8. New worlds
+
+Every world gets its own designs. No building may be a recolored copy of one on another world, so the pictures in
+`art/shelved/` are not used for new worlds. Every world's Launch Pad is based on its own Hull Shipyard.
+
 ## Shelved
 
-`art/shelved/` holds the pictures for Mars, the Belt and Europa, the older backgrounds, and a few buildings from
-before version 3. They are not part of the app.
-The buildings return with their worlds.
+`art/shelved/` holds older pictures for Mars, the Belt and Europa, the older backgrounds, and a few buildings from before
+version 3. They are not part of the app, and no world uses them any more.

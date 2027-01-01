@@ -142,7 +142,7 @@ internal fun SceneLifeCanvas(
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalOrbitColors.current
-    val art by rememberSceneArt(view.silo.isModern)
+    val art by rememberSceneArt(view.silo.look)
     val journey by rememberJourneyArt()
     val plan = remember(layout, view.connectedPads) { BeltPlan.of(layout, view.connectedPads) }
     val traffic = remember(plan) { BeltTraffic(plan) }

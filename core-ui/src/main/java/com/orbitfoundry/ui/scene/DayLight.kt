@@ -33,8 +33,8 @@ data class DayLight(val hour: Float) : SceneLight {
     override val neighborWorld: BodyId
         get() = BodyId.MOON
 
-    override val hasAir: Boolean
-        get() = true
+    override val sky: SkyColors
+        get() = SkyColors.EARTH
 
     companion object {
         private val DAWN = 5.5f..7.5f

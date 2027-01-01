@@ -53,9 +53,10 @@ object NumberFormatter {
         }
     }
 
+    /** Bonuses can be above 100%. */
     fun formatPercent(fraction: Double): String {
-        val clamped = (fraction.coerceIn(0.0, 1.0) * HUNDRED).roundToLong()
-        return "$clamped%"
+        val percent = (fraction.coerceAtLeast(0.0) * HUNDRED).roundToLong()
+        return "$percent%"
     }
 
     /** Megawatts with one decimal, so that a change on a card and the total in the top bar always add up. */

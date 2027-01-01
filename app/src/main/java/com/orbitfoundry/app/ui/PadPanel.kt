@@ -33,11 +33,13 @@ import com.orbitfoundry.sim.BodyState
 import com.orbitfoundry.sim.BuildingReport
 import com.orbitfoundry.sim.Catalog
 import com.orbitfoundry.sim.CommonSilo
+import com.orbitfoundry.sim.DistrictBudget
 import com.orbitfoundry.sim.DistrictLinks
 import com.orbitfoundry.sim.Districts
 import com.orbitfoundry.sim.Fusion
 import com.orbitfoundry.sim.GameState
 import com.orbitfoundry.sim.GrowthChoice
+import com.orbitfoundry.sim.Ice
 import com.orbitfoundry.sim.Modernization
 import com.orbitfoundry.sim.ModuleType
 import com.orbitfoundry.sim.Nights
@@ -91,13 +93,15 @@ internal fun PadPanel(
         PanelHeader(title, place, OrbitTestTags.PANEL_CLOSE_BTN, exits)
         budget.districts[districtId]?.let {
             val next = shownEffect?.temperature?.get(districtId)?.after
-            DistrictThermometer(it, state.settings.temperatureUnit, next = next)
+            val coldest = Ice.coldLimitNow(body, it.id, state)
+            DistrictThermometer(it, state.settings.temperatureUnit, next = next, coldest = coldest)
         }
         PlanetPower(state, body, budget, next = shownEffect)
         Column(
             modifier = Modifier.weight(1f, fill = false).verticalScroll(scroll),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            RockNote(state, body, pad)
             if (type == null) {
                 BuildMenu(state, body.id, pad.index, suggested) {
                     onAction(SimInputEvent.BuildModule(body.id, pad.index, it))
@@ -166,10 +170,24 @@ private fun BuildingNow(
     BuildingStats(report, effect?.building, state.settings)
 }
 
+/** What slows a building down the most. */
+private enum class Brake { POWER, HEAT, COLD }
+
+private fun brakeOn(
+    district: DistrictBudget?,
+    frost: Double,
+    speed: Double
+): Brake =
+    when {
+        frost < speed -> Brake.COLD
+        (district?.thermalThrottle ?: 1.0) <= speed -> Brake.HEAT
+        else -> Brake.POWER
+    }
+
 @Composable
 private fun speedText(
     speed: Double,
-    isHot: Boolean,
+    brake: Brake,
     waitsFor: WaitReason?
 ): String {
     val percent = NumberFormatter.formatPercent(speed)
@@ -177,12 +195,15 @@ private fun speedText(
         waitsFor == WaitReason.MATERIALS -> stringResource(R.string.speed_no_materials)
         waitsFor == WaitReason.SPACE -> stringResource(R.string.speed_no_space)
         speed >= 1.0 -> stringResource(R.string.speed_full)
-        isHot -> stringResource(R.string.speed_hot, percent)
-        else -> stringResource(R.string.speed_low_power, percent)
+        else ->
+            when (brake) {
+                Brake.HEAT -> stringResource(R.string.speed_hot, percent)
+                Brake.COLD -> stringResource(R.string.speed_frozen, percent)
+                Brake.POWER -> stringResource(R.string.speed_low_power, percent)
+            }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun WorkSummary(
     body: BodyState,
@@ -193,17 +214,31 @@ private fun WorkSummary(
 ) {
     val tokens = LocalOrbitColors.current
     val district = Districts.districtOf(body.id, pad.index)
-    val speed = district?.let { budget.throttleFor(it) } ?: 1.0
-    val isHot = district != null && (budget.districts[district]?.thermalThrottle ?: 1.0) <= speed
+    val around = budget.districts[district]
+    val running = district?.let { budget.throttleFor(it) } ?: 1.0
+    val frost = Ice.workFactor(type, around)
+    val speed = running * frost
     val makesThings = !pad.isRefitting && Catalog.moduleDef(type).outputsPerSec.isNotEmpty()
     if (pad.isRefitting) RefitNote(pad.refitSec)
     if (makesThings) {
         Text(
-            text = speedText(speed, isHot, report?.waitsFor),
+            text = speedText(speed, brakeOn(around, frost, running), report?.waitsFor),
             style = MaterialTheme.typography.bodyMedium,
             color = if (speed >= 1.0 && report?.waitsFor == null) tokens.onSurface else tokens.warningAmber
         )
     }
+    LinkTags(body, pad, usesThings = makesThings && Catalog.moduleDef(type).inputsPerSec.isNotEmpty())
+}
+
+/** What the place and the neighbors do for a building. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LinkTags(
+    body: BodyState,
+    pad: Pad,
+    usesThings: Boolean
+) {
+    val tokens = LocalOrbitColors.current
     val suppliers = DistrictLinks.linksFor(body, pad.index).mapNotNull { body.pads[it.supplierIndex].activeType }
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -215,6 +250,21 @@ private fun WorkSummary(
             val name = stringResource(moduleNameRes(supplier))
             val bonus = NumberFormatter.formatPercent(fed)
             Tag(stringResource(R.string.tag_fed_by, name, bonus), tokens.primaryAccent)
+        }
+        val helped = DistrictLinks.helpBonus(body, pad.index)
+        if (helped > 0.0) {
+            Tag(stringResource(R.string.tag_robots, NumberFormatter.formatPercent(helped)), tokens.primaryAccent)
+        }
+        val spared = 1.0 - DistrictLinks.powerMultiplier(body, pad.index)
+        if (spared > 0.0 && pad.activeType?.let { Catalog.moduleDef(it).powerDemand > 0.0 } == true) {
+            Tag(
+                stringResource(R.string.tag_superconductor, NumberFormatter.formatPercent(spared)),
+                tokens.primaryAccent
+            )
+        }
+        val saved = 1.0 - DistrictLinks.inputMultiplier(body, pad.index)
+        if (saved > 0.0 && usesThings) {
+            Tag(stringResource(R.string.tag_reclaimer, NumberFormatter.formatPercent(saved)), tokens.primaryAccent)
         }
     }
 }
@@ -265,7 +315,12 @@ private fun UpgradeSection(
                     null -> null
                 }
             )
-        HeliumNote(state, action, isModern = Modernization.isModern(pad, body.id))
+        NewLookNote(
+            state,
+            action,
+            look = Modernization.lookOf(pad, body.id),
+            source = Modernization.sourceFor(pad.level + 1, body.id)
+        )
         for (note in notes) {
             Text(text = note, style = MaterialTheme.typography.labelSmall, color = tokens.onSurfaceMuted)
         }

@@ -22,4 +22,11 @@ class NumberFormatterTest {
         assertEquals("0", NumberFormatter.format(Double.NaN, NumberFormatMode.SHORT_SUFFIX))
         assertEquals("∞", NumberFormatter.format(Double.POSITIVE_INFINITY, NumberFormatMode.SHORT_SUFFIX))
     }
+
+    @Test
+    fun `a percentage may be above a hundred but never below zero`() {
+        assertEquals("140%", NumberFormatter.formatPercent(1.4))
+        assertEquals("25%", NumberFormatter.formatPercent(0.25))
+        assertEquals("0%", NumberFormatter.formatPercent(-0.2))
+    }
 }

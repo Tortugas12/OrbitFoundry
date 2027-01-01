@@ -4,10 +4,16 @@ package com.orbitfoundry.sim
 sealed interface Problem {
     data object LowPower : Problem
 
-    /** The dark slows the planet down, although it has enough power by day. */
+    /** The dark or a storm slows the planet down, although it has enough power the rest of the time. */
     data object DarkNight : Problem
 
     data class Overheating(val district: DistrictId) : Problem
+
+    /** Too cold for the drills in this district. */
+    data class Freezing(val district: DistrictId) : Problem
+
+    /** The rock under this miner is nearly empty while there is a new one nobody digs in. */
+    data class EmptyRock(val padIndex: Int, val miner: ModuleType) : Problem
 
     data class MissingInput(val consumer: ModuleType, val resource: ResourceType) : Problem
 
@@ -55,8 +61,10 @@ object BottleneckAdvisor {
         return when {
             budget.powerRatio < 1.0 && budget.powerRatio <= (hottest?.thermalRatio ?: 1.0) -> Problem.LowPower
             hottest != null -> Problem.Overheating(hottest.id)
-            Nights.isDark(body, state) && Nights.slowsDown(body, calm) -> Problem.DarkNight
-            else -> missingInput(body, calm) ?: storageTooSmall(body, calm)
+            Nights.isHardTime(body, state) && Nights.slowsDown(body, calm) -> Problem.DarkNight
+            else ->
+                Ice.problemOf(body, budget) ?: Deposits.problemOf(body)
+                    ?: missingInput(body, calm) ?: StoragePlanner.problemOf(body, calm)
         }
     }
 
@@ -110,11 +118,13 @@ object BottleneckAdvisor {
                 // In a hot district more panels only make more heat, so cooling them is what gives more power.
                 val hot = ThrottleCalculator.computeBodyBudget(body, state).hotDistricts
                 addOrRaise(body, ModuleType.SOLAR_ARRAY, body.freePads(), swaps = true) +
+                    addOrRaise(body, ModuleType.WIND_TURBINE, body.freePads(), swaps = false) +
                     Fusion.waysToGrow(body, state) +
                     hot.flatMap { candidates(body, state, Problem.Overheating(it)) }
             }
             Problem.DarkNight ->
                 addOrRaise(body, ModuleType.BATTERY_BANK, body.freePads(), swaps = false) +
+                    addOrRaise(body, ModuleType.WIND_TURBINE, body.freePads(), swaps = false) +
                     addOrRaise(body, ModuleType.SOLAR_ARRAY, body.freePads(), swaps = false) +
                     Fusion.waysToGrow(body, state)
             is Problem.Overheating -> {
@@ -122,8 +132,11 @@ object BottleneckAdvisor {
                 val cooler = addOrRaise(body, ModuleType.RADIATOR_FIN, body.pads.filter { it.index in here }, true)
                 cooler + movesOut(body, here)
             }
+            is Problem.Freezing -> Ice.waysToWarm(body, state, problem.district)
             is Problem.MissingInput ->
                 Catalog.producerOf(problem.resource)?.let { addOrRaise(body, it, body.freePads(), false) }.orEmpty()
+            is Problem.EmptyRock ->
+                Deposits.freshPads(body).map { SimInputEvent.MoveModule(body.id, problem.padIndex, it.index) }
             is Problem.NoSpace -> {
                 val fairShare = CommonSilo.capacity(body.silo) / body.silo.shares.size
                 roomier(body, state, problem.resource, fairShare)
@@ -176,23 +189,30 @@ object BottleneckAdvisor {
     ): Double {
         return when (problem) {
             Problem.LowPower -> lift(effect.power, effect.heat.values)
-            Problem.DarkNight ->
-                effect.night?.let { night ->
-                    val speed = lift(Change(night.before.speed, night.after.speed), effect.heat.values + effect.power)
-                    // Batteries and spare power by day only help together, so half of the answer counts a little.
-                    val groundwork = night.after.groundwork - night.before.groundwork
-                    if (speed < 0.0) speed else speed + groundwork * GROUNDWORK_WORTH
-                } ?: 0.0
+            Problem.DarkNight -> nightLift(effect)
             is Problem.Overheating -> {
                 val others = effect.heat.filterKeys { it != problem.district }.values
                 lift(effect.heat[problem.district], others + listOfNotNull(effect.power))
             }
+            is Problem.Freezing -> {
+                val others = effect.drills.filterKeys { it != problem.district }.values
+                lift(effect.drills[problem.district], others + effect.heat.values + effect.power)
+            }
             is Problem.MissingInput -> effect.rates[problem.resource] ?: 0.0
+            is Problem.EmptyRock -> Deposits.gainOf(effect, problem.miner)
             // A bigger silo gives a resource without any space nothing yet, but then others can spare some. It only
             // comes up when they can't now, so it counts for less than the smallest split worth making.
             is Problem.NoSpace -> (effect.space[problem.resource] ?: 0.0) + effect.storage * LATER_SPACE
             is Problem.StorageTooSmall -> effect.space[problem.resource] ?: 0.0
         }
+    }
+
+    private fun nightLift(effect: ActionEffect): Double {
+        val night = effect.night ?: return 0.0
+        val speed = lift(Change(night.before.speed, night.after.speed), effect.heat.values + effect.power)
+        // Batteries and spare power by day only help together, so half of the answer counts a little.
+        val groundwork = night.after.groundwork - night.before.groundwork
+        return if (speed < 0.0) speed else speed + groundwork * GROUNDWORK_WORTH
     }
 
     /**
@@ -245,12 +265,4 @@ object BottleneckAdvisor {
             .firstOrNull { it !in passedOn && CommonSilo.spaceFor(body.silo, it) <= 0.0 }
             ?.let { Problem.NoSpace(it) }
     }
-
-    private fun storageTooSmall(
-        body: BodyState,
-        state: GameState
-    ): Problem.StorageTooSmall? =
-        StoragePlanner.needs(body, state).entries
-            .firstOrNull { (resource, needed) -> needed > CommonSilo.spaceFor(body.silo, resource) }
-            ?.let { Problem.StorageTooSmall(it.key, it.value) }
 }

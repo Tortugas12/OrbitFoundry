@@ -54,18 +54,26 @@ internal fun temperatureChangeText(
         TemperatureUnit.CELSIUS -> stringResource(R.string.temperature_change_celsius, degrees)
     }
 
-/** The large thermometer of a district. [next] is where the action on offer would take it. */
+/** The large thermometer of a district. [next] is where the action on offer would take it, [coldest] where drills freeze. */
 @Composable
 internal fun DistrictThermometer(
     budget: DistrictBudget,
     unit: TemperatureUnit,
     modifier: Modifier = Modifier,
-    next: Double? = null
+    next: Double? = null,
+    coldest: Double? = null
 ) {
     val tokens = LocalOrbitColors.current
     val bodyId = budget.id.bodyId
     val now = temperatureText(budget.temperature, unit)
-    val target = stringResource(R.string.temperature_target, temperatureText(Temperature.zoneTop(bodyId), unit))
+    val hottest = temperatureText(Temperature.zoneTop(bodyId), unit)
+    val target =
+        if (coldest == null) {
+            stringResource(R.string.temperature_target, hottest)
+        } else {
+            stringResource(R.string.temperature_target_range, temperatureText(coldest, unit), hottest)
+        }
+    val isFrozen = coldest != null && budget.isCold
     val name = stringResource(districtNameRes(budget.id))
     val description = stringResource(R.string.temperature_description, name, now, target)
     val nextText = next?.let { temperatureText(it, unit) }?.takeIf { it != now }
@@ -83,10 +91,16 @@ internal fun DistrictThermometer(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (budget.isHot) StatusBadgeDot(StatusHealth.HEAT_SOFT_THROTTLED, name)
+            if (isFrozen) StatusBadgeDot(StatusHealth.FROZEN, name)
             Text(
                 text = now,
                 style = MaterialTheme.typography.titleMedium,
-                color = if (budget.isHot) tokens.heatAlert else tokens.onSurface
+                color =
+                    when {
+                        budget.isHot -> tokens.heatAlert
+                        isFrozen -> tokens.primaryAccent
+                        else -> tokens.onSurface
+                    }
             )
             if (nextText != null) {
                 Text(
@@ -98,6 +112,6 @@ internal fun DistrictThermometer(
             Spacer(modifier = Modifier.weight(1f))
             Text(text = target, style = MaterialTheme.typography.labelMedium, color = tokens.onSurfaceMuted)
         }
-        Thermometer(ThermometerReading.of(bodyId, budget.temperature, next.takeIf { nextText != null }))
+        Thermometer(ThermometerReading.of(bodyId, budget.temperature, next.takeIf { nextText != null }, coldest))
     }
 }

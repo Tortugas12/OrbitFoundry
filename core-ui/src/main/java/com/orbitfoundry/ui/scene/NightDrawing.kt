@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.withSaveLayer
 import androidx.compose.ui.text.drawText
+import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.ui.theme.DeepSpaceIndigoTokens
 import com.orbitfoundry.ui.theme.OrbitColorTokens
 
@@ -46,10 +47,14 @@ fun SceneView.lightOn(pad: Int): Color {
 
 internal fun SceneView.lightOnSilo(): Color = light.withLamps(silo)
 
+private val coldLooks = setOf(BodyId.MOON, BodyId.BELT, BodyId.EUROPA)
+
+private fun lampOf(building: BuildingView): Color = if (building.look in coldLooks) coldLight else warmLight
+
 private fun SceneLight.withLamps(building: BuildingView): Color {
     if (building.isRefitting) return tint
     val power = IDLE_LAMP + (LAMP_POWER - IDLE_LAMP) * building.activity.coerceIn(0f, 1f)
-    return lerp(tint, if (building.isModern) coldLight else warmLight, power * night)
+    return lerp(tint, lampOf(building), power * night)
 }
 
 /** Dims everything that [draw] draws, and nothing behind it. */
@@ -58,7 +63,7 @@ internal fun DrawScope.inLight(
     light: SceneLight,
     draw: DrawScope.() -> Unit
 ) {
-    if (light.brightness >= 1f) {
+    if (light.brightness >= 1f && light.haze <= 0f) {
         draw()
         return
     }
@@ -71,7 +76,7 @@ internal fun marksOnGround(
     light: SceneLight,
     tokens: OrbitColorTokens
 ): OrbitColorTokens =
-    if (tokens.isDark || light.night < DARK_ENOUGH) {
+    if (tokens.isDark || (light.night < DARK_ENOUGH && !light.isInSpace)) {
         tokens
     } else {
         tokens.copy(
@@ -95,11 +100,11 @@ internal fun DrawScope.drawLightOnGround(
     val reach = layout.padRadius * POOL_REACH
     view.buildings.forEachIndexed { pad, building ->
         if (building != null && !building.isRefitting && pad in view.shadyPads) {
-            drawPool(layout.padCenters[pad], reach, if (building.isModern) coldLight else warmLight, night)
+            drawPool(layout.padCenters[pad], reach, lampOf(building), night)
         }
     }
     val silo = layout.silo
-    drawPool(silo.center, silo.width * SILO_REACH, if (view.silo.isModern) coldLight else warmLight, night)
+    drawPool(silo.center, silo.width * SILO_REACH, lampOf(view.silo), night)
 }
 
 private fun DrawScope.drawPool(

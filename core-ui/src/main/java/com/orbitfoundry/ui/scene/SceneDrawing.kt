@@ -50,8 +50,8 @@ data class BuildingView(
     /** Waits for the player to pick a version or a specialty. */
     val hasOpenChoice: Boolean = false,
     val isRefitting: Boolean = false,
-    /** Raised with Helium-3, or built away from Earth. It looks the part. */
-    val isModern: Boolean = false
+    /** The world it looks like. Material from a newer world changes that. */
+    val look: BodyId = BodyId.EARTH
 )
 
 data class DistrictView(
@@ -91,8 +91,10 @@ data class SceneView(
     val dateText: String? = null,
     /** Cargo ships close enough to be seen. */
     val ships: List<ShipView> = emptyList(),
-    /** The lander that the crew came with stays where it touched down. */
-    val hasLander: Boolean = false,
+    /** What the crew came with stays where it touched down. */
+    val camp: Camp? = null,
+    /** By pad. Only the Belt has them. */
+    val rocks: Map<Int, RockView> = emptyMap(),
     /** Off while the scene is only something to look at. */
     val showsMarks: Boolean = true
 ) {
@@ -144,6 +146,10 @@ private const val HALO_LINE = 6f
 private const val HALO_ALPHA = 0.5f
 private const val REFIT_ALPHA = 0.45f
 private const val BRIGHTEST = 0.65f
+private const val EMPTY_PAD_DIM = 0.42f
+
+/** The rock on the pad has to stay visible. */
+private const val ROCK_PAD_DIM = 0.12f
 
 /** In shares of the silo's picture: where its ring starts, and how far the ring and the badge reach. */
 private const val SILO_FOOT = 0.50f
@@ -180,11 +186,13 @@ fun DrawScope.drawSceneLife(
 ) {
     val tokens = tools.tokens
     val journey = tools.journey
+    if (view.light.isInSpace && journey != null) drawPassingRocks(layout, journey, motion.clock.seconds)
     if (motion.launch != null && journey != null) drawLaunch(journey, motion.launch, layout, motion.clock.seconds)
-    if (view.hasLander && journey != null) drawCamp(journey, layout.site, view.light.tint)
+    if (view.camp != null && journey != null) drawCamp(journey, view.camp, layout.site, view.light.tint)
     drawFactory(layout, view, motion, tools)
     drawCargoShips(layout, view.world, tools, motion.clock.seconds)
     drawBuildersAtWork(layout, motion.growth, tools.art)
+    if (view.light.haze > 0f) drawStorm(layout, view.light, motion.clock.seconds)
     if (!view.showsMarks) return
     // Last and in full light, so that they can always be read.
     drawMarks(layout, view, motion, tools)
@@ -220,7 +228,9 @@ private fun DrawScope.drawGround(
 ) {
     val tokens = marksOnGround(view.light, tools.tokens)
     val journey = tools.journey
-    if (motion.launch == null && view.site != null && journey != null) drawSite(journey, view.site, layout, tokens)
+    if (motion.launch == null && view.site != null && journey != null) {
+        drawSite(journey, view.site, layout, tokens, motion.clock.seconds)
+    }
     for (plot in layout.plots) {
         drawDistrictFrame(plot, view.districts.first { it.id == plot.id }, view.selectedDistrict == plot.id, tokens)
     }
@@ -240,6 +250,7 @@ private fun DrawScope.drawMarks(
             val center = layout.padCenters[pad]
             drawLevelPlate(center + Offset(0f, radius * SceneGeometry.DROP), building, tools.text, tools.tokens)
             drawVersionBadge(center, radius, building, seconds, tools.tokens)
+            view.rocks[pad]?.takeIf { it.isDug }?.let { drawRockGauge(it, center, radius, tools.tokens) }
         }
     }
     val area = layout.silo
@@ -399,7 +410,7 @@ private fun DrawScope.drawSignGauge(
     reading: ThermometerReading,
     tokens: OrbitColorTokens
 ) {
-    drawThermalBar(bar, reading.zoneEnd, tokens)
+    drawThermalBar(bar, reading.zone, tokens)
     val x = bar.left + bar.width * reading.now
     val over = 2.5f
     val needle = 2.6f
@@ -421,8 +432,18 @@ private fun DrawScope.drawPad(
     val radius = layout.padRadius
     val building = view.buildings.getOrNull(index)
     val selected = view.selectedPad == index
+    val rock = view.rocks[index]
     if (building == null) {
-        drawEmptyPad(center, radius, selected || view.isMoving, motion.clock.seconds, tokens)
+        if (rock != null) tools.journey?.let { drawRockOnPad(it, rock, center, radius, motion.clock.seconds) }
+        val dim = if (rock == null) EMPTY_PAD_DIM else ROCK_PAD_DIM
+        drawEmptyPad(
+            center,
+            radius,
+            selected || view.isMoving,
+            motion.clock.seconds,
+            tokens.surface.copy(alpha = dim),
+            tokens
+        )
         return
     }
     val base = Size(radius * 1.9f, radius * 0.95f)
@@ -440,8 +461,9 @@ private fun DrawScope.drawPad(
     drawSprite(building.sprite, frame, growing.flash(), building.strength, view.lightOn(index))
     if (motion.clock.isMoving) {
         val moment = WorkMoment(index, motion.clock)
-        if (building.isModern) drawMoonWork(building, moment, frame) else drawWork(building, moment, frame)
+        if (building.look == BodyId.EARTH) drawWork(building, moment, frame) else drawLitWork(building, moment, frame)
     }
+    if (rock?.isDug == true) tools.journey?.let { drawRockBesideMiner(it, rock, center, radius) }
     if (burst > 0f && burst < 1f) drawSparks(center, radius, burst, tokens)
 }
 
@@ -450,13 +472,13 @@ private fun DrawScope.drawEmptyPad(
     radius: Float,
     lit: Boolean,
     seconds: Float,
+    fill: Color,
     tokens: OrbitColorTokens
 ) {
     val slab = Size(radius * 1.6f, radius * 0.95f)
     val topLeft = center - Offset(slab.width / 2f, slab.height / 2f - radius * 0.1f)
     val pulsesPerSec = 0.33f
     val pulse = 0.65f + 0.35f * sin(seconds * FULL_TURN * pulsesPerSec)
-    val fill = tokens.surface.copy(alpha = 0.42f)
     val rim = if (lit) tokens.primaryAccent.copy(alpha = pulse) else tokens.onSurface.copy(alpha = 0.6f)
     val middle = topLeft + Offset(slab.width / 2f, slab.height / 2f)
     val arm = radius * 0.2f

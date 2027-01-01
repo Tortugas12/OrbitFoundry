@@ -21,7 +21,13 @@ data class BuildingReport(
     /** For a battery, the energy it can hold. */
     val storage: Double = 0.0,
     /** For a Launch Pad, what one ship carries. */
-    val cargo: Double = 0.0
+    val cargo: Double = 0.0,
+    /** For a Robot Hub, how much more the factories in reach make. */
+    val help: Double = 0.0,
+    /** For a Reclaimer, how much less the factories in reach need. */
+    val saves: Double = 0.0,
+    /** For a Superconductor, how much less power the buildings in reach need. */
+    val savesPower: Double = 0.0
 ) {
     companion object {
         private const val NEARLY = 0.99
@@ -40,11 +46,15 @@ data class BuildingReport(
             if (district == null || load == null || def == null) return null
             val budget = ThrottleCalculator.computeBodyBudget(body, state)
             val work = BodyProductionStep.workloads(body, state).firstOrNull { it.padIndex == padIndex }
-            val scale = Catalog.levelScale(pad.level) * Overdrive.outputFactor(state, district)
+            val scale =
+                Catalog.outputScale(pad.level, bodyId) * Overdrive.outputFactor(state, district) *
+                    Weather.workFactor(pad.activeType, body, state) *
+                    Deposits.workFactor(pad.activeType, body, padIndex)
             val boost = DistrictLinks.outputMultiplier(body, padIndex)
             val possible = def.outputsPerSec.mapValues { (_, rate) -> rate * scale * boost }
             val made = possible.mapValues { (resource, _) -> work?.made?.get(resource) ?: 0.0 }
-            val allowed = budget.throttleFor(district) * NEARLY
+            val cold = Ice.workFactor(pad.activeType, budget.districts[district])
+            val allowed = budget.throttleFor(district) * cold * NEARLY
             val isWaiting = possible.any { (resource, rate) -> made.getValue(resource) < rate * allowed }
             val isFull = made.keys.any { body.stock(it) >= CommonSilo.spaceFor(body.silo, it) * NEARLY }
             return BuildingReport(
@@ -62,7 +72,10 @@ data class BuildingReport(
                         else -> WaitReason.MATERIALS
                     },
                 storage = load.storage,
-                cargo = Shipping.cargoOf(body, pad)
+                cargo = Shipping.cargoOf(body, pad),
+                help = DistrictLinks.helpOf(body, pad),
+                saves = DistrictLinks.savingOf(body, pad),
+                savesPower = DistrictLinks.powerSavingOf(body, pad)
             )
         }
 
@@ -72,7 +85,7 @@ data class BuildingReport(
             load: PadLoad
         ): Change {
             if (district == null) return Change(0.0, 0.0)
-            val without = Temperature.of(bodyId, district.heat - load.heat, district.cooling - load.cooling)
+            val without = Temperature.of(bodyId, district.heat - load.heat, district.cooling - load.cooling - load.ice)
             return Change(without, district.temperature)
         }
     }

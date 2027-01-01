@@ -14,8 +14,10 @@ data class SiloState(
     val refitSec: Double = 0.0,
     /** Which part of the space each resource has. What is not in here has not been unlocked yet. */
     val shares: Map<ResourceType, Double> = emptyMap(),
-    /** Has been raised with Helium-3, see [Modernization]. */
-    val isModern: Boolean = false
+    /** Has been raised with Helium-3. Only in saves from before Mars, now there is [look]. */
+    val isModern: Boolean = false,
+    /** The world whose material it was last raised with, see [Modernization]. */
+    val look: BodyId? = null
 ) {
     val isRefitting: Boolean
         get() = refitSec > 0.0

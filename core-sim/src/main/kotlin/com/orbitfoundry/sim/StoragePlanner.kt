@@ -64,6 +64,17 @@ object StoragePlanner {
             .fold(ready) { current, resource -> welcome(current, state, resource) }
     }
 
+    /**
+     * Young worlds don't make everything their next upgrades take. Those goods get a place in time, because ships only
+     * bring what has one.
+     */
+    fun prepareUpgrades(state: GameState): GameState =
+        state.bodies.values.filter { it.unlocked && it.id != BodyId.EARTH }.fold(state) { current, body ->
+            val next = body.pads.maxOf { it.level } + 1
+            val new = Catalog.laterGoodsFor(next).filter { it !in body.silo.shares }
+            if (new.isEmpty()) current else current.withBody(withRoomFor(body, current, new))
+        }
+
     private fun welcome(
         body: BodyState,
         state: GameState,
@@ -106,4 +117,13 @@ object StoragePlanner {
             }
         return SiloInputEvent.AssignSpace(body.id, shares)
     }
+
+    /** What takes more space than there is for it. */
+    internal fun problemOf(
+        body: BodyState,
+        state: GameState
+    ): Problem.StorageTooSmall? =
+        needs(body, state).entries
+            .firstOrNull { (resource, needed) -> needed > CommonSilo.spaceFor(body.silo, resource) }
+            ?.let { Problem.StorageTooSmall(it.key, it.value) }
 }

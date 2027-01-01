@@ -46,6 +46,10 @@ object OrbitTestTags {
     const val CLOUD_CONFLICT_DIALOG = "cloud_conflict_dialog"
     const val SAVE_NOTICE_CARD = "save_notice_card"
     const val PROJECT_SITE = "project_site"
+    const val SKY_CARD = "sky_card"
+
+    fun skyTarget(name: String): String = "sky_$name"
+
     const val RESEARCH_SCREEN = "research_screen"
     const val SOLAR_SYSTEM_SCREEN = "solar_system_screen"
     const val CREW_MESSAGE = "crew_message"
@@ -57,11 +61,17 @@ object OrbitTestTags {
     const val SHIPPING_PANEL = "shipping_panel"
     const val CONVERT_BTN = "convert_btn"
     const val VOYAGE = "voyage"
+    const val SPHERE_FILM = "sphere_film"
+    const val TO_BE_CONTINUED = "to_be_continued"
+    const val FINALE_BTN = "finale_btn"
     const val CODE_FIELD = "code_field"
     const val CODE_BTN = "code_btn"
     const val VOYAGE_SKIP_BTN = "voyage_skip_btn"
     const val ARRIVAL_BTN = "arrival_btn"
     const val DISTRICT_OVERDRIVE_BTN = "district_overdrive_btn"
+
+    const val ROCK_NOTE = "rock_note"
+    const val WORLD_SWITCH = "world_switch"
 
     fun tab(entry: TabEntry): String = "tab_${entry.world?.name ?: entry.tab.name}"
 

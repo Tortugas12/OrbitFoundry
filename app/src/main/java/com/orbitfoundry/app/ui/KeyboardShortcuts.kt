@@ -18,7 +18,7 @@ internal fun handleGameShortcut(
     val state = viewModel.uiState.value
     val isNew = event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0
     // A trip has keys of its own.
-    if (!isNew || state.voyage != null) return false
+    if (!isNew || state.isFilm) return false
     val overlayOpen = state.activeOverlay != ActiveOverlay.NONE
     val canCatch = state.gameState.supply.flight != null && state.selectedBody == BodyId.EARTH && !overlayOpen
     return when {

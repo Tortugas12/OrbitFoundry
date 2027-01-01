@@ -127,6 +127,11 @@ private fun SiloUpgrade(
             tag = OrbitTestTags.UPGRADE_BTN,
             onClick = { onAction(action) }
         )
-        HeliumNote(state, action, isModern = Modernization.isModern(body))
+        NewLookNote(
+            state,
+            action,
+            look = Modernization.lookOf(body),
+            source = Modernization.sourceFor(body.silo.level + 1, body.id)
+        )
     }
 }

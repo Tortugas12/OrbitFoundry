@@ -26,7 +26,7 @@ class VoyageFilm(val isFirst: Boolean) {
         if (isFirst) {
             listOf(VoyageStage.LIFTOFF to 7.5f, VoyageStage.SPACE to 6.5f, VoyageStage.LANDING to 7.5f)
         } else {
-            listOf(VoyageStage.LIFTOFF to 2.8f, VoyageStage.SPACE to 1.6f, VoyageStage.LANDING to 2.8f)
+            listOf(VoyageStage.LIFTOFF to 2.5f, VoyageStage.SPACE to 3f, VoyageStage.LANDING to 2.5f)
         }
 
     val seconds: Float = lengths.map { it.second }.sum()
@@ -50,12 +50,12 @@ class VoyageFilm(val isFirst: Boolean) {
         return left.toInt() + 1
     }
 
-    /** How dark it is between two shots, from 0 to 1. */
+    /** How dark it is at the start and the end of a shot, from 0 to 1. */
     fun fade(moment: VoyageMoment): Float {
-        if (moment.stage == VoyageStage.ARRIVED) return 0f
-        val fadesIn = moment.stage != VoyageStage.LIFTOFF
-        val fadesOut = moment.stage != VoyageStage.LANDING
-        val start = if (fadesIn) 1f - moment.progress / FADE else 0f
+        if (moment.stage == VoyageStage.ARRIVED) return if (isFirst) 0f else 1f
+        // The world that is left comes out of the dark as well, and so does the factory after the landing.
+        val fadesOut = moment.stage != VoyageStage.LANDING || !isFirst
+        val start = 1f - moment.progress / FADE
         val end = if (fadesOut) 1f - (1f - moment.progress) / FADE else 0f
         return maxOf(start, end).coerceIn(0f, 1f)
     }

@@ -150,6 +150,23 @@ class JourneyScreensTest {
         }
 
     @Test
+    fun aPartOfTheSphereFliesInItsOwnFilm() =
+        runTest {
+            val start = SimulationEngine.createInitialState()
+            val ready = SimulationEngine.step(start, 0.0, listOf(SimInputEvent.EnterCode("SPHERE"))).state
+            val vm = game(ready)
+            vm.navigation.selectTab(GameTab.RESEARCH)
+            vm.dispatch(SimInputEvent.LaunchProject(ProjectId.DYSON_CORE))
+            assertEquals(ProjectId.DYSON_CORE, vm.uiState.value.assembly)
+            assertNull("no launch on the horizon", vm.uiState.value.launch)
+            vm.navigation.travelTo(BodyId.MARS)
+            assertNull("nobody leaves during the film", vm.uiState.value.voyage)
+            vm.navigation.finishAssembly()
+            assertFalse(vm.uiState.value.isFilm)
+            assertEquals(GameTab.FACTORY, vm.uiState.value.tab)
+        }
+
+    @Test
     fun tabsAppearWhenThereIsSomethingInThem() {
         val start = SimulationEngine.createInitialState()
         assertEquals(listOf(GameTab.FACTORY), GameTab.available(start))

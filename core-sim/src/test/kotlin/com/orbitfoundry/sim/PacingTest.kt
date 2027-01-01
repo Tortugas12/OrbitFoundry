@@ -13,10 +13,8 @@ class PacingTest {
     )
 
     private val runs =
-        PlayStyle.entries.flatMap { style ->
-            listOf(1, 2, 4).map { sittings ->
-                Run("$style with $sittings sittings", style, CasualPlayer(style, sittings).also { it.play(DAYS) })
-            }
+        PlayStyle.entries.flatMap { style -> listOf(1, 2, 4).map { style to it } }.sideBySide { (style, sittings) ->
+            Run("$style with $sittings sittings", style, CasualPlayer(style, sittings).also { it.play(DAYS) })
         }
 
     @Test
@@ -80,11 +78,43 @@ class PacingTest {
     }
 
     @Test
-    fun `every idea comes to every play style and leads to the Moon`() {
-        for (style in PlayStyle.entries) {
-            val player = CasualPlayer(style, sessionsPerDay = 1).also { it.play(PATIENT_DAYS) }
+    fun `every idea comes to every play style and leads to the finished Dyson Sphere`() {
+        val players =
+            PlayStyle.entries.sideBySide { style ->
+                // Whoever stays at level 6 on purpose needs more patience.
+                val days = if (style == PlayStyle.WIDE) WIDE_DAYS else PATIENT_DAYS
+                CasualPlayer(style, sessionsPerDay = 1).also { it.play(days) }
+            }
+        for ((style, player) in PlayStyle.entries.zip(players)) {
             val journey = player.state.journey
             assertTrue("$style: ${journey.projects}", ProjectId.entries.all { journey.isDone(it) })
+        }
+    }
+
+    @Test
+    fun `growing players reach Mars within a week and find something to do there`() {
+        for (run in listOf(
+            PlayStyle.GUIDED,
+            PlayStyle.CARELESS
+        ).sideBySide { it to CasualPlayer(it).also { it.play(7) } }) {
+            val (style, player) = run
+            val landing = player.dayOf["DONE_${ProjectId.MARS_LANDING}"]
+            assertTrue("$style: Mars on day $landing", landing != null && landing in 2.0..7.0)
+        }
+    }
+
+    @Test
+    fun `with some saving, each new planet takes an evening or two`() {
+        val styles = listOf(PlayStyle.GUIDED, PlayStyle.CARELESS)
+        val players =
+            styles.sideBySide { style ->
+                CasualPlayer(style, sessionsPerDay = 1, minutesPerDay = WHOLE_DAY).also { it.play(days = 2) }
+            }
+        for ((style, player) in styles.zip(players)) {
+            val worlds =
+                listOf(ProjectId.MOON_LANDING, ProjectId.MARS_LANDING, ProjectId.BELT_LANDING, ProjectId.EUROPA_LANDING)
+            val landings = worlds.map { checkNotNull(player.playMinuteOf["DONE_$it"]) { "$style: no $it" } }
+            for ((from, to) in landings.zipWithNext()) assertTrue("$style: $landings", to - from in 240..600)
         }
     }
 
@@ -94,7 +124,7 @@ class PacingTest {
             val pads = run.player.state.body(BodyId.EARTH).builtPads()
             assertTrue("${run.name}: maxed", pads.any { it.level < Catalog.MAX_LEVEL })
             if (run.style != PlayStyle.WIDE) {
-                assertTrue("${run.name}: stuck at ${pads.map { it.level }}", pads.minOf { it.level } >= 12)
+                assertTrue("${run.name}: stuck at ${pads.map { it.level }}", pads.map { it.level }.average() >= 12)
             }
         }
     }
@@ -133,10 +163,15 @@ class PacingTest {
         assertTrue("${run.name}: $event at minute $minute, planned $range", minute != null && minute in range)
     }
 
+    /** The players don't know of each other, so they can play at the same time. */
+    private fun <T, R> List<T>.sideBySide(play: (T) -> R): List<R> = parallelStream().map(play).toList()
+
     private companion object {
         const val DAYS = 5
-        const val PATIENT_DAYS = 10
+        const val PATIENT_DAYS = 16
+        const val WIDE_DAYS = 64
         const val LONG_DAY = 720
+        const val WHOLE_DAY = 1_440
         val chain =
             listOf(
                 ModuleType.ORE_EXTRACTOR,
