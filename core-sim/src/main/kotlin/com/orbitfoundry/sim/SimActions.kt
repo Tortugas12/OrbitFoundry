@@ -17,9 +17,18 @@ sealed interface SimInputEvent {
     /** Turns a solar panel into a Fusion Reactor. It keeps its level and its choices. */
     data class ConvertToFusion(val bodyId: BodyId, val padIndex: Int) : SimInputEvent
 
-    data class SendFirst(val cargo: CargoKey) : SimInputEvent
+    data class ConfigureShipment(
+        val bodyId: BodyId,
+        val padIndex: Int,
+        val target: BodyId,
+        val manifest: Map<ResourceType, Double>
+    ) : SimInputEvent
 
-    data class PauseCargo(val cargo: CargoKey, val isPaused: Boolean) : SimInputEvent
+    data class ClearShipment(val bodyId: BodyId, val padIndex: Int) : SimInputEvent
+
+    data class PauseShipment(val bodyId: BodyId, val padIndex: Int, val isPaused: Boolean) : SimInputEvent
+
+    data class LaunchShipmentNow(val bodyId: BodyId, val padIndex: Int) : SimInputEvent
 
     data class TriggerOverdrive(val districtId: DistrictId) : SimInputEvent
 

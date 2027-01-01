@@ -108,33 +108,61 @@ class MarsTest {
 
     @Test
     fun `ships wait out a storm on the ground and in orbit, and nothing is lost`() {
-        val flying = ShuttleInFlight("s", BodyId.EARTH, BodyId.MARS, ResourceType.ORE, 500.0, 120.0, 30.0)
+        val flying =
+            ShuttleInFlight(
+                id = "s",
+                source = BodyId.EARTH,
+                target = BodyId.MARS,
+                cargo = mapOf(ResourceType.ORE to 500.0),
+                totalSec = 120.0,
+                remainingSec = 30.0
+            )
         val base = mars(0 to ModuleType.SOLAR_ARRAY, 12 to ModuleType.LAUNCH_PAD).inStorm()
-        val want = base.body(BodyId.EARTH).copy(silo = base.body(BodyId.EARTH).silo.copy(level = 11))
-        val state = base.withBody(want).copy(shuttles = listOf(flying))
+        val routed =
+            TestStates.send(
+                base,
+                SimInputEvent.ConfigureShipment(
+                    BodyId.MARS,
+                    12,
+                    BodyId.EARTH,
+                    mapOf(ResourceType.SILICA to 200.0)
+                )
+            ).state
+        val state = routed.copy(shuttles = listOf(flying))
         val later = SimulationEngine.step(state, 60.0).state
-        assertEquals(listOf(500.0), later.shuttles.map { it.amount })
+        assertEquals(listOf(500.0), later.shuttles.map { it.totalCargo })
+        assertEquals(0.0, checkNotNull(Shipping.shipmentAt(later, BodyId.MARS, 12)).loadedTotal, 1e-6)
         val end = Weather.changesInSec(later.mars(), later)
-        val calm = SimulationEngine.step(SimulationEngine.step(later, end).state, 1.0)
+        val calm = SimulationEngine.step(SimulationEngine.step(later, end).state, 60.0)
         assertTrue(calm.emittedEvents.any { it is SimEmittedEvent.ShuttleDelivered })
         assertTrue(calm.state.shuttles.any { it.source == BodyId.MARS })
     }
 
     @Test
-    fun `worlds don't send each other the same goods in circles`() {
+    fun `worlds only ship along player-configured Launch Pad routes`() {
         val stock = ResourceType.entries.associateWith { 3_000.0 }
         val pads = arrayOf(0 to ModuleType.FUSION_REACTOR, 1 to ModuleType.LAUNCH_PAD, 2 to ModuleType.LAUNCH_PAD)
         val worlds = BodyId.entries.map { TestStates.body(it, *pads, stock = stock, level = 10) }
-        var state = TestStates.stateWith(*worlds.toTypedArray()).copy(knowledge = TechId.entries.toSet())
+        val base = TestStates.stateWith(*worlds.toTypedArray()).copy(knowledge = TechId.entries.toSet())
+        val idle = SimulationEngine.step(base, 120.0).state
+        assertTrue(idle.shuttles.isEmpty())
+
+        var state =
+            TestStates.send(
+                base,
+                SimInputEvent.ConfigureShipment(
+                    BodyId.MARS,
+                    1,
+                    BodyId.EARTH,
+                    mapOf(ResourceType.SILICA to 400.0)
+                )
+            ).state
         val flights = mutableSetOf<Triple<BodyId, BodyId, ResourceType>>()
-        repeat(180) {
+        repeat(10) {
             state = SimulationEngine.step(state, 60.0).state
-            state.shuttles.forEach { flights += Triple(it.source, it.target, it.resource) }
+            state.shuttles.forEach { flights += Triple(it.source, it.target, it.primaryResource) }
         }
-        assertTrue(flights.isNotEmpty())
-        for ((from, to, resource) in flights) {
-            assertFalse("$resource between $from and $to", Triple(to, from, resource) in flights)
-        }
+        assertEquals(setOf(Triple(BodyId.MARS, BodyId.EARTH, ResourceType.SILICA)), flights)
     }
 
     @Test

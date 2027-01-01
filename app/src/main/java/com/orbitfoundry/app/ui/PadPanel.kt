@@ -47,7 +47,6 @@ import com.orbitfoundry.sim.NumberFormatter
 import com.orbitfoundry.sim.Pad
 import com.orbitfoundry.sim.RemovalReport
 import com.orbitfoundry.sim.ResourceType
-import com.orbitfoundry.sim.Shipping
 import com.orbitfoundry.sim.SimInputEvent
 import com.orbitfoundry.sim.ThrottleCalculator
 import com.orbitfoundry.sim.WaitReason
@@ -65,7 +64,6 @@ internal fun PadPanel(
     suggested: ModuleType?,
     onAction: (SimInputEvent) -> Unit,
     onMove: () -> Unit,
-    onOpenShipping: () -> Unit,
     exits: MenuExits
 ) {
     val type = pad.activeType
@@ -123,7 +121,7 @@ internal fun PadPanel(
                 ) {
                     BuildingNow(state, pad, report, next)
                     if (inShade) SunlightNote()
-                    if (type == ModuleType.LAUNCH_PAD) LaunchPadNote(state, body, pad, onOpenShipping)
+                    if (type == ModuleType.LAUNCH_PAD) LaunchPadShipmentSection(state, body, pad, onAction)
                     UpgradeSection(state, body, pad, effect, onAction)
                 }
                 if (type == ModuleType.SOLAR_ARRAY) FusionSection(state, body, pad, onAction)
@@ -331,24 +329,6 @@ private fun fitsIntoSilo(
     body: BodyState,
     cost: Map<ResourceType, Double>
 ): Boolean = cost.all { (resource, amount) -> amount <= CommonSilo.spaceFor(body.silo, resource) }
-
-@Composable
-private fun LaunchPadNote(
-    state: GameState,
-    body: BodyState,
-    pad: Pad,
-    onOpenShipping: () -> Unit
-) {
-    val fuel = NumberFormatter.format(Shipping.fuelFor(body, pad), state.settings.numberFormatMode)
-    Text(
-        text = stringResource(R.string.note_launch_fuel, fuel),
-        style = MaterialTheme.typography.bodyMedium,
-        color = LocalOrbitColors.current.onSurfaceMuted
-    )
-    OutlinedButton(onClick = onOpenShipping, modifier = Modifier.fillMaxWidth().testTag(OrbitTestTags.SHIPPING_BTN)) {
-        Text(stringResource(R.string.action_shipping_list), style = MaterialTheme.typography.labelMedium)
-    }
-}
 
 /** Offered once the crew knows how. */
 @Composable

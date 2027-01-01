@@ -404,6 +404,40 @@
   <string name="shipping_row">%1$s for %2$s</string>
   <string name="action_shipping_list">See what is sent</string>
   <string name="note_launch_fuel">Each ship burns %1$s Fuel.</string>
+  <string name="planet_you_are_here">You are here</string>
+  <string name="planet_districts_title">Districts</string>
+  <string name="planet_production_title">Stock &amp; Production</string>
+  <string name="planet_ships_summary">%1$d active launch pads • %2$d ships on the way</string>
+  <string name="planet_send_resources">Send resources</string>
+  <string name="planet_travel_here">Travel here</string>
+  <string name="shipment_title">Cargo Ship</string>
+  <string name="shipment_send_to">Send resources to %1$s</string>
+  <string name="shipment_no_pads">Build a Launch Pad on another world first to send cargo ships here.</string>
+  <string name="shipment_no_other_worlds">Reach another world first to send cargo ships.</string>
+  <string name="shipment_pad_picker">Launch Pad</string>
+  <string name="shipment_pad_option">%1$s — Pad %2$d (%3$s cap)</string>
+  <string name="shipment_destination">Destination</string>
+  <string name="shipment_loading_rate">Loads at %1$s/s via conveyors</string>
+  <string name="shipment_cargo_progress">Cargo: %1$s / %2$s</string>
+  <string name="shipment_fuel_progress">Fuel: %1$s / %2$s</string>
+  <string name="shipment_selected_cap">Selected: %1$s / %2$s max</string>
+  <string name="shipment_stock_avail">In stock: %1$s</string>
+  <string name="shipment_status_loading">Loading via conveyors…</string>
+  <string name="shipment_status_paused">Paused</string>
+  <string name="shipment_status_storm">Held by storm</string>
+  <string name="shipment_status_idle">No cargo selected</string>
+  <string name="shipment_even_split">Even split</string>
+  <string name="shipment_clear">Clear</string>
+  <string name="shipment_save">Start loading</string>
+  <string name="shipment_update">Update cargo</string>
+  <string name="shipment_edit">Edit cargo</string>
+  <string name="shipment_launch_now">Launch now</string>
+  <string name="shipment_quarter" translatable="false">25%</string>
+  <string name="shipment_half" translatable="false">50%</string>
+  <string name="shipment_max">Max</string>
+  <string name="shipment_mixed_cargo">%1$s total (%2$d goods)</string>
+  <string name="shipment_route_summary">Sending to %1$s</string>
+  <string name="shipment_waiting_stock">Waiting for resources</string>
 
   <!-- From world to world -->
   <string name="voyage_description">Flying from %1$s to %2$s</string>

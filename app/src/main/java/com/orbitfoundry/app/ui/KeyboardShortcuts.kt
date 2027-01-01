@@ -4,7 +4,6 @@ import android.view.KeyEvent
 import com.orbitfoundry.app.viewmodel.ActiveOverlay
 import com.orbitfoundry.app.viewmodel.GameTab
 import com.orbitfoundry.app.viewmodel.OrbitViewModel
-import com.orbitfoundry.app.viewmodel.TabEntry
 import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.Districts
 import com.orbitfoundry.sim.Overdrive
@@ -27,7 +26,7 @@ internal fun handleGameShortcut(
             pushSelectedDistrict(viewModel)
             true
         }
-        event.keyCode in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9 && !overlayOpen ->
+        event.keyCode in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_3 && !overlayOpen ->
             openTab(event.keyCode - KeyEvent.KEYCODE_1, viewModel)
         event.keyCode == KeyEvent.KEYCODE_C && canCatch -> {
             viewModel.dispatch(SimInputEvent.CatchSupplyShuttle)
@@ -41,8 +40,8 @@ private fun openTab(
     place: Int,
     viewModel: OrbitViewModel
 ): Boolean {
-    val entry = TabEntry.available(viewModel.uiState.value.gameState).getOrNull(place) ?: return false
-    viewModel.navigation.selectEntry(entry)
+    val tab = GameTab.available(viewModel.uiState.value.gameState).getOrNull(place) ?: return false
+    viewModel.navigation.selectTab(tab)
     return true
 }
 

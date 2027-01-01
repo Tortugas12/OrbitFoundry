@@ -169,7 +169,7 @@ private fun AdaptiveGameScaffold(
         val isNarrow = WindowLayout.forWidth(maxWidth / scale) == WindowLayout.BOTTOM_SHEET
         val stage = remember { SupplyStage() }
         val tabs: @Composable (Modifier) -> Unit = {
-            GameTabs(uiState.gameState, uiState.selectedBody, uiState.tab, viewModel.navigation::selectEntry, it)
+            GameTabs(uiState.gameState, uiState.selectedBody, uiState.tab, viewModel.navigation::selectTab, it)
         }
         Films(uiState, viewModel, scale)
         ScaledDisplay(scale) {
@@ -464,7 +464,6 @@ private fun SelectionPanel(
                 suggested = topic?.let { PillLogic.suggestedBuild(it) },
                 onAction = viewModel::dispatch,
                 onMove = { viewModel.navigation.startMove(pad.index) },
-                onOpenShipping = { viewModel.navigation.selectTab(GameTab.SOLAR_SYSTEM, fromPad = pad.index) },
                 exits = exits
             )
         } else if (district != null) {

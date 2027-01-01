@@ -30,20 +30,39 @@ object GoodsFlows {
         body.builtPads()
             .filter { pad ->
                 val def = Evolutions.workingDef(pad)
-                !def?.outputsPerSec.isNullOrEmpty() || !def?.inputsPerSec.isNullOrEmpty()
+                pad.activeType == ModuleType.LAUNCH_PAD ||
+                    !def?.outputsPerSec.isNullOrEmpty() ||
+                    !def?.inputsPerSec.isNullOrEmpty()
             }.map { it.index }
             .toSet()
 
     fun of(
         body: BodyState,
         state: GameState
-    ): List<GoodsRoute> =
-        BodyProductionStep.workloads(body, state)
+    ): List<GoodsRoute> {
+        val factoryLoads = BodyProductionStep.workloads(body, state)
+        val padLoads = launchPadWorkloads(body, state)
+        return (factoryLoads + padLoads)
             .groupBy { Districts.districtOf(body.id, it.padIndex) }
             .values.flatMap { neighbors ->
                 val traded = neighbors.flatMap { it.made.keys + it.used.keys }.distinct().sorted()
                 traded.flatMap { within(neighbors, it) }
             }.filter { it.perSec > WORTH_SHOWING }
+    }
+
+    private fun launchPadWorkloads(
+        body: BodyState,
+        state: GameState
+    ): List<Workload> {
+        val unloading = Shipping.activeUnloadRates(body, state)
+        return body.pads
+            .filter { it.activeType == ModuleType.LAUNCH_PAD }
+            .mapNotNull { pad ->
+                val used = Shipping.activeLoadRates(body, pad, state)
+                val made = unloading[pad.index].orEmpty()
+                if (used.isEmpty() && made.isEmpty()) null else Workload(pad.index, made = made, used = used)
+            }
+    }
 
     private fun within(
         neighbors: List<Workload>,
