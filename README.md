@@ -36,11 +36,9 @@ You start on Earth with no way into space, build a factory district by district,
 | `core-platform` | Atomic local JSON persistence, SAF export/import, GPGS v2 adapter + local fallback |
 | `app` | Android app shell, adaptive UI, input handling, audio/haptics, Play Desktop manifest |
 
-## Three-Stage Cloud Workflow
+## Working on the project
 
-1. **Stage 1 — Gemini (Planning Only):** Produces `orbit-foundry-v1-plan.md` and this bootstrap bundle (no implementation game code).
-2. **Stage 2 — Antigravity (Gemini 4 Neon Medium):** Bootstraps the empty repository directly onto `main` with the full v1 implementation, docs, guardrails, and workflows.
-3. **Stage 3 — Claude (Opus 5.6):** Pulls fresh `main`, creates branch `audit/orbit-foundry-v1`, reviews code/diff, runs GitHub CI + Android emulator matrix tests, pushes fixes to `audit/orbit-foundry-v1`, and opens a PR back to `main` for manual user merge.
+Agents and people follow [AGENTS.md](AGENTS.md). How the checks run is in [docs/testing.md](docs/testing.md).
 
 ## Local Build & Test Commands (JDK 21)
 

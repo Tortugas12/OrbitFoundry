@@ -1,82 +1,144 @@
-# AGENTS.md — Orbit Foundry Engineering Guardrails (Source of Truth)
+# Working rules for Orbit Foundry
 
-This file is the **single source of truth** for all automated agents and contributors working in `Tortugas12/OrbitFoundry` (`com.orbitfoundry.app`).
+The single source of rules for every coding agent (Claude, Antigravity and any other) in this repository.
+GitHub checks these rules. Several models work here, and shortcuts are caught.
 
-The game itself is specified in **[docs/v3-design.md](docs/v3-design.md)**, which wins over `orbit-foundry-v1-plan.md` and `docs/v2-design.md` wherever they differ.
+## Start of every session
+1. Read `docs/handoff.md` before anything else. Pick up where it left off.
+2. Run `git status` and `git log --oneline -10`. If they disagree with the handoff, say so and trust git.
+3. Read `docs/roadmap.md`, `docs/testing.md`, `docs/decisions/` and the project section at the end of this file.
 
-## 1. Workflow & Branching
+## Working with the owner
+- Explain things plainly. The owner has little programming experience.
+- The budget is zero. Suggest free tools only.
+- Plan larger changes with the owner before editing. Do not redo settled decisions.
 
-- **Initial Bootstrap (Stage 2, empty repo only):** Antigravity (Gemini 4 Neon Medium) pushes the initial v1 scaffold, implementation, docs, guardrails, and workflows straight to `main`.
-- **Stage 3 Audit & Post-Bootstrap Work:** Always fetch fresh `main` first (`git fetch origin && git checkout main && git pull --ff-only origin main`), then create a standardized branch (`audit/orbit-foundry-v1`, `feat/<slug>`, `fix/<slug>`, `chore/<slug>`), commit fixes there, and open a PR targeting `main`. **Never auto-merge.**
-- **Git Hygiene:** Never run `git add -A` when `build/`, `.gradle/`, `.cxx/`, `test_artifacts/`, or `*-bundle.zip` files exist. Never commit `.jks`, `.keystore`, `key.properties`, or `local.properties`.
+## Branches
+Start each piece of work on its own branch from an up-to-date `main`. Never commit to `main`.
 
-## 2. Protected Paths & Quality Gates
+| Prefix | Use | Version bump |
+|---|---|---|
+| `feat-` | New feature | minor (`1.4.2` to `1.5.0`), or major (`2.0.0`) when a roadmap section is finished |
+| `fix-` | Bug fix | patch (`1.4.2` to `1.4.3`) |
+| `UI-` | Interface change | patch |
+| `chore-` | Tooling, cleanup, docs | none |
 
-- **Never weaken, raise thresholds on, or disable** `config/detekt/detekt.yml`, `.editorconfig`, Android Lint rules, or existing tests to force CI green.
-- **Zero `@Suppress` or `@SuppressLint`** annotations anywhere in Kotlin/Java source or tests. Fix the underlying design issue instead.
-- **Toolchain:** Pin JDK 21 (`toolchainVersion=21`). Keep Gradle dependencies centralized in `gradle/libs.versions.toml`.
-- Protected files requiring explicit owner approval before modifying:
-  - `LICENSE`
-  - `config/detekt/detekt.yml`
-  - `.editorconfig`
-  - `.github/workflows/release.yml`
+The version lives in `VERSION` (`major.minor.patch`). Releases are tagged `v<VERSION>` automatically on merge.
 
-## 3. Architecture & `core-sim` Purity Rules
+## While working
+- Work in small steps. Every step that adds or changes behavior adds tests, and you confirm each new test
+  fails without the change.
+- After each push, wait for CI to finish. When it is green, write that commit's hash in `docs/handoff.md` as
+  `Last green commit: <hash>`, update the rest of the handoff, then commit and push it.
+- If you may be stopping (long task, limits, errors), update the handoff first, including what is broken.
 
-- Strictly maintain the 4-module dependency graph: `app` → `core-ui` / `core-platform` → `core-sim`.
-- `core-sim` must have **zero** `android.*` or `androidx.*` imports.
-- `core-sim` must be **100% deterministic**: never call `System.currentTimeMillis()`, `Instant.now()`, or unseeded `Random` inside simulation code. Inject timestamps and RNG seeds explicitly.
-- Pure reducer contract: `step(state, deltaSec, inputEvents) -> (newState, emittedEvents)`.
+## Fit the existing app
+Every update must feel like part of the same solid, polished app.
+- Before writing, read the code next to your change and follow its architecture: layers, folder layout, naming,
+  state handling and error handling.
+- Reuse existing components, theme colors, type, spacing, icons, motion and wording. No one-off styles.
+- Match how similar screens and actions already behave, including loading, empty and error states.
+- Compare new screens with existing ones during the audit. A mismatch is an issue to fix.
+- A new pattern, restyle or restructure needs the owner's agreement first and a record in `docs/decisions/`.
 
-## 4. Offline Progress & Gameplay Invariants
+## UI quality
+How the app looks and moves matters as much as what it does. Working but plain or unfinished is not done.
+- Every screen looks professional and complete: clear hierarchy, consistent spacing and alignment, and designed
+  loading, empty, error, pressed and disabled states. No placeholder art or unstyled default controls.
+- Do not settle for an element because it works. If it does not look good, improve or replace it.
+- If Compose shapes or CSS cannot give a polished result, use real image files (vector, or high-resolution
+  raster). Use only your own or free-licensed art, record its source and license in `docs/decisions/`, and
+  keep file sizes small.
+- Nothing appears, disappears or jumps without a transition: screens, popups, menus, lists, content and state
+  changes all animate.
+- Use rich motion: animated toggles, popups that drop and settle with gravity or spring physics, animated
+  collapsible dropdowns and sections, and press feedback.
+- Build these once as shared components with shared timing and easing, then reuse them.
+- Motion stays quick and smooth, never blocks input, and respects the system's reduced-motion setting.
+- Audit motion with animations switched on (screen recording or by hand). The GitHub emulator run switches
+  them off, so it cannot judge this. If you could not watch it, say so and ask the owner to check.
+- This applies to all UI you add or touch. Propose upgrades to other screens to the owner first.
 
-- **Offline Cap:** Strictly clamped to `43,200` seconds (**12 hours**). Negative clock skew clamps to `0`.
-- **Away Pace:** Factories work at `0.25` of their speed offline (`OfflineCatchUpEngine.AWAY_PACE`), for what they make and use alike. Ships, nights, batteries and rebuilding run on normally, and nothing is ever lost.
-- **Coarse Tick Resolution:** 1-minute deterministic ticks (`deltaSec = 60`, max 720 ticks + remainder).
-- **Strict Accumulation Only:** Offline ticks may accumulate resources, evaluate soft-throttling, and carry on deliveries that are already set up. Offline ticks must perform **zero** auto-upgrades, **zero** auto-builds, and **zero** decisions that belong to the player.
-- **100% Dismantle / Swap Refund:** Removing or swapping a building must always restore 100% of its build and level costs. Moving is free.
-- **Evolution Fees:** The one thing that is never refunded. The fee is marked as such, is the same at every level, and rebuilding must never avoid it. An open choice never blocks an upgrade.
-- **No Dead Ends:** Every idea on the road to the Moon must turn up for every play style (`PacingTest`). A launch never costs anything, however it ends.
-- **Soft-Throttling Floor:** `throttle = min(planet power, district heat)` clamped to a safe floor (`0.25`), so no planet ever deadlocks at zero output.
-- **Districts & Links:** Power is shared by the planet, heat stays in its district. Links and fit bonuses only add output, never input demand or a penalty.
-- **Common Silo:** Each planet has exactly one silo. It can be upgraded, never moved or dismantled. Its space is split by the player, for free. The shares always add up to all of it. A building whose product has no room makes only what the next one takes, or waits and uses nothing. A new split is a draft until confirmed, and a loss above the player's limit must ask first. A resource gets space by itself when it first becomes available, without any goods being lost.
-- **Honest Previews & Advice:** Every previewed number comes from carrying the action out on a copy of the game. Advice only names actions the rules allow right now, and the goal pill never shows a time.
-- **No Forbidden Features:** Zero enemies/combat, zero ads/IAP, zero conveyor-belt tile grids (belts are laid by the game, never by the player), zero dedicated backend servers.
+## Tests are a contract
+- Do not change, delete, rename or skip an existing test unless the requested change makes its expectation wrong.
+- If a valid test fails, fix the code.
+- If a test really must change, explain why in the PR and ask the owner to add the `test-change-approved` label.
 
-## 5. Compose & UI Trap Checklist (Mandatory Pre-Commit / Audit)
+## Before a pull request (all steps, in order)
+1. Run the full test suite: `scripts/check.sh`.
+2. Run the full emulator audit: `scripts/emulator.sh`. With no emulator or `adb` available, push and run
+   `gh workflow run emulator-tests.yml --ref <branch>`, then wait for it and download its artifacts.
+3. Audit the results: screenshots, logcat, crashes, freezes, layout problems and new warnings. A passing run
+   with a visible problem still fails the audit. Projects without Android: run the app and use the new and
+   nearby features the same way.
+4. If anything fails or looks wrong, fix the code, then rerun the targeted tests to confirm each fix:
+   `scripts/emulator.sh com.example.SomeTest` (or `gh workflow run ... -f test_class=com.example.SomeTest`).
+5. Then run steps 1 to 3 again in full. Repeat steps 4 and 5 until a full run is clean with no issues.
+6. Update the documentation (below), record the last green commit, push.
+7. Only now create the PR, and fill in every part of its template with real results.
 
-1. **Modifier ordering:** Always apply `widthIn` / `heightIn` constraints **before** `fillMaxWidth` / `fillMaxHeight` / `fillMaxSize`.
-2. **Effect capture safety:** Always wrap mutable state and callback lambdas with `rememberUpdatedState` inside `LaunchedEffect` and `pointerInput`.
-3. **Overlay & sheet clearance:** Suppress persistent HUD overlays/docks over open drawers or modal sheets, and enforce shared-wrapper bottom clearance rather than per-screen hacks.
-4. **Pager/carousel safety (if added):** Filter `settledPage` by `!isScrollInProgress`, never abort `animateScrollToPage` on `isScrollInProgress`, and cover rapid back-to-back input with Compose UI tests.
-5. **Centralized strings:** Put every user-facing label, badge description, tooltip, FTUE hint, empty state, and Settings string in `res/values/strings.xml` from day 1. Run `rg` sweeps after any rename.
-6. **Colorblind-safe indicators & 3-theme parity:** Every bottleneck/status badge pairs color with a distinct geometric shape/icon. Theme tokens (Deep Space Indigo default, OLED Neon, NASA Ceramic), number formatting (Short-Suffix / Scientific), temperature unit (°F / °C), display size, crew messages, and mute toggles apply uniformly across the scene, panels, offline summary, and Settings.
-7. **Scene coverage:** The camera must never show past the edge of the scene, and buildings must never overlap in any window. `SceneGeometryTest` checks both; keep it passing for new layouts.
-8. **Gradients:** Three colors at most per `Brush`. Four in one freeze the emulators that CI runs (see `Thermometer.kt`).
+Any code change after the clean run means running the full suite and audit again.
 
-## 6. Play Desktop & Adaptive UI Rules
+## Documentation, updated in the same branch before the PR
+- `CHANGELOG.md`: what changed, in plain language (`feat-`, `fix-`, `UI-`).
+- `docs/handoff.md`: where things stand and what is next.
+- `docs/roadmap.md`: status of the step.
+- `docs/testing.md`, `README.md` and any other document the change made wrong.
+- `docs/decisions/`: a short record for any choice that would be hard to undo.
+- This file, if a rule changed (needs the owner's `guard-change-approved` label).
 
-- Manifest must declare:
-  - `android:appCategory="game"`
-  - `android:resizeableActivity="true"`
-  - No fixed `android:screenOrientation` lock and no min/max aspect-ratio locks
-  - `<uses-feature android:name="android.hardware.touchscreen" android:required="false" />`
-  - `<uses-feature android:name="android.hardware.type.pc" android:required="false" />`
-  - `android:configChanges="orientation|screenLayout|screenSize|smallestScreenSize"`
-- State must survive resize and config changes via `ViewModel` + `SavedStateHandle`. Multi-resume safe.
-- Support touch, mouse (hover tooltips, scroll-wheel zoom, right-click quick upgrade), and keyboard (`Space` overdrive, `C` catch the supply shuttle, `1`–`3` tabs, `Esc` step back, `Tab`/Arrows + `Enter` traversal).
+Read the documents again yourself. No check can tell whether they are accurate.
 
-## 7. Persistence & GPGS v2
+## Code limits
+| What | Limit | Checked by |
+|---|---|---|
+| File | 300 lines | Rule guard |
+| Class | 600 lines; aim for 200 | detekt |
+| Function | 80 lines; aim for 40, or 60 for UI functions | detekt |
+| Functions in a file or class | 20 | detekt |
+| Complexity of a function | 15; aim for 10 | detekt |
+| Nesting | 4 levels | detekt |
+| Parameters | 8 (10 for constructors) | detekt |
+| Line | 120 characters | detekt, ktlint |
 
-- Local saves use atomic write-to-temp + flush + rename (`orbit_foundry_save.json` + `.bak.json`).
-- Saves from before schema 3 start a fresh game with one notice. Saves from a **newer** app must never be overwritten, locally or in the cloud.
-- GPGS v2 Snapshots auto-merge when one save strictly dominates; present a clean Pick Save dialog on divergence.
-- Provide a graceful `LocalOnlyGamesAdapter` fallback whenever Play Console IDs are unconfigured (debug builds, headless CI, emulators without Play Store).
-- Provide SAF JSON export/import in Settings.
+- At a limit, split by responsibility. No god-files. Do not raise limits or add a baseline file.
+- Some files are already over 300 lines. They may shrink but not grow, so split one when you need to add to it.
+- **Zero `@Suppress` or `@SuppressLint`** anywhere. Fix the underlying design problem instead.
+- Keep code efficient: no heavy work on the UI thread, remove dead code, reuse before writing new.
+- Add a library only when it is free and maintained, and record why in `docs/decisions/`.
+- Toolchain is JDK 21. Keep dependency versions in `gradle/libs.versions.toml`.
 
-## 8. Cold-Eyes Verification Before Handover
+## Never
+- Skip, disable, weaken or fake a test or check, or write code that only detects the test.
+- Report a check as passing when you did not run it. Say what was not tested.
+- Add an approval label yourself, or edit workflows, guard scripts or limits to get a green result.
+- Force-push shared branches, push to `main`, or merge a PR unless the owner asks.
+- Commit keys, passwords or tokens.
 
-Before handing off any branch or PR:
-1. Run all feasible checks: `:core-sim:test`, `:app:testDebugUnitTest`, `detekt`, `ktlintCheck`, `:app:lintDebug`, `:app:assembleDebug` (and emulator tests when KVM is available).
-2. Diff `config/` and existing test files against `main` to verify zero weakened rules.
-3. Audit actual runtime UI wiring (not just unit tests) to confirm helpers are invoked, input handoffs work, and state persists across user flows.
+When you are stuck, stop, write it in the handoff and tell the owner.
+
+## Project section
+
+### What this app is
+Orbit Foundry (`com.orbitfoundry.app`) is a relaxing, ad-free factory game in Kotlin and Jetpack Compose for phones,
+tablets and desktop. Besides the files above, read:
+
+- `docs/project-rules.md`: module rules, gameplay invariants, the Compose trap checklist, desktop and save rules
+- `docs/v3-design.md`: the game's design. It wins over `orbit-foundry-v1-plan.md` and `docs/v2-design.md`
+
+### How the code is organized
+- Dependencies go one way: `app` uses `core-ui` and `core-platform`, which use `core-sim`.
+- `core-sim` is plain, deterministic Kotlin with no Android.
+
+### Style
+- Theme tokens and drawing code are in `core-ui/src/main/java/com/orbitfoundry/ui/`.
+- Screens and panels are in `app/src/main/java/com/orbitfoundry/app/ui/`. Shared panel pieces are in `PanelParts.kt`.
+- Every string lives in `res/values/strings.xml`.
+
+### Protected files
+Changing these needs the owner's agreement and the `guard-change-approved` label: `LICENSE`, `SECURITY.md`,
+`.editorconfig`, `config/`, `.github/`, `scripts/`, this file and `docs/project-rules.md`.
+
+### Extra rules
+- Never run `git add -A` when build outputs, `test_artifacts/` or `*-bundle.zip` files exist.
+- Never commit `.jks`, `.keystore`, `key.properties` or `local.properties`.
