@@ -60,6 +60,7 @@ internal enum class JourneyPicture(
     EUROPA_LANDER(R.drawable.prj_europa_lander, Nozzle(0.90f, 0.14f)),
     EUROPA_SHIP(R.drawable.ship_cargo_europa, Nozzle(0.96f, 0.22f)),
     EUROPA(R.drawable.planet_europa),
+    JUPITER(R.drawable.planet_jupiter),
     SUBMARINE(R.drawable.prj_submarine),
     SUPERCONDUCTOR(R.drawable.bld_europa_superconductor),
     FOUNDATION_RING(R.drawable.dys_foundation_ring),

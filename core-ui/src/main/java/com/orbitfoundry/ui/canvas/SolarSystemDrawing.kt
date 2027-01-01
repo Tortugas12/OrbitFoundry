@@ -145,7 +145,7 @@ fun DrawScope.drawSolarSystem(
     val (behind, inFront) = worlds.partition { view.center(it).y < view.giant.y }
     for (world in behind) drawWorldOnMap(art, world, view, news, tokens, seconds, label)
     if (BodyId.EUROPA in news.known) {
-        drawGiant(view.giant, view.giantRadius, view.sun)
+        if (art != null) drawGiant(art, view.giant, view.giantRadius, view.sun)
         label(SkyName.Giant, view.giant + Offset(0f, view.giantRadius + LABEL_GAP))
     }
     for (world in inFront) drawWorldOnMap(art, world, view, news, tokens, seconds, label)

@@ -84,7 +84,10 @@ fun DrawScope.drawSceneSky(
                 light
             )
         }
-        light.giant?.let { drawGiant(sky.at(it), sky.height * GIANT_IN_SKY, sky.at(light.sun ?: Offset.Zero)) }
+        val giant = light.giant
+        if (giant != null && art != null) {
+            drawGiant(art, sky.at(giant), sky.height * GIANT_IN_SKY, sky.at(light.sun ?: Offset.Zero))
+        }
         light.neighbor?.let { drawNeighbor(art, light.neighborWorld, sky.at(it), radius, strength = 1f) }
         return
     }

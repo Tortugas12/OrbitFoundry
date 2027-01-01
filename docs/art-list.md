@@ -95,7 +95,7 @@ Every object of the Belt has its real picture. The originals are in `art/belt/`.
 ## 7. Europa
 
 Every object of Europa has its real picture. The originals are in `art/europa/`. Jupiter, which stands in its sky and on
-the map, is part of the background and drawn in code (`GiantDrawing.kt`).
+the map, has one too.
 
 ## The Dyson Sphere
 
