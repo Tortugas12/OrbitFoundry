@@ -19,6 +19,7 @@ internal fun worldNameRes(id: BodyId): Int =
         BodyId.MOON -> R.string.world_moon
         BodyId.MARS -> R.string.world_mars
         BodyId.BELT -> R.string.world_belt
+        BodyId.EUROPA -> R.string.world_europa
     }
 
 /** The world's name as it stands in a sentence. */
@@ -29,6 +30,7 @@ internal fun worldInTextRes(id: BodyId): Int =
         BodyId.MOON -> R.string.world_moon_in_text
         BodyId.MARS -> R.string.world_mars_in_text
         BodyId.BELT -> R.string.world_belt_in_text
+        BodyId.EUROPA -> R.string.world_europa_in_text
     }
 
 /** A factory's tab is called after the world it stands on. */
@@ -133,6 +135,27 @@ private val projectTexts: Map<ProjectId, ProjectText> =
                 R.string.project_recycling_desc,
                 R.string.project_recycling_reward,
                 R.string.project_recycling_clue
+            ),
+        ProjectId.EUROPA_LANDING to
+            ProjectText(
+                R.string.project_europa_landing,
+                R.string.project_europa_landing_desc,
+                R.string.project_europa_landing_reward,
+                R.string.project_europa_landing_clue
+            ),
+        ProjectId.SUBMARINE to
+            ProjectText(
+                R.string.project_submarine,
+                R.string.project_submarine_desc,
+                R.string.project_submarine_reward,
+                R.string.project_submarine_clue
+            ),
+        ProjectId.SUPERCONDUCTION to
+            ProjectText(
+                R.string.project_superconduction,
+                R.string.project_superconduction_desc,
+                R.string.project_superconduction_reward,
+                R.string.project_superconduction_clue
             )
     )
 
@@ -196,7 +219,14 @@ private val crewLines: Map<CrewLine, Int> =
         CrewLine.FIRST_TITANIUM to R.string.crew_line_first_titanium,
         CrewLine.PROSPECTOR_DONE to R.string.crew_line_prospector_done,
         CrewLine.RECYCLING_IDEA to R.string.crew_line_recycling_idea,
-        CrewLine.RECYCLING_DONE to R.string.crew_line_recycling_done
+        CrewLine.RECYCLING_DONE to R.string.crew_line_recycling_done,
+        CrewLine.EUROPA_IDEA to R.string.crew_line_europa_idea,
+        CrewLine.EUROPA_DONE to R.string.crew_line_europa_done,
+        CrewLine.FIRST_FROST to R.string.crew_line_first_frost,
+        CrewLine.FIRST_CRYO_ICE to R.string.crew_line_first_cryo_ice,
+        CrewLine.SUBMARINE_DONE to R.string.crew_line_submarine_done,
+        CrewLine.SUPERCONDUCTION_IDEA to R.string.crew_line_superconduction_idea,
+        CrewLine.SUPERCONDUCTION_DONE to R.string.crew_line_superconduction_done
     )
 
 @StringRes
@@ -368,6 +398,26 @@ private val evolutionTexts: Map<Pair<ModuleType, EvolutionTier>, List<EvolutionT
             listOf(
                 EvolutionText(R.string.evo_deep_sort, R.string.evo_deep_sort_desc),
                 EvolutionText(R.string.evo_scrap_drones, R.string.evo_scrap_drones_desc)
+            ),
+        (ModuleType.ICE_DRILL to EvolutionTier.VERSION) to
+            listOf(
+                EvolutionText(R.string.evo_heated_auger, R.string.evo_heated_auger_desc),
+                EvolutionText(R.string.evo_ice_saw, R.string.evo_ice_saw_desc)
+            ),
+        (ModuleType.ICE_DRILL to EvolutionTier.SPECIALTY) to
+            listOf(
+                EvolutionText(R.string.evo_deep_core, R.string.evo_deep_core_desc),
+                EvolutionText(R.string.evo_gas_trap, R.string.evo_gas_trap_desc)
+            ),
+        (ModuleType.SUPERCONDUCTOR to EvolutionTier.VERSION) to
+            listOf(
+                EvolutionText(R.string.evo_passive_coil, R.string.evo_passive_coil_desc),
+                EvolutionText(R.string.evo_pumped_coil, R.string.evo_pumped_coil_desc)
+            ),
+        (ModuleType.SUPERCONDUCTOR to EvolutionTier.SPECIALTY) to
+            listOf(
+                EvolutionText(R.string.evo_dense_coil, R.string.evo_dense_coil_desc),
+                EvolutionText(R.string.evo_long_lines, R.string.evo_long_lines_desc)
             )
     )
 

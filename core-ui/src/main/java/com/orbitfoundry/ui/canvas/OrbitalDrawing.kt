@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import com.orbitfoundry.sim.StatusHealth
 import kotlin.math.PI
@@ -27,12 +28,26 @@ fun DrawScope.drawStatusShapeOnCanvas(
         StatusHealth.POWER_SOFT_THROTTLED -> drawTriangle(center, radius, color)
         StatusHealth.HEAT_SOFT_THROTTLED -> drawDiamond(center, radius, color)
         StatusHealth.BOTH_THROTTLED -> drawHexagon(center, radius, color)
+        StatusHealth.FROZEN -> drawSnowflake(center, radius, color)
         StatusHealth.HOLDING_CARGO ->
             drawRect(
                 color = color,
                 topLeft = Offset(center.x - radius * SQUARE_HALF_SCALE, center.y - radius * SQUARE_HALF_SCALE),
                 size = Size(radius * SQUARE_FULL_SCALE, radius * SQUARE_FULL_SCALE)
             )
+    }
+}
+
+private fun DrawScope.drawSnowflake(
+    center: Offset,
+    radius: Float,
+    color: Color
+) {
+    val wide = radius * 0.36f
+    for (arm in 0 until HEX_SIDES / 2) {
+        val turn = (arm * HEX_ANGLE_STEP + 90.0) * DEGREES_TO_RAD
+        val tip = Offset(cos(turn).toFloat(), sin(turn).toFloat()) * (radius * 1.15f)
+        drawLine(color, center - tip, center + tip, wide, StrokeCap.Round)
     }
 }
 

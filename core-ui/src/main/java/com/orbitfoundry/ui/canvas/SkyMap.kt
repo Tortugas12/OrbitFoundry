@@ -37,19 +37,20 @@ object SkyMap {
         mapOf(
             BodyId.EARTH to home,
             BodyId.MOON to home,
-            BodyId.MARS to Orbit(reach = 1.62f, turnSec = 5_400.0, start = 5.40f),
-            BodyId.BELT to Orbit(reach = 2.25f, turnSec = 7_800.0, start = 2.50f)
+            BodyId.MARS to Orbit(reach = 1.70f, turnSec = 5_400.0, start = 5.40f),
+            BodyId.BELT to Orbit(reach = 2.34f, turnSec = 7_800.0, start = 2.50f),
+            BodyId.EUROPA to Orbit(reach = 3.10f, turnSec = 11_000.0, start = 0.90f)
         )
 
     /** Worlds that go around another one. */
-    private val moons = mapOf(BodyId.MOON to Orbit(reach = 0.44f, turnSec = 840.0, start = 3.90f))
+    private val moons =
+        mapOf(
+            BodyId.MOON to Orbit(reach = 0.48f, turnSec = 840.0, start = 3.90f),
+            BodyId.EUROPA to Orbit(reach = 0.58f, turnSec = 1_100.0, start = 2.20f)
+        )
 
-    /** Nobody can say yet what this one is like. */
-    private val farthest = Orbit(reach = 3.0f, turnSec = 11_000.0, start = 0.90f)
-
-    /** From the Sun to the last orbit there is. */
-    val edge: Float
-        get() = farthest.reach
+    /** From the Sun to the farthest place any world gets to. */
+    val edge: Float = BodyId.entries.maxOf { reach(it) + (moonReach(it) ?: 0f) }
 
     /** How far from the Sun a world's path runs, or that of the planet it belongs to. */
     fun reach(world: BodyId): Float = planets.getValue(world).reach
@@ -66,8 +67,6 @@ object SkyMap {
         world: BodyId,
         sec: Double
     ): Offset = planet(world, sec) + (moons[world]?.place(sec) ?: Offset.Zero)
-
-    fun farthest(sec: Double): Offset = farthest.place(sec)
 
     internal fun areNeighbors(
         one: BodyId,

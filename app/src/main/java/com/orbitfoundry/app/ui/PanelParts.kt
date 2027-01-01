@@ -226,9 +226,10 @@ private fun effectLines(
     }
     val power = NumberFormatter.shownPowerChange(effect.sparePower)
     if (power != 0.0) lines += EffectLine(NumberFormatter.formatPower(power, mode), power > 0.0)
-    for (change in effect.temperature.values) {
+    for ((district, change) in effect.temperature) {
         val degrees = shownDegrees(change, settings.temperatureUnit)
-        if (degrees != 0L) lines += EffectLine(temperatureChangeText(degrees, settings.temperatureUnit), degrees < 0L)
+        if (degrees == 0L) continue
+        lines += EffectLine(temperatureChangeText(degrees, settings.temperatureUnit), effect.likes(district, change))
     }
     if (effect.storage != 0.0) {
         val label = stringResource(R.string.effect_storage)

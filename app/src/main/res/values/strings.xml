@@ -39,11 +39,20 @@
   <string name="district_far_rocks_desc">Farther out they come in thicker. So do the bumps.</string>
   <string name="district_belt_dock">Belt Dock</string>
   <string name="district_belt_dock_desc">The calm end of the rock field, with a clear way out.</string>
+  <string name="district_ice_field">Ice Field</string>
+  <string name="district_ice_field_desc">Clear ice as far as you can see, and miles of it below.</string>
+  <string name="district_ice_ridge">Pale Ridge</string>
+  <string name="district_ice_ridge_desc">Two sheets of ice met here and neither gave way. Firm enough for a factory.</string>
+  <string name="district_rock_rift">Rock Rift</string>
+  <string name="district_rock_rift_desc">Bare rock at the bottom of a wide crack. The only place where nothing stands on ice.</string>
+  <string name="district_ice_harbor">Ice Harbor</string>
+  <string name="district_ice_harbor_desc">Smooth as a skating rink, and marked with lights so nobody skates.</string>
   <string name="district_pads">%1$d building spots</string>
   <string name="district_pads_free">%1$d of %2$d spots free</string>
   <string name="district_fits">Bonus of %1$s here for: %2$s</string>
   <string name="district_wind">Windy: %1$s of the cooling made here also reaches every other open district.</string>
   <string name="district_rocks">Every spot here has a rock of its own. A miner gets less out of it as it runs low, but never nothing. Once nobody digs in it, a new rock drifts in. Moving a miner is free.</string>
+  <string name="district_ice">Built on ice, which cools every building here. Drills freeze when it gets too cold, so give them a hot factory for a neighbor.</string>
   <string name="district_open_after">Open %1$s first.</string>
   <string name="district_closed_label">%1$s, not open yet</string>
 
@@ -56,6 +65,7 @@
   <string name="res_helium3">Helium-3</string>
   <string name="res_silica">Silica</string>
   <string name="res_titanium">Titanium</string>
+  <string name="res_cryo_ice">Cryo-Ice</string>
 
   <!-- Buildings -->
   <string name="mod_ore_extractor">Ore Extractor</string>
@@ -90,6 +100,10 @@
   <string name="mod_titanium_miner_desc">Grinds Titanium out of the rocks of the Belt. Best on a new one.</string>
   <string name="mod_reclaimer">Reclaimer</string>
   <string name="mod_reclaimer_desc">Turns scrap back into goods, so every factory in the district needs less. A second one in reach adds nothing.</string>
+  <string name="mod_ice_drill">Ice Drill</string>
+  <string name="mod_ice_drill_desc">Brings up Cryo-Ice from deep below. Freezes in the cold, so it likes a hot neighbor.</string>
+  <string name="mod_superconductor">Superconductor</string>
+  <string name="mod_superconductor_desc">Carries power without losing any, so everything in the district needs less of it. A second one in reach adds nothing.</string>
 
   <!-- Scene -->
   <string name="pad_empty">Empty spot</string>
@@ -130,6 +144,7 @@
   <string name="problem_dark">The dark is slowing everything down</string>
   <string name="problem_storm">The storm is slowing everything down</string>
   <string name="problem_rock">The rock under %1$s is nearly empty</string>
+  <string name="problem_freezing">The drills in %1$s are freezing</string>
   <string name="advice_space">Open the silo to make room</string>
   <string name="advice_build">Build a %1$s</string>
   <string name="advice_upgrade">Upgrade the %1$s</string>
@@ -164,6 +179,7 @@
   <string name="temperature_change_fahrenheit">%1$+d°F</string>
   <string name="temperature_change_celsius">%1$+d°C</string>
   <string name="temperature_target">Target: up to %1$s</string>
+  <string name="temperature_target_range">Target: %1$s to %2$s</string>
   <string name="temperature_next">→ %1$s</string>
   <string name="temperature_description">%1$s: %2$s. %3$s</string>
 
@@ -179,9 +195,11 @@
   <string name="tag_fits">Fits here +%1$s</string>
   <string name="tag_fed_by">Fed by %1$s +%2$s</string>
   <string name="tag_robots">Robots +%1$s</string>
+  <string name="tag_superconductor">Superconductor: %1$s less power</string>
   <string name="tag_reclaimer">Reclaimer: needs %1$s less</string>
   <string name="speed_full">Running at full speed</string>
   <string name="speed_hot">Running at %1$s: this district is too hot</string>
+  <string name="speed_frozen">Running at %1$s: the cold is freezing this drill</string>
   <string name="speed_low_power">Running at %1$s: not enough power</string>
   <string name="speed_no_materials">Slowed down: not enough materials</string>
   <string name="speed_no_space">Slowed down: no space left for its product</string>
@@ -197,6 +215,8 @@
   <string name="now_cools">Cooling</string>
   <string name="now_helps">Factories here make</string>
   <string name="now_saves">Factories here save</string>
+  <string name="now_saves_power">Power saved by others here</string>
+  <string name="now_drill_speed">Drills in %1$s</string>
   <string name="now_heat">Heat in this district</string>
   <string name="now_planet_speed">Speed of the whole planet</string>
   <string name="now_district_speed">Speed of %1$s</string>
@@ -222,6 +242,7 @@
   <string name="note_upgrade_better">Upgrading gives more for the price than building another one.</string>
   <string name="note_build_better">Another %1$s would give more for the price.</string>
   <string name="heat_fine">Everything here runs at full speed.</string>
+  <string name="heat_frozen">Too cold for drills. They run at %1$s speed. Move something hot in beside them.</string>
   <string name="heat_hot">Too hot. Everything here runs at %1$s speed. Add a Radiator Fin or move something out.</string>
   <string name="list_separator">,\u0020</string>
 
@@ -295,6 +316,18 @@
   <string name="project_recycling_desc">Titanium blades that chew through any scrap, and a ring that sorts what is left.</string>
   <string name="project_recycling_reward">Reclaimers for every world.</string>
   <string name="project_recycling_clue">So much of what we dig up ends up on the floor.</string>
+  <string name="project_europa_landing">Europa landing</string>
+  <string name="project_europa_landing_desc">White, smooth and sealed tight. Out there the cold looks for every gap.</string>
+  <string name="project_europa_landing_reward">a foothold on Europa, and Cryo-Ice.</string>
+  <string name="project_europa_landing_clue">A tiny white dot circles the biggest planet of all.</string>
+  <string name="project_submarine">Submarine</string>
+  <string name="project_submarine_desc">Under all that ice there is an ocean. Somebody has to go and look.</string>
+  <string name="project_submarine_reward">warm springs for the drills, so they work in far colder places.</string>
+  <string name="project_submarine_clue">If the ice is this cold on top, how cold is it at the bottom?</string>
+  <string name="project_superconduction">Superconductors</string>
+  <string name="project_superconduction_desc">Cool a coil with Cryo-Ice, and power runs through it without losing a thing.</string>
+  <string name="project_superconduction_reward">Superconductors for every world.</string>
+  <string name="project_superconduction_clue">Cables get warm. What if they were really, really cold?</string>
 
   <!-- Solar System -->
   <string name="solar_title">Solar System</string>
@@ -302,10 +335,13 @@
   <string name="world_moon">Moon</string>
   <string name="world_mars">Mars</string>
   <string name="world_belt">Belt</string>
+  <string name="world_europa">Europa</string>
   <string name="world_earth_in_text">Earth</string>
   <string name="world_moon_in_text">the Moon</string>
   <string name="world_mars_in_text">Mars</string>
   <string name="world_belt_in_text">the Belt</string>
+  <string name="world_europa_in_text">Europa</string>
+  <string name="world_jupiter">Jupiter</string>
   <string name="world_unknown">Too far to tell</string>
   <string name="sky_hint">Tap a world on the map to fly there, or a ship to see what it carries.</string>
   <string name="sky_here">You are on %1$s. Back to the factory</string>
@@ -506,6 +542,22 @@
   <string name="evo_deep_sort_desc">Saves half as much again, for more power.</string>
   <string name="evo_scrap_drones">Scrap Drones</string>
   <string name="evo_scrap_drones_desc">Collect from the factories in every open district, but save a good deal less.</string>
+  <string name="evo_heated_auger">Heated Auger</string>
+  <string name="evo_heated_auger_desc">Melts its way down and warms everything around it. Little power, a lot of heat.</string>
+  <string name="evo_ice_saw">Ice Saw</string>
+  <string name="evo_ice_saw_desc">Cuts clean blocks. A lot of power, hardly any heat.</string>
+  <string name="evo_deep_core">Deep Core</string>
+  <string name="evo_deep_core_desc">Goes down to the oldest ice: half as much Cryo-Ice again. Takes more power and gets twice as hot.</string>
+  <string name="evo_gas_trap">Gas Trap</string>
+  <string name="evo_gas_trap_desc">Catches the gas in the ice and makes Fuel of it, but brings up less Cryo-Ice.</string>
+  <string name="evo_passive_coil">Passive Coil</string>
+  <string name="evo_passive_coil_desc">Keeps itself going. Little power, a lot of heat.</string>
+  <string name="evo_pumped_coil">Pumped Coil</string>
+  <string name="evo_pumped_coil_desc">Pumps its heat away. A lot of power, hardly any heat.</string>
+  <string name="evo_dense_coil">Dense Coil</string>
+  <string name="evo_dense_coil_desc">Saves half as much power again, but needs more itself.</string>
+  <string name="evo_long_lines">Long Lines</string>
+  <string name="evo_long_lines_desc">Reach the buildings in every open district, but save a good deal less.</string>
   <string name="evo_deep_vault">Deep Vault</string>
   <string name="evo_deep_vault_desc">Stores far more.</string>
   <string name="evo_quick_depot">Quick Depot</string>
@@ -568,6 +620,13 @@
   <string name="crew_line_prospector_done">My little probe already has the next rock on the hook. Good probe.</string>
   <string name="crew_line_recycling_idea">With Titanium blades I could shred our scrap and use it again. Half the floor is scrap.</string>
   <string name="crew_line_recycling_done">The Reclaimer turns waste into goods. In theory it even works on Dot\'s old lunch.</string>
+  <string name="crew_line_europa_idea">See the big striped one? It has a little white moon without a single scratch on it. I want to be the first scratch.</string>
+  <string name="crew_line_europa_done">Touchdown! It is like landing on a mirror. I may have skidded a little.</string>
+  <string name="crew_line_first_frost">The drill is frozen solid. The ice cools whatever stands on it, so give a drill something hot for a neighbor. For once I am glad about the heat.</string>
+  <string name="crew_line_first_cryo_ice">This ice is so cold that it does not melt in my hand. My hand is not happy about it.</string>
+  <string name="crew_line_submarine_done">There are warm springs down there! And something blinked at me. Could have been a lamp. Was it a lamp?</string>
+  <string name="crew_line_superconduction_idea">A coil in this ice would carry power without losing any. Half of what we make just warms up the cables.</string>
+  <string name="crew_line_superconduction_done">The coil floats all by itself. I keep poking it. It keeps floating.</string>
 
   <!-- While you were away -->
   <string name="offline_title">While you were away</string>

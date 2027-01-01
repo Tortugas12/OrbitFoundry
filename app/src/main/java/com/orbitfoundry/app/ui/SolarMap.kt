@@ -60,6 +60,7 @@ import com.orbitfoundry.sim.ShuttleInFlight
 import com.orbitfoundry.ui.canvas.ShipOnMap
 import com.orbitfoundry.ui.canvas.SkyCamera
 import com.orbitfoundry.ui.canvas.SkyFlight
+import com.orbitfoundry.ui.canvas.SkyName
 import com.orbitfoundry.ui.canvas.SkyNews
 import com.orbitfoundry.ui.canvas.SkyView
 import com.orbitfoundry.ui.canvas.drawSolarSystem
@@ -154,20 +155,26 @@ internal fun SolarMap(
     val style = MaterialTheme.typography.labelMedium
     val names = BodyId.entries.associateWith { stringResource(worldNameRes(it)) }
     val unknown = stringResource(R.string.world_unknown)
+    val giant = stringResource(R.string.world_jupiter)
     BoxWithConstraints(modifier = modifier.clipToBounds().background(tokens.background)) {
         val fontScale = LocalDensity.current.fontScale
         sky.window = Size(maxWidth.value, maxHeight.value)
         Canvas(modifier = Modifier.fillMaxSize().skyGestures(sky)) {
             scale(density, Offset.Zero) {
-                drawSolarSystem(art, sky.view, news, tokens, clock.seconds) { world, spot ->
+                drawSolarSystem(art, sky.view, news, tokens, clock.seconds) { name, spot ->
                     val text =
                         measurer.measure(
-                            text = names[world] ?: unknown,
+                            text =
+                                when (name) {
+                                    is SkyName.World -> names.getValue(name.world)
+                                    SkyName.Giant -> giant
+                                    SkyName.Unknown -> unknown
+                                },
                             style = style,
                             softWrap = false,
                             density = Density(1f, fontScale)
                         )
-                    val color = if (world == null) tokens.onSurfaceMuted else tokens.onBackground
+                    val color = if (name is SkyName.World) tokens.onBackground else tokens.onSurfaceMuted
                     drawText(text, color, Offset(spot.x - text.size.width / 2f, spot.y))
                 }
             }
@@ -183,9 +190,6 @@ internal fun SolarMap(
                     pick = SkyPick.World(world.takeIf { it in news.known })
                 }
             }
-        }
-        SkyTarget(unknown, OrbitTestTags.skyTarget("farthest"), sky, { it.farthest to it.farthestRadius }) {
-            pick = SkyPick.World(null)
         }
         for (ship in ships) {
             key(ship.id) {

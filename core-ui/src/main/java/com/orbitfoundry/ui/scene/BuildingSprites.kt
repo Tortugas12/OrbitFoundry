@@ -40,7 +40,8 @@ object BuildingSprites {
             ModuleType.FUSION_REACTOR to R.drawable.bld_moon_fusion_reactor,
             ModuleType.WIND_TURBINE to R.drawable.bld_mars_wind_turbine,
             ModuleType.ROBOT_HUB to R.drawable.bld_mars_robot_hub,
-            ModuleType.RECLAIMER to R.drawable.bld_belt_reclaimer
+            ModuleType.RECLAIMER to R.drawable.bld_belt_reclaimer,
+            ModuleType.SUPERCONDUCTOR to R.drawable.bld_europa_superconductor
         )
 
     private val moon: Map<ModuleType, Int> =
@@ -58,7 +59,8 @@ object BuildingSprites {
             ModuleType.FUSION_REACTOR to R.drawable.bld_moon_fusion_reactor,
             ModuleType.WIND_TURBINE to R.drawable.bld_mars_wind_turbine,
             ModuleType.ROBOT_HUB to R.drawable.bld_mars_robot_hub,
-            ModuleType.RECLAIMER to R.drawable.bld_belt_reclaimer
+            ModuleType.RECLAIMER to R.drawable.bld_belt_reclaimer,
+            ModuleType.SUPERCONDUCTOR to R.drawable.bld_europa_superconductor
         )
 
     private val mars: Map<ModuleType, Int> =
@@ -77,7 +79,8 @@ object BuildingSprites {
             ModuleType.SILICA_SIFTER to R.drawable.bld_mars_silica_sifter,
             ModuleType.WIND_TURBINE to R.drawable.bld_mars_wind_turbine,
             ModuleType.ROBOT_HUB to R.drawable.bld_mars_robot_hub,
-            ModuleType.RECLAIMER to R.drawable.bld_belt_reclaimer
+            ModuleType.RECLAIMER to R.drawable.bld_belt_reclaimer,
+            ModuleType.SUPERCONDUCTOR to R.drawable.bld_europa_superconductor
         )
 
     private val belt: Map<ModuleType, Int> =
@@ -97,7 +100,30 @@ object BuildingSprites {
             ModuleType.ROBOT_HUB to R.drawable.bld_belt_robot_hub,
             ModuleType.TITANIUM_MINER to R.drawable.bld_belt_titanium_miner,
             ModuleType.RECLAIMER to R.drawable.bld_belt_reclaimer,
+            ModuleType.SUPERCONDUCTOR to R.drawable.bld_europa_superconductor,
             ModuleType.LAUNCH_PAD to R.drawable.bld_belt_launch_pad
+        )
+
+    private val europa: Map<ModuleType, Int> =
+        mapOf(
+            ModuleType.ORE_EXTRACTOR to R.drawable.bld_europa_ore_extractor,
+            ModuleType.ALLOY_SMELTER to R.drawable.bld_europa_alloy_smelter,
+            ModuleType.COMPONENT_FAB to R.drawable.bld_europa_component_fabricator,
+            ModuleType.HULL_SHIPYARD to R.drawable.bld_europa_hull_shipyard,
+            ModuleType.FUEL_REFINERY to R.drawable.bld_europa_fuel_refinery,
+            ModuleType.SOLAR_ARRAY to R.drawable.bld_europa_solar_array,
+            ModuleType.RADIATOR_FIN to R.drawable.bld_europa_radiator_fin,
+            ModuleType.LAUNCH_PAD to R.drawable.bld_europa_launch_pad,
+            ModuleType.HELIUM3_HARVESTER to R.drawable.bld_europa_helium3_harvester,
+            ModuleType.BATTERY_BANK to R.drawable.bld_europa_battery_bank,
+            ModuleType.FUSION_REACTOR to R.drawable.bld_europa_fusion_reactor,
+            ModuleType.SILICA_SIFTER to R.drawable.bld_europa_silica_sifter,
+            ModuleType.WIND_TURBINE to R.drawable.bld_europa_wind_turbine,
+            ModuleType.ROBOT_HUB to R.drawable.bld_europa_robot_hub,
+            ModuleType.TITANIUM_MINER to R.drawable.bld_europa_titanium_miner,
+            ModuleType.RECLAIMER to R.drawable.bld_europa_reclaimer,
+            ModuleType.ICE_DRILL to R.drawable.bld_europa_ice_drill,
+            ModuleType.SUPERCONDUCTOR to R.drawable.bld_europa_superconductor
         )
 
     private fun picturesOf(bodyId: BodyId): Map<ModuleType, Int> =
@@ -106,6 +132,7 @@ object BuildingSprites {
             BodyId.MOON -> moon
             BodyId.MARS -> mars
             BodyId.BELT -> belt
+            BodyId.EUROPA -> europa
         }
 
     fun resIdFor(

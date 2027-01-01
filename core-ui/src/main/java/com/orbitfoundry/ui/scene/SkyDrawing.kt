@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.withSaveLayer
 import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.DeterministicRng
+import com.orbitfoundry.ui.canvas.drawGiant
 import com.orbitfoundry.ui.canvas.drawWorld
 import com.orbitfoundry.ui.theme.DeepSpaceIndigoTokens
 
@@ -52,6 +53,7 @@ private const val MOON_BY_DAY = 0.35f
 private const val GLOW_IN_SKY = 0.8f
 private const val SUN_WITHOUT_AIR = 0.62f
 private const val SUN_FROM_AFAR = 0.38f
+private const val GIANT_IN_SKY = 0.50f
 private val airlessTop = Color(0xFF04060F)
 private val airlessLow = Color(0xFF2A3350)
 private val airlessNight = Color(0xFF111833)
@@ -75,7 +77,14 @@ fun DrawScope.drawSceneSky(
     if (colors == null) {
         fillSky(sky, airlessTop, lerp(airlessNight, airlessLow, light.brightness))
         drawStars(sky, strength = 1f)
-        light.sun?.let { drawSun(sky.at(it), radius * SUN_WITHOUT_AIR, light) }
+        light.sun?.let {
+            drawSun(
+                sky.at(it),
+                radius * (if (light.giant == null) SUN_WITHOUT_AIR else SUN_FROM_AFAR),
+                light
+            )
+        }
+        light.giant?.let { drawGiant(sky.at(it), sky.height * GIANT_IN_SKY, sky.at(light.sun ?: Offset.Zero)) }
         light.neighbor?.let { drawNeighbor(art, light.neighborWorld, sky.at(it), radius, strength = 1f) }
         return
     }

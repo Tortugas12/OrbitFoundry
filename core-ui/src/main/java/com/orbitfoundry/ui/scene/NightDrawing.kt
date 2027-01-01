@@ -47,7 +47,7 @@ fun SceneView.lightOn(pad: Int): Color {
 
 internal fun SceneView.lightOnSilo(): Color = light.withLamps(silo)
 
-private val coldLooks = setOf(BodyId.MOON, BodyId.BELT)
+private val coldLooks = setOf(BodyId.MOON, BodyId.BELT, BodyId.EUROPA)
 
 private fun lampOf(building: BuildingView): Color = if (building.look in coldLooks) coldLight else warmLight
 

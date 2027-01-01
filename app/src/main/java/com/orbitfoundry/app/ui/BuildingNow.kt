@@ -21,6 +21,7 @@ import com.orbitfoundry.app.R
 import com.orbitfoundry.sim.ActionEffect
 import com.orbitfoundry.sim.BuildingReport
 import com.orbitfoundry.sim.Change
+import com.orbitfoundry.sim.DistrictId
 import com.orbitfoundry.sim.NightOutlook
 import com.orbitfoundry.sim.NumberFormatMode
 import com.orbitfoundry.sim.NumberFormatter
@@ -56,6 +57,7 @@ internal fun BuildingStats(
             amount(R.string.now_carries, now.cargo, after.cargo, mode) +
             help(R.string.now_helps, now.help, after.help, sign = "+") +
             help(R.string.now_saves, now.saves, after.saves, sign = "") +
+            help(R.string.now_saves_power, now.savesPower, after.savesPower, sign = "") +
             amount(R.string.now_cools, now.cooling, after.cooling, mode) +
             heat(now.temperature, after.temperature, settings)
     val shown = if (onlyChanges) lines.filter { it.isChange } else lines
@@ -89,7 +91,7 @@ internal fun RemovalStats(
                 label = stringResource(districtNameRes(district)),
                 before = temperatureText(change.before, settings.temperatureUnit),
                 after = temperatureText(change.after, settings.temperatureUnit),
-                isBetter = change.after < change.before,
+                isBetter = report.effect.likes(district, change),
                 symbol = Symbol.HEAT
             )
         }
@@ -105,6 +107,12 @@ internal fun RemovalStats(
     SpeedChanges(report.effect)
 }
 
+/** Cooler is better, except for drills in the cold. */
+internal fun ActionEffect.likes(
+    district: DistrictId,
+    change: Change
+): Boolean = drills[district]?.let { it.after > it.before } ?: (change.after < change.before)
+
 /** Only worth a line when buildings would really run faster or slower. */
 @Composable
 internal fun SpeedChanges(effect: ActionEffect) {
@@ -117,6 +125,9 @@ internal fun SpeedChanges(effect: ActionEffect) {
         listOfNotNull(speed(planet, effect.power), night) +
             effect.heat.map { (district, change) ->
                 speed(stringResource(R.string.now_district_speed, stringResource(districtNameRes(district))), change)
+            } +
+            effect.drills.map { (district, change) ->
+                speed(stringResource(R.string.now_drill_speed, stringResource(districtNameRes(district))), change)
             }
     for (line in lines) if (line.isChange) StatRow(line)
 }

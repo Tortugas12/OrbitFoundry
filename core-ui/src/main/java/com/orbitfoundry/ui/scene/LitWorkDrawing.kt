@@ -15,6 +15,7 @@ private const val FULL_TURN = (2.0 * PI).toFloat()
 private val moonDust = Color(0xFFDDE2EC)
 private val marsDust = Color(0xFFE09A66)
 private val beltDust = Color(0xFFB4ABA3)
+private val iceDust = Color(0xFFD8F3FF)
 
 /** A light on a picture: where it is and how far it reaches, in shares of the picture's sides. */
 private class Light(
@@ -27,6 +28,7 @@ private class Light(
 private val amberLight = Color(0xFFFFB347)
 private val silicaLight = Color(0xFFFFE39A)
 private val heliumLight = Color(0xFFC77DFF)
+private val fuelLight = Color(0xFFFF8FC0)
 private val titaniumLight = Color(0xFFFF5A4F)
 
 private const val GRAIN = 0.011f
@@ -272,6 +274,110 @@ private val beltLights: Map<ModuleType, List<Light>> =
             )
     )
 
+private val europaLights: Map<ModuleType, List<Light>> =
+    mapOf(
+        ModuleType.ALLOY_SMELTER to
+            listOf(
+                Light(0.5f, 0.46f, 0.19f, amberLight),
+                Light(0.5f, 0.65f, 0.1f, amberLight)
+            ),
+        ModuleType.BATTERY_BANK to
+            listOf(
+                Light(0.5f, 0.5f, 0.15f),
+                Light(0.4f, 0.725f, 0.07f),
+                Light(0.6f, 0.725f, 0.07f),
+                Light(0.27f, 0.62f, 0.07f),
+                Light(0.73f, 0.62f, 0.07f)
+            ),
+        ModuleType.COMPONENT_FAB to
+            listOf(
+                Light(0.32f, 0.5f, 0.1f),
+                Light(0.5f, 0.58f, 0.12f),
+                Light(0.68f, 0.5f, 0.1f)
+            ),
+        ModuleType.FUEL_REFINERY to
+            listOf(
+                Light(0.29f, 0.53f, 0.12f, fuelLight),
+                Light(0.5f, 0.4f, 0.12f, fuelLight),
+                Light(0.71f, 0.53f, 0.12f, fuelLight)
+            ),
+        ModuleType.FUSION_REACTOR to
+            listOf(
+                Light(0.5f, 0.42f, 0.2f),
+                Light(0.5f, 0.58f, 0.14f)
+            ),
+        ModuleType.HELIUM3_HARVESTER to
+            listOf(
+                Light(0.5f, 0.545f, 0.16f, heliumLight)
+            ),
+        ModuleType.HULL_SHIPYARD to
+            listOf(
+                Light(0.4f, 0.42f, 0.09f),
+                Light(0.6f, 0.45f, 0.09f)
+            ),
+        ModuleType.ICE_DRILL to
+            listOf(
+                Light(0.5f, 0.65f, 0.17f),
+                Light(0.74f, 0.52f, 0.11f)
+            ),
+        ModuleType.LAUNCH_PAD to
+            listOf(
+                Light(0.44f, 0.3f, 0.06f),
+                Light(0.56f, 0.3f, 0.06f),
+                Light(0.33f, 0.7f, 0.07f),
+                Light(0.67f, 0.7f, 0.07f)
+            ),
+        ModuleType.ORE_EXTRACTOR to
+            listOf(
+                Light(0.5f, 0.45f, 0.1f),
+                Light(0.5f, 0.57f, 0.11f),
+                Light(0.5f, 0.69f, 0.12f)
+            ),
+        ModuleType.RADIATOR_FIN to
+            listOf(
+                Light(0.565f, 0.51f, 0.13f),
+                Light(0.67f, 0.77f, 0.08f)
+            ),
+        ModuleType.RECLAIMER to
+            listOf(
+                Light(0.5f, 0.35f, 0.16f)
+            ),
+        ModuleType.ROBOT_HUB to
+            listOf(
+                Light(0.38f, 0.37f, 0.07f),
+                Light(0.36f, 0.54f, 0.07f),
+                Light(0.655f, 0.545f, 0.07f),
+                Light(0.55f, 0.745f, 0.06f)
+            ),
+        ModuleType.SILICA_SIFTER to
+            listOf(
+                Light(0.5f, 0.33f, 0.12f, silicaLight),
+                Light(0.5f, 0.66f, 0.12f, silicaLight)
+            ),
+        ModuleType.SOLAR_ARRAY to
+            listOf(
+                Light(0.4f, 0.21f, 0.09f),
+                Light(0.6f, 0.4f, 0.13f)
+            ),
+        ModuleType.SUPERCONDUCTOR to
+            listOf(
+                Light(0.5f, 0.2f, 0.12f),
+                Light(0.5f, 0.34f, 0.15f),
+                Light(0.5f, 0.58f, 0.13f)
+            ),
+        ModuleType.TITANIUM_MINER to
+            listOf(
+                Light(0.64f, 0.37f, 0.11f, titaniumLight),
+                Light(0.18f, 0.69f, 0.07f),
+                Light(0.37f, 0.79f, 0.07f)
+            ),
+        ModuleType.WIND_TURBINE to
+            listOf(
+                Light(0.5f, 0.17f, 0.1f),
+                Light(0.48f, 0.47f, 0.06f)
+            )
+    )
+
 /** A machine that a world doesn't have of its own comes from the next one that has it. */
 private fun lightsOf(building: BuildingView): List<Light> {
     val own =
@@ -279,9 +385,10 @@ private fun lightsOf(building: BuildingView): List<Light> {
             BodyId.EARTH, BodyId.MOON -> moonLights
             BodyId.MARS -> marsLights
             BodyId.BELT -> beltLights
+            BodyId.EUROPA -> europaLights
         }
     val type = building.type
-    return own[type] ?: marsLights[type] ?: beltLights[type] ?: listOf(beacon)
+    return own[type] ?: marsLights[type] ?: beltLights[type] ?: europaLights[type] ?: listOf(beacon)
 }
 
 /** Where a machine throws up dust, by the world it looks like. */
@@ -292,7 +399,9 @@ private val dustyFeet: Map<Pair<BodyId, ModuleType>, Offset> =
         (BodyId.MARS to ModuleType.ORE_EXTRACTOR) to Offset(0.50f, 0.70f),
         (BodyId.MARS to ModuleType.HELIUM3_HARVESTER) to Offset(0.195f, 0.518f),
         (BodyId.BELT to ModuleType.ORE_EXTRACTOR) to Offset(0.50f, 0.50f),
-        (BodyId.BELT to ModuleType.TITANIUM_MINER) to Offset(0.28f, 0.42f)
+        (BodyId.BELT to ModuleType.TITANIUM_MINER) to Offset(0.28f, 0.42f),
+        (BodyId.EUROPA to ModuleType.ORE_EXTRACTOR) to Offset(0.50f, 0.69f),
+        (BodyId.EUROPA to ModuleType.ICE_DRILL) to Offset(0.50f, 0.60f)
     )
 
 private fun dustOn(look: BodyId): Color =
@@ -300,6 +409,7 @@ private fun dustOn(look: BodyId): Color =
         BodyId.EARTH, BodyId.MOON -> moonDust
         BodyId.MARS -> marsDust
         BodyId.BELT -> beltDust
+        BodyId.EUROPA -> iceDust
     }
 
 /** Without air there is no smoke, so the machines on newer worlds show with their lights that they work. */

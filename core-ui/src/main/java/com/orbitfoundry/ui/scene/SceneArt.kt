@@ -53,6 +53,12 @@ private val siloPictures: Map<BodyId, SiloPictures> =
                 R.drawable.bld_belt_common_silo,
                 R.drawable.belt_belt_sorter,
                 R.drawable.belt_belt_sorter_closed
+            ),
+        BodyId.EUROPA to
+            SiloPictures(
+                R.drawable.bld_europa_common_silo,
+                R.drawable.belt_europa_sorter,
+                R.drawable.belt_europa_sorter_closed
             )
     )
 

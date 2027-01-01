@@ -41,7 +41,7 @@ a quarter of their speed while the player is away, for up to 12 hours.
 
 The buildings tell the same story on the way: Earth looks old and used, and each world after it cleaner and finer.
 
-## What exists now (Earth, the Moon, Mars and the Belt)
+## What exists now (the whole solar system up to Europa)
 
 | Step | Content | State |
 |---|---|---|
@@ -50,9 +50,9 @@ The buildings tell the same story on the way: Earth looks old and used, and each
 | 3 | The Moon: day and night, batteries, fusion, shipping, the flight there | **Done** |
 | 4 | Mars: dust storms, Silica, Wind Turbines, Robot Hubs | **Done** |
 | 5 | The Belt: rocks that run low, Titanium, Reclaimers | **Done** |
+| 6 | Europa: drills that freeze, Cryo-Ice, Superconductors | **Done** |
 
-Europa and the Dyson Sphere follow as one update each. The app ends in the Belt until then, so it should not go out as
-a store release.
+The Dyson Sphere follows as one update. The app ends on Europa until then, so it should not go out as a store release.
 
 ### Districts
 
@@ -124,17 +124,17 @@ comes from space nobody needs, and from everyone only where there is too little 
 also takes the material of a newer world, for buildings and the silo alike. The first upgrade of each kind rebuilds the
 building, and from then on it looks like its counterpart there.
 
-The plan for the whole solar system:
+The whole solar system:
 
 | World | 11–14 | 15–18 | 19–22 | 23–25 |
 |---|---|---|---|---|
 | Earth | Helium-3 (Moon) | Silica (Mars) | Titanium (Belt) | Cryo-Ice (Europa) |
 | Moon | Silica | Titanium | Cryo-Ice | Cryo-Ice |
 | Mars | Titanium | Cryo-Ice | Cryo-Ice | Cryo-Ice |
+| Belt | Cryo-Ice | Cryo-Ice | Cryo-Ice | Cryo-Ice |
 
-The panel says which world a level waits for. Worlds that aren't in the game yet are left out: until Europa
-exists, Earth uses Titanium from 19 on, and the Belt has no limit at 10. Each new world also brings machines that are useful on the
-older ones.
+The panel says which world a level waits for. Europa is the newest world, so nothing limits it. Each new world also
+brings machines that are useful on the older ones.
 
 ### Mars
 
@@ -176,6 +176,27 @@ older ones.
 - With more than three worlds they share one tab, which opens a list. The number keys still work.
 - `BeltTest` keeps several ways to run the Belt close to each other.
 
+### Europa
+
+| District | Pads | Fits | Ground |
+|---|---|---|---|
+| Ice Field | 5 | Ore Extractor, Ice Drill | Ice |
+| Pale Ridge | 4 | Factories, Robot Hub, Reclaimer, Superconductor | Ice |
+| Rock Rift | 4 | Power, Radiator Fin, Ice Drill | Rock |
+| Ice Harbor | 3 | Refinery, Launch Pad | Ice |
+
+- **The ice** (`Ice.kt`) cools every building that stands on it, the bigger the more. A district is therefore as warm as
+  its buildings are on average, and levels change little about that. Above 32 °F the ice thins and the usual heat slows
+  everything down.
+- **Drills freeze.** Below half of a district's warmth they slow down, to 40% at worst. So a drill likes a hot factory
+  beside it, and the hot versions are suddenly the good ones. Other buildings don't mind the cold.
+- **Ice Drill:** only on Europa. Cryo-Ice is for levels 23 and up on Earth, 19 on the Moon, 15 on Mars and 11 in the Belt.
+- **Superconductor:** every other building in its district runs on about a third less power. A second one in reach adds
+  nothing. For every world.
+- **Submarine:** a project on Europa. It finds warm springs, and drills then freeze much later.
+- The thermometers show a zone with a cold end only where a drill stands. A snowflake marks a district where one freezes.
+- `EuropaTest` keeps the sorted and the mixed way to build apart, and checks that the hint for frozen drills works.
+
 ### Ideas and projects
 
 `Projects.kt`. Doing things gives the crew ideas, an idea becomes a project, and a project takes 2 to 4 deliveries. It
@@ -194,6 +215,9 @@ takes shape on the horizon. Ideas that haven't come yet are silhouettes with a c
 | Belt landing | Robotics | The Belt and Titanium Miners |
 | Prospector probe | A rock that is half empty | New rocks in half the time |
 | Recycling | The first Titanium | Reclaimers |
+| Europa landing | Recycling | Europa and Ice Drills |
+| Submarine | A drill that stood in the cold | Drills that freeze later |
+| Superconductors | The first Cryo-Ice | Superconductors |
 
 Ideas follow from what the player has, so they can come late but can't be missed. They may come while the player is
 away. Deliveries, launches and choices are always the player's.
@@ -307,6 +331,8 @@ Factories leave enough stock in place to afford the next level of whatever makes
 | `ROBOTS` | The same, and Robot Hubs can be built |
 | `BELT` | The crew lands in the Belt |
 | `RECLAIMERS` | The same, and Reclaimers can be built |
+| `EUROPA` | The crew lands on Europa |
+| `SUPERCONDUCTORS` | The same, and Superconductors can be built |
 | `LEVEL 1` to `LEVEL 25` | Every building and silo is at this level |
 | `FILL` | Every silo is full |
 | `HOUR` | One hour goes by at full speed |

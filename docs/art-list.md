@@ -92,10 +92,14 @@ Every object of Mars has its real picture. The originals are in `art/mars/`.
 
 Every object of the Belt has its real picture. The originals are in `art/belt/`.
 
-## 7. Europa and the Dyson Sphere
+## 7. Europa
 
-All pictures are there and wait for their updates: `art/europa/` holds the buildings, the sorters, the ships, the planet,
-Cryo-Ice and the submarine, and `art/dyson/` the six parts and the finished sphere.
+Every object of Europa has its real picture. The originals are in `art/europa/`. Jupiter, which stands in its sky and on
+the map, is part of the background and drawn in code (`GiantDrawing.kt`).
+
+## The Dyson Sphere
+
+All pictures are there and wait for their update: `art/dyson/` holds the six parts and the finished sphere.
 
 ## 8. New worlds
 

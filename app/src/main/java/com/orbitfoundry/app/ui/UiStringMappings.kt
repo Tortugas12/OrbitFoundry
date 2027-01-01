@@ -29,7 +29,11 @@ private val districtTexts: Map<DistrictId, Pair<Int, Int>> =
         DistrictId.BELT_NEAR_ROCKS to (R.string.district_near_rocks to R.string.district_near_rocks_desc),
         DistrictId.BELT_WORKS to (R.string.district_anchor_yard to R.string.district_anchor_yard_desc),
         DistrictId.BELT_FAR_ROCKS to (R.string.district_far_rocks to R.string.district_far_rocks_desc),
-        DistrictId.BELT_DOCK to (R.string.district_belt_dock to R.string.district_belt_dock_desc)
+        DistrictId.BELT_DOCK to (R.string.district_belt_dock to R.string.district_belt_dock_desc),
+        DistrictId.EUROPA_ICE_FIELD to (R.string.district_ice_field to R.string.district_ice_field_desc),
+        DistrictId.EUROPA_RIDGE to (R.string.district_ice_ridge to R.string.district_ice_ridge_desc),
+        DistrictId.EUROPA_RIFT to (R.string.district_rock_rift to R.string.district_rock_rift_desc),
+        DistrictId.EUROPA_HARBOR to (R.string.district_ice_harbor to R.string.district_ice_harbor_desc)
     )
 
 @StringRes
@@ -49,6 +53,7 @@ fun resourceNameRes(resource: ResourceType): Int =
         ResourceType.HELIUM3 -> R.string.res_helium3
         ResourceType.SILICA -> R.string.res_silica
         ResourceType.TITANIUM -> R.string.res_titanium
+        ResourceType.CRYO_ICE -> R.string.res_cryo_ice
     }
 
 /** A map and not a when, because every world adds some. `TextsTest` checks that none is missing. */
@@ -69,7 +74,9 @@ private val moduleTexts: Map<ModuleType, Pair<Int, Int>> =
         ModuleType.WIND_TURBINE to (R.string.mod_wind_turbine to R.string.mod_wind_turbine_desc),
         ModuleType.ROBOT_HUB to (R.string.mod_robot_hub to R.string.mod_robot_hub_desc),
         ModuleType.TITANIUM_MINER to (R.string.mod_titanium_miner to R.string.mod_titanium_miner_desc),
-        ModuleType.RECLAIMER to (R.string.mod_reclaimer to R.string.mod_reclaimer_desc)
+        ModuleType.RECLAIMER to (R.string.mod_reclaimer to R.string.mod_reclaimer_desc),
+        ModuleType.ICE_DRILL to (R.string.mod_ice_drill to R.string.mod_ice_drill_desc),
+        ModuleType.SUPERCONDUCTOR to (R.string.mod_superconductor to R.string.mod_superconductor_desc)
     )
 
 @StringRes

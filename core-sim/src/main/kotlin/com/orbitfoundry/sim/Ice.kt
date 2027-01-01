@@ -48,6 +48,18 @@ object Ice {
             null
         }
 
+    /** The same, but only where a drill stands that the cold would bother. */
+    fun coldLimitNow(
+        body: BodyState,
+        district: DistrictId,
+        state: GameState
+    ): Double? = if (hasDrill(body, district)) coldLimit(district, state) else null
+
+    internal fun hasDrill(
+        body: BodyState,
+        district: DistrictId
+    ): Boolean = Districts.padIndices(district).any { isDrill(body.pads[it].activeType) }
+
     /** What the ice below one building takes away. */
     internal fun coolingUnder(
         bodyId: BodyId,

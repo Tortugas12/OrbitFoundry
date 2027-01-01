@@ -114,11 +114,13 @@ private val cargoShips: Map<BodyId, CargoShip> =
         BodyId.EARTH to CargoShip(JourneyPicture.EARTH_SHIP, Offset(0.5f, 0.60f)),
         BodyId.MOON to CargoShip(JourneyPicture.MOON_SHIP, Offset(0.5f, 0.57f)),
         BodyId.MARS to CargoShip(JourneyPicture.MARS_SHIP, Offset(0.5f, 0.59f)),
-        BodyId.BELT to CargoShip(JourneyPicture.BELT_SHIP, Offset(0.5f, 0.47f))
+        BodyId.BELT to CargoShip(JourneyPicture.BELT_SHIP, Offset(0.5f, 0.47f)),
+        BodyId.EUROPA to CargoShip(JourneyPicture.EUROPA_SHIP, Offset(0.5f, 0.59f))
     )
 private val moonDustCloud = Color(0xFFC9CFDB)
 private val marsDustCloud = Color(0xFFDFA379)
 private val rockDustCloud = Color(0xFFA9A29B)
+private val iceCloud = Color(0xFFE3F4FA)
 private val rocketSteam = Color(0xFFF4F6FA)
 
 /** What an engine stirs up near the ground. */
@@ -128,6 +130,7 @@ internal fun cloudOn(world: BodyId): Color =
         BodyId.MOON -> moonDustCloud
         BodyId.MARS -> marsDustCloud
         BodyId.BELT -> rockDustCloud
+        BodyId.EUROPA -> iceCloud
     }
 
 /** Where a ship stands on this world: on its Launch Pad, or else at [without]. */

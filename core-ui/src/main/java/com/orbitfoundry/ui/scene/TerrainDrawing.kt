@@ -84,12 +84,24 @@ private val BELT_PALETTE =
         floor = Color(0xFFB9AFA5)
     )
 
+private val EUROPA_PALETTE =
+    Palette(
+        far = Color(0xFF8FB0C4),
+        near = Color(0xFF7C9FB5),
+        groundTop = Color(0xFFCFE3EC),
+        groundBottom = Color(0xFF93B4C6),
+        plantDark = Color(0xFF7FA3B8),
+        plantLight = Color(0xFFE6F6FC),
+        floor = Color(0xFFE9F4F8)
+    )
+
 private fun paletteOf(bodyId: BodyId): Palette =
     when (bodyId) {
         BodyId.EARTH -> EARTH_PALETTE
         BodyId.MOON -> MOON_PALETTE
         BodyId.MARS -> MARS_PALETTE
         BodyId.BELT -> BELT_PALETTE
+        BodyId.EUROPA -> EUROPA_PALETTE
     }
 
 /** Each district has its own ground, so it can be recognized without reading its sign. */
@@ -109,7 +121,11 @@ internal val districtGround: Map<DistrictId, Pair<Color, Color>> =
         DistrictId.BELT_NEAR_ROCKS to (Color(0xFFA2968B) to Color(0xFF6A6058)),
         DistrictId.BELT_WORKS to (Color(0xFF8F969F) to Color(0xFF5B626B)),
         DistrictId.BELT_DOCK to (Color(0xFFB3AEA7) to Color(0xFF77726C)),
-        DistrictId.BELT_FAR_ROCKS to (Color(0xFF9A8279) to Color(0xFF5F4C47))
+        DistrictId.BELT_FAR_ROCKS to (Color(0xFF9A8279) to Color(0xFF5F4C47)),
+        DistrictId.EUROPA_ICE_FIELD to (Color(0xFFBFE4F2) to Color(0xFF7FB3CB)),
+        DistrictId.EUROPA_RIDGE to (Color(0xFFB4C3CF) to Color(0xFF8397A8)),
+        DistrictId.EUROPA_RIFT to (Color(0xFFB08F82) to Color(0xFF7A5D55)),
+        DistrictId.EUROPA_HARBOR to (Color(0xFFDDE8ED) to Color(0xFFA9BCC6))
     )
 
 /** Puts a color of the land into the light of the hour. */
@@ -132,6 +148,9 @@ private const val CLOSED_LAYER_ALPHA = 0.045f
 private const val SPECKS = 60
 private const val TUFT_INSET = 0.055f
 private const val RIDGE_STEPS = 96
+
+/** With a runway. */
+private val ports = setOf(DistrictId.EARTH_SPACEPORT, DistrictId.MARS_PORT, DistrictId.EUROPA_HARBOR)
 private const val PLANT_SEED = 40127L
 private const val PLANTS_BETWEEN = 34
 private const val PLANTS_PER_CLOSED_PLOT = 14
@@ -168,6 +187,7 @@ fun DrawScope.drawTerrain(
         topLeft = ground.topLeft,
         size = ground.size
     )
+    if (bodyId == BodyId.EUROPA) drawCracks(ground, layout.padRadius)
     drawPlants(ground, PLANTS_BETWEEN, PLANT_SEED, palette, tone, layout)
     val silo = layout.silo
     drawFloor(Offset(silo.center.x, silo.bottom - silo.height * SILO_FOOT), silo.width / 2f, tone.of(palette.floor))
@@ -265,7 +285,8 @@ private fun DrawScope.drawPlot(
     if (!open) return
     drawPlotMarks(plot, bottom, top, layout)
     drawSpecks(plot, bottom, top)
-    drawTufts(plot, tone.of(palette.plantLight), tone.of(palette.plantDark))
+    // Nothing grows in over the ice.
+    if (palette !== EUROPA_PALETTE) drawTufts(plot, tone.of(palette.plantLight), tone.of(palette.plantDark))
 }
 
 /** Dug steps, worn floors or a runway, depending on the district. */
@@ -279,7 +300,7 @@ private fun DrawScope.drawPlotMarks(
     val faint = 0.40f
     val line = 2f
     when (plot.id) {
-        DistrictId.EARTH_QUARRY, DistrictId.MOON_MARE, DistrictId.MARS_DUNES ->
+        DistrictId.EARTH_QUARRY, DistrictId.MOON_MARE, DistrictId.MARS_DUNES, DistrictId.EUROPA_ICE_FIELD ->
             for (ring in 1..TERRACES) {
                 val inset = 0.09f + ring * 0.13f
                 val step = plotOutline(plot, inset, roughness = 0.3f)
@@ -287,7 +308,7 @@ private fun DrawScope.drawPlotMarks(
                 translate(top = line) { drawPath(step, light.copy(alpha = faint), style = Stroke(line)) }
                 drawPath(step, shade.copy(alpha = faint), style = Stroke(line * 2f))
             }
-        DistrictId.EARTH_POWER_RIDGE, DistrictId.MOON_BRIGHT_RIDGE, DistrictId.MARS_WINDY_RIM ->
+        DistrictId.EARTH_POWER_RIDGE, DistrictId.MOON_BRIGHT_RIDGE, DistrictId.MARS_WINDY_RIM, DistrictId.EUROPA_RIFT ->
             for (ring in 1..TERRACES) {
                 val inset = 0.12f + ring * 0.16f
                 drawPath(
@@ -301,7 +322,7 @@ private fun DrawScope.drawPlotMarks(
             for (pad in plot.padIndices) drawFloor(layout.padCenters[pad], layout.padRadius, floor)
         }
     }
-    if (plot.id == DistrictId.EARTH_SPACEPORT || plot.id == DistrictId.MARS_PORT) {
+    if (plot.id in ports) {
         val dash = PathEffect.dashPathEffect(floatArrayOf(18f, 12f))
         val y = area.bottom - area.height * 0.09f
         val inset = area.width * 0.10f

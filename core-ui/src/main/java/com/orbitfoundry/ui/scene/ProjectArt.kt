@@ -40,6 +40,10 @@ internal class ArtPiece(
     }
 }
 
+/** Every project needs one, for its card. */
+val projectsWithPicture: Set<ProjectId>
+    get() = ProjectArt.withPicture
+
 /** What each project looks like, on its card and on the horizon. */
 internal object ProjectArt {
     /** The part of the launch table's picture that is below its top. */
@@ -58,6 +62,7 @@ internal object ProjectArt {
     private val moonLander = listOf(ArtPiece(JourneyPicture.LANDER, height = 0.93f))
     private val marsLander = listOf(ArtPiece(JourneyPicture.MARS_LANDER, height = 0.68f))
     private val beltLander = listOf(ArtPiece(JourneyPicture.BELT_LANDER, height = 0.62f))
+    private val europaLander = listOf(ArtPiece(JourneyPicture.EUROPA_LANDER, height = 0.60f))
     private val mast = listOf(ArtPiece(JourneyPicture.WEATHER_MAST, height = 1f))
     private val prospector = listOf(ArtPiece(JourneyPicture.PROSPECTOR, height = 0.76f, bottom = 0.90f))
 
@@ -75,6 +80,9 @@ internal object ProjectArt {
     private val beltRocket =
         listOf(table(0.30f), ArtPiece(JourneyPicture.BELT_ROCKET, height = 1.55f, bottom = onTable(0.30f)))
 
+    private val europaRocket =
+        listOf(table(0.30f), ArtPiece(JourneyPicture.EUROPA_ROCKET, height = 1.55f, bottom = onTable(0.30f)))
+
     /** It takes a rocket to leave Earth. Everywhere else the lander is strong enough. */
     fun craft(
         from: BodyId,
@@ -82,6 +90,7 @@ internal object ProjectArt {
     ): List<ArtPiece> =
         when {
             from != BodyId.EARTH -> lander(newest)
+            newest == BodyId.EUROPA -> europaRocket
             newest == BodyId.BELT -> beltRocket
             newest == BodyId.MARS -> marsRocket
             else -> moonRocket
@@ -93,24 +102,34 @@ internal object ProjectArt {
             BodyId.EARTH, BodyId.MOON -> moonLander
             BodyId.MARS -> marsLander
             BodyId.BELT -> beltLander
+            BodyId.EUROPA -> europaLander
         }
 
+    /** A map and not a when, because every world adds some. `EuropaScreensTest` checks that none is missing. */
+    private val pictures: Map<ProjectId, List<ArtPiece>> =
+        mapOf(
+            ProjectId.BETTER_DRILLING to listOf(ArtPiece(JourneyPicture.DRILL_RIG, height = 1f)),
+            ProjectId.ENGINE_TEST_STAND to listOf(ArtPiece(JourneyPicture.TEST_STAND, height = 1f)),
+            ProjectId.TEST_ROCKET to listOf(ArtPiece(JourneyPicture.TEST_ROCKET, height = 1f)),
+            ProjectId.SATELLITE to listOf(ArtPiece(JourneyPicture.SATELLITE, height = 0.63f, bottom = 0.815f)),
+            ProjectId.MOON_LANDING to moonLander,
+            ProjectId.FUSION to listOf(ArtPiece(JourneyPicture.REACTOR, height = 1f)),
+            ProjectId.MARS_LANDING to marsLander,
+            ProjectId.WEATHER_MAST to mast,
+            ProjectId.ROBOTICS to listOf(ArtPiece(JourneyPicture.ROBOTS, height = 1f)),
+            ProjectId.BELT_LANDING to beltLander,
+            ProjectId.PROSPECTOR to prospector,
+            ProjectId.RECYCLING to listOf(ArtPiece(JourneyPicture.RECLAIMER, height = 1f)),
+            ProjectId.EUROPA_LANDING to europaLander,
+            ProjectId.SUBMARINE to listOf(ArtPiece(JourneyPicture.SUBMARINE, height = 0.66f, bottom = 0.90f)),
+            ProjectId.SUPERCONDUCTION to listOf(ArtPiece(JourneyPicture.SUPERCONDUCTOR, height = 1f))
+        )
+
+    val withPicture: Set<ProjectId>
+        get() = pictures.keys
+
     /** What the project is about, for its card. */
-    fun picture(id: ProjectId): List<ArtPiece> =
-        when (id) {
-            ProjectId.BETTER_DRILLING -> listOf(ArtPiece(JourneyPicture.DRILL_RIG, height = 1f))
-            ProjectId.ENGINE_TEST_STAND -> listOf(ArtPiece(JourneyPicture.TEST_STAND, height = 1f))
-            ProjectId.TEST_ROCKET -> listOf(ArtPiece(JourneyPicture.TEST_ROCKET, height = 1f))
-            ProjectId.SATELLITE -> listOf(ArtPiece(JourneyPicture.SATELLITE, height = 0.63f, bottom = 0.815f))
-            ProjectId.MOON_LANDING -> moonLander
-            ProjectId.FUSION -> listOf(ArtPiece(JourneyPicture.REACTOR, height = 1f))
-            ProjectId.MARS_LANDING -> marsLander
-            ProjectId.WEATHER_MAST -> mast
-            ProjectId.ROBOTICS -> listOf(ArtPiece(JourneyPicture.ROBOTS, height = 1f))
-            ProjectId.BELT_LANDING -> beltLander
-            ProjectId.PROSPECTOR -> prospector
-            ProjectId.RECYCLING -> listOf(ArtPiece(JourneyPicture.RECLAIMER, height = 1f))
-        }
+    fun picture(id: ProjectId): List<ArtPiece> = pictures.getValue(id)
 
     /** What stands on the horizon meanwhile. A satellite and a lander travel inside a rocket. */
     fun onSite(id: ProjectId): List<ArtPiece> =
@@ -120,6 +139,7 @@ internal object ProjectArt {
             ProjectId.MOON_LANDING -> moonRocket
             ProjectId.MARS_LANDING -> marsRocket
             ProjectId.BELT_LANDING -> beltRocket
+            ProjectId.EUROPA_LANDING -> europaRocket
             else -> picture(id)
         }
 }

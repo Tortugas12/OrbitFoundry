@@ -73,7 +73,10 @@ enum class StatusHealth {
     POWER_SOFT_THROTTLED,
     HEAT_SOFT_THROTTLED,
     BOTH_THROTTLED,
-    HOLDING_CARGO
+    HOLDING_CARGO,
+
+    /** A drill stands in the cold. */
+    FROZEN
 }
 
 @Serializable

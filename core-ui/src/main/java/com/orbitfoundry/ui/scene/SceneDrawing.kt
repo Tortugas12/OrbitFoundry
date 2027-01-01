@@ -408,7 +408,7 @@ private fun DrawScope.drawSignGauge(
     reading: ThermometerReading,
     tokens: OrbitColorTokens
 ) {
-    drawThermalBar(bar, reading.zoneEnd, tokens)
+    drawThermalBar(bar, reading.zone, tokens)
     val x = bar.left + bar.width * reading.now
     val over = 2.5f
     val needle = 2.6f

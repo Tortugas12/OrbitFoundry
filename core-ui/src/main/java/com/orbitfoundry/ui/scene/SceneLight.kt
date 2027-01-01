@@ -24,6 +24,10 @@ interface SceneLight {
 
     val neighborWorld: BodyId
 
+    /** Where the giant planet stands that this world goes around. */
+    val giant: Offset?
+        get() = null
+
     /** Null without air: such a sky is always black. */
     val sky: SkyColors?
 

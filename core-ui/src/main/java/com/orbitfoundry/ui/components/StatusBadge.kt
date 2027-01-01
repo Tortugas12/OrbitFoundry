@@ -25,6 +25,7 @@ fun colorForStatus(
         StatusHealth.HEAT_SOFT_THROTTLED -> tokens.heatAlert
         StatusHealth.BOTH_THROTTLED -> tokens.heatAlert
         StatusHealth.HOLDING_CARGO -> tokens.holdingCargo
+        StatusHealth.FROZEN -> tokens.primaryAccent
     }
 
 @Composable

@@ -40,9 +40,15 @@ private val sunEdge = Color(0xFFFFA63D)
 
 /** The radius of each world in shares of the window's shorter side, with the whole system in view. */
 private val worldSizes =
-    mapOf(BodyId.EARTH to 0.040f, BodyId.MOON to 0.019f, BodyId.MARS to 0.031f, BodyId.BELT to 0.027f)
+    mapOf(
+        BodyId.EARTH to 0.040f,
+        BodyId.MOON to 0.019f,
+        BodyId.MARS to 0.031f,
+        BodyId.BELT to 0.027f,
+        BodyId.EUROPA to 0.020f
+    )
 private const val UNKNOWN_SIZE = 0.020f
-private const val FARTHEST_SIZE = 0.034f
+private const val GIANT_SIZE = 0.056f
 private const val SHIP_SIZE = 0.060f
 
 /** A cargo ship on its way. */
@@ -74,8 +80,10 @@ class SkyView(
     internal val sun: Offset = camera.toScreen(Offset.Zero, sec)
     internal val sunRadius: Float = short * SUN_SIZE * camera.growth
     val shipSide: Float = (short * SHIP_SIZE * camera.growth).coerceIn(SMALLEST_SHIP, LARGEST_SHIP)
-    val farthest: Offset = camera.toScreen(SkyMap.farthest(sec), sec)
-    val farthestRadius: Float = short * FARTHEST_SIZE * camera.growth
+
+    /** The giant planet that Europa goes around. Nobody can land there. */
+    internal val giant: Offset = camera.toScreen(SkyMap.planet(BodyId.EUROPA, sec), sec)
+    internal val giantRadius: Float = short * GIANT_SIZE * camera.growth
 
     fun center(world: BodyId): Offset = camera.toScreen(SkyMap.place(world, sec), sec)
 
@@ -98,38 +106,65 @@ class SkyView(
     }
 }
 
-/** Everything in dp. [label] is asked to write below each world. Null stands for one that nobody knows yet. */
+/** What is written below something on the map. */
+sealed interface SkyName {
+    data class World(val world: BodyId) : SkyName
+
+    data object Giant : SkyName
+
+    /** Nobody knows yet what this is. */
+    data object Unknown : SkyName
+}
+
+/** Everything in dp. [label] is asked to write below each world. */
 fun DrawScope.drawSolarSystem(
     art: JourneyArt?,
     view: SkyView,
     news: SkyNews,
     tokens: OrbitColorTokens,
     seconds: Float,
-    label: DrawScope.(BodyId?, Offset) -> Unit
+    label: DrawScope.(SkyName, Offset) -> Unit
 ) {
     drawFarStars(view, tokens)
     for (world in BodyId.entries) drawOrbit(world, view, news, tokens)
-    drawEllipse(view.sun, SkyMap.edge, view, tokens.ringLine.copy(FAR_ALPHA), Stroke(LINE))
     drawSun(view)
     for (ship in news.ships) drawWay(ship, view, isPicked = ship.id == news.pickedShip, tokens)
-    drawUnknown(view.farthest, view.farthestRadius, tokens, label)
     // What is nearer to the viewer lies over what is behind it.
-    for (world in BodyId.entries.sortedBy { view.center(it).y }) {
-        val center = view.center(world)
-        if (world !in news.known) {
-            drawUnknown(center, view.radius(world, isKnown = false), tokens, label)
-        } else if (art != null) {
-            drawKnownWorld(art, world, view, news, tokens)
-            if (world == BodyId.EARTH) drawSatellite(art, center, view.radius(world), seconds)
-            label(world, center + Offset(0f, view.radius(world) * LABEL_BELOW + LABEL_GAP))
-        }
+    val worlds = BodyId.entries.sortedBy { view.center(it).y }
+    val (behind, inFront) = worlds.partition { view.center(it).y < view.giant.y }
+    for (world in behind) drawWorldOnMap(art, world, view, news, tokens, seconds, label)
+    if (BodyId.EUROPA in news.known) {
+        drawGiant(view.giant, view.giantRadius, view.sun)
+        label(SkyName.Giant, view.giant + Offset(0f, view.giantRadius + LABEL_GAP))
     }
+    for (world in inFront) drawWorldOnMap(art, world, view, news, tokens, seconds, label)
     if (art == null) return
     for (ship in news.ships) drawShip(art, ship, view, seconds)
 }
 
 private const val LABEL_BELOW = 1.25f
 private const val HERE_RING = 1.35f
+
+private fun DrawScope.drawWorldOnMap(
+    art: JourneyArt?,
+    world: BodyId,
+    view: SkyView,
+    news: SkyNews,
+    tokens: OrbitColorTokens,
+    seconds: Float,
+    label: DrawScope.(SkyName, Offset) -> Unit
+) {
+    val center = view.center(world)
+    if (world !in news.known) {
+        val radius = view.radius(world, isKnown = false)
+        drawCircle(tokens.ringLine, radius, center)
+        label(SkyName.Unknown, center + Offset(0f, radius + LABEL_GAP))
+    } else if (art != null) {
+        drawKnownWorld(art, world, view, news, tokens)
+        if (world == BodyId.EARTH) drawSatellite(art, center, view.radius(world), seconds)
+        label(SkyName.World(world), center + Offset(0f, view.radius(world) * LABEL_BELOW + LABEL_GAP))
+    }
+}
 
 private fun DrawScope.drawKnownWorld(
     art: JourneyArt,
@@ -162,6 +197,10 @@ private fun DrawScope.drawOrbit(
     val around = SkyMap.moonReach(world)
     when {
         around != null -> {
+            // Earth's own path is drawn with Earth.
+            if (world == BodyId.EUROPA) {
+                drawEllipse(view.sun, SkyMap.reach(world), view, tokens.ringLine.copy(FAR_ALPHA), Stroke(LINE))
+            }
             val middle = view.camera.toScreen(SkyMap.planet(world, view.sec), view.sec)
             drawEllipse(middle, around, view, tokens.ringLine, Stroke(LINE))
         }
@@ -181,16 +220,6 @@ private fun DrawScope.drawEllipse(
     val wide = reach * view.camera.unit
     val tall = wide * view.camera.tilt
     drawOval(color, middle - Offset(wide, tall), Size(wide * 2f, tall * 2f), style = line)
-}
-
-private fun DrawScope.drawUnknown(
-    center: Offset,
-    radius: Float,
-    tokens: OrbitColorTokens,
-    label: DrawScope.(BodyId?, Offset) -> Unit
-) {
-    drawCircle(tokens.ringLine, radius, center)
-    label(null, center + Offset(0f, radius + LABEL_GAP))
 }
 
 /** Countless rocks share one orbit. */

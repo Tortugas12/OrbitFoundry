@@ -55,7 +55,13 @@ internal enum class JourneyPicture(
     BELT(R.drawable.planet_belt),
     DRIFT_ROCK(R.drawable.prj_drift_rock),
     PROSPECTOR(R.drawable.prj_prospector),
-    RECLAIMER(R.drawable.bld_belt_reclaimer)
+    RECLAIMER(R.drawable.bld_belt_reclaimer),
+    EUROPA_ROCKET(R.drawable.prj_europa_ship, Nozzle(0.985f, 0.31f)),
+    EUROPA_LANDER(R.drawable.prj_europa_lander, Nozzle(0.90f, 0.14f)),
+    EUROPA_SHIP(R.drawable.ship_cargo_europa, Nozzle(0.96f, 0.22f)),
+    EUROPA(R.drawable.planet_europa),
+    SUBMARINE(R.drawable.prj_submarine),
+    SUPERCONDUCTOR(R.drawable.bld_europa_superconductor)
 }
 
 /** The pictures of rockets, landers, cargo ships, projects and worlds. */
@@ -68,6 +74,7 @@ class JourneyArt internal constructor(private val pictures: Map<JourneyPicture, 
             BodyId.MOON -> of(JourneyPicture.MOON)
             BodyId.MARS -> of(JourneyPicture.MARS)
             BodyId.BELT -> of(JourneyPicture.BELT)
+            BodyId.EUROPA -> of(JourneyPicture.EUROPA)
         }
 
     companion object {

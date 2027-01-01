@@ -211,7 +211,7 @@ object ActionPreview {
             drills =
                 now.districts
                     .mapValues { (id, district) -> Change(was.districts[id]?.drillWork ?: 1.0, district.drillWork) }
-                    .filterValues { it.after != it.before }
+                    .filter { (id, change) -> change.after != change.before && Ice.hasDrill(after, id) }
         )
     }
 }

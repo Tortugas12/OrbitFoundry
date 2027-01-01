@@ -87,6 +87,11 @@ internal object SceneArranger {
                 Neighbors(
                     listOf(DistrictId.BELT_DOCK, DistrictId.BELT_FAR_ROCKS),
                     listOf(DistrictId.BELT_NEAR_ROCKS, DistrictId.BELT_WORKS)
+                ),
+            BodyId.EUROPA to
+                Neighbors(
+                    listOf(DistrictId.EUROPA_RIFT, DistrictId.EUROPA_HARBOR),
+                    listOf(DistrictId.EUROPA_ICE_FIELD, DistrictId.EUROPA_RIDGE)
                 )
         )
 

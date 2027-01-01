@@ -25,7 +25,12 @@ import com.orbitfoundry.ui.theme.LocalOrbitColors
 private const val CARD_SHARE = 0.5f
 
 /** The worlds beyond the Moon with the project that leads to each. */
-internal val farLandings = mapOf(BodyId.MARS to ProjectId.MARS_LANDING, BodyId.BELT to ProjectId.BELT_LANDING)
+internal val farLandings =
+    mapOf(
+        BodyId.MARS to ProjectId.MARS_LANDING,
+        BodyId.BELT to ProjectId.BELT_LANDING,
+        BodyId.EUROPA to ProjectId.EUROPA_LANDING
+    )
 
 /** What the satellite sees: home, the worlds the crew knows, and those that are still out of reach. */
 @Composable

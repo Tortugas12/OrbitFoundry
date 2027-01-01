@@ -183,7 +183,11 @@ private fun GoalProgress(fraction: Float) {
 }
 
 private fun badgeFor(problem: Problem): StatusHealth =
-    if (problem is Problem.Overheating) StatusHealth.HEAT_SOFT_THROTTLED else StatusHealth.POWER_SOFT_THROTTLED
+    when (problem) {
+        is Problem.Overheating -> StatusHealth.HEAT_SOFT_THROTTLED
+        is Problem.Freezing -> StatusHealth.FROZEN
+        else -> StatusHealth.POWER_SOFT_THROTTLED
+    }
 
 @Composable
 private fun problemText(
@@ -196,6 +200,8 @@ private fun problemText(
             stringResource(if (Catalog.bodyDef(world).hasStorms) R.string.problem_storm else R.string.problem_dark)
         is Problem.Overheating ->
             stringResource(R.string.problem_heat, stringResource(districtNameRes(problem.district)))
+        is Problem.Freezing ->
+            stringResource(R.string.problem_freezing, stringResource(districtNameRes(problem.district)))
         is Problem.MissingInput ->
             stringResource(
                 R.string.problem_input,

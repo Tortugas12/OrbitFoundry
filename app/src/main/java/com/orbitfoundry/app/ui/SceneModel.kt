@@ -14,6 +14,7 @@ import com.orbitfoundry.sim.BodyState
 import com.orbitfoundry.sim.Catalog
 import com.orbitfoundry.sim.CommonSilo
 import com.orbitfoundry.sim.Deposits
+import com.orbitfoundry.sim.DistrictBudget
 import com.orbitfoundry.sim.DistrictId
 import com.orbitfoundry.sim.Districts
 import com.orbitfoundry.sim.Evolutions
@@ -21,6 +22,7 @@ import com.orbitfoundry.sim.GameClock
 import com.orbitfoundry.sim.GameState
 import com.orbitfoundry.sim.GameTime
 import com.orbitfoundry.sim.GoodsFlows
+import com.orbitfoundry.sim.Ice
 import com.orbitfoundry.sim.Modernization
 import com.orbitfoundry.sim.ModuleType
 import com.orbitfoundry.sim.Nights
@@ -41,6 +43,7 @@ import com.orbitfoundry.ui.scene.Camp
 import com.orbitfoundry.ui.scene.CargoFlight
 import com.orbitfoundry.ui.scene.DayLight
 import com.orbitfoundry.ui.scene.DistrictView
+import com.orbitfoundry.ui.scene.EuropaLight
 import com.orbitfoundry.ui.scene.LunarLight
 import com.orbitfoundry.ui.scene.MarsLight
 import com.orbitfoundry.ui.scene.ProjectSite
@@ -100,16 +103,16 @@ internal fun buildSceneView(
         districts =
             Districts.forBody(body.id).map { def ->
                 val district = budget.districts[def.id]
-                val isHot = district?.isHot == true
+                val coldest = Ice.coldLimitNow(body, def.id, uiState.gameState)
                 DistrictView(
                     id = def.id,
                     name = names.getValue(def.id),
                     isOpen = def.id in body.openDistricts,
-                    status = if (isHot) StatusHealth.HEAT_SOFT_THROTTLED else StatusHealth.BALANCED,
+                    status = districtStatus(district, coldest),
                     temperature =
                         district?.let {
                             val text = temperatures[def.id].orEmpty()
-                            SignTemperature(text, ThermometerReading.of(body.id, it.temperature))
+                            SignTemperature(text, ThermometerReading.of(body.id, it.temperature, coldest = coldest))
                         },
                     isPushed = Overdrive.isOn(uiState.gameState, def.id)
                 )
@@ -142,7 +145,12 @@ private fun rocksOf(
         }.toMap()
 
 /** What the crew builds next to its lander. */
-private val campProjects = mapOf(BodyId.MARS to ProjectId.WEATHER_MAST, BodyId.BELT to ProjectId.PROSPECTOR)
+private val campProjects =
+    mapOf(
+        BodyId.MARS to ProjectId.WEATHER_MAST,
+        BodyId.BELT to ProjectId.PROSPECTOR,
+        BodyId.EUROPA to ProjectId.SUBMARINE
+    )
 
 private fun campOn(
     world: BodyId,
@@ -194,6 +202,17 @@ private fun siloView(body: BodyState): BuildingView {
         look = Modernization.lookOf(body)
     )
 }
+
+private fun districtStatus(
+    district: DistrictBudget?,
+    coldest: Double?
+): StatusHealth =
+    when {
+        district == null -> StatusHealth.BALANCED
+        district.isHot -> StatusHealth.HEAT_SOFT_THROTTLED
+        district.isCold && coldest != null -> StatusHealth.FROZEN
+        else -> StatusHealth.BALANCED
+    }
 
 private fun buildingView(
     state: GameState,
@@ -253,6 +272,7 @@ internal fun sceneLight(
         BodyId.MOON -> LunarLight((Nights.phaseSec(body, state) / Nights.CYCLE_SEC).toFloat())
         BodyId.MARS -> MarsLight(hour, haze = dustIn(body, state))
         BodyId.BELT -> BeltLight
+        BodyId.EUROPA -> EuropaLight
     }
 }
 
