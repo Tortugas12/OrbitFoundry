@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
@@ -235,7 +236,10 @@ private fun ToBeContinued(
                         containerColor = tokens.warningAmber,
                         contentColor = tokens.onWarm
                     ),
-                modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag(OrbitTestTags.FINALE_BTN)
+                modifier =
+                    Modifier.heightIn(
+                        min = 48.dp
+                    ).fillMaxWidth().focusRequester(focus).testTag(OrbitTestTags.FINALE_BTN)
             ) {
                 Text(stringResource(R.string.finale_back), style = MaterialTheme.typography.titleMedium)
             }
