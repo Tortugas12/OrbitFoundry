@@ -94,6 +94,7 @@ import kotlin.math.floor
 
 private const val MS_PER_SEC = 1_000f
 private const val FLAG_SEC = 2.2f
+private const val VEIL_MS = 450
 private const val FIRST_LIGHT = 0.06f
 private const val FIRST_MORNING = 9.5f
 private const val LOW_WINDOW = 480f
@@ -164,7 +165,7 @@ internal fun VoyageScreen(
                 .semantics { contentDescription = description }
     ) {
         if (stage == VoyageStage.SPACE) {
-            SpaceShot(projector)
+            SpaceShot(projector, voyage.trip(uiState.gameState))
         } else {
             val world = if (stage == VoyageStage.LIFTOFF) voyage.from else voyage.to
             WorldShot(uiState.watching(world), projector, pictures.getValue(world), stage)
@@ -180,6 +181,16 @@ internal fun VoyageScreen(
     }
 }
 
+/** The film of a trip ends in the dark, and the factory comes out of it. It never stands in the way of a finger. */
+@Composable
+internal fun ArrivalVeil(isTravelling: Boolean) {
+    val darkness = remember { Animatable(0f) }
+    LaunchedEffect(isTravelling) {
+        if (isTravelling) darkness.snapTo(1f) else darkness.animateTo(0f, tween(VEIL_MS, easing = LinearEasing))
+    }
+    if (!isTravelling) Canvas(Modifier.fillMaxSize()) { drawRect(Color.Black, alpha = darkness.value) }
+}
+
 private val skipKeys = setOf(Key.Enter, Key.NumPadEnter, Key.Spacebar, Key.Escape, Key.DirectionCenter)
 
 private fun Modifier.skipOnKey(
@@ -192,20 +203,24 @@ private fun Modifier.skipOnKey(
         skips
     }
 
+private fun Voyage.trip(state: GameState) = Trip(from, to, newestWorld(state))
+
 /** The same game seen from another world, with nothing selected. */
 private fun OrbitUiState.watching(world: BodyId): OrbitUiState =
     copy(selectedBody = world, selectedPad = null, selectedDistrict = null, isSiloSelected = false)
 
 @Composable
-private fun SpaceShot(projector: Projector) {
+private fun SpaceShot(
+    projector: Projector,
+    trip: Trip
+) {
     val clock = rememberSceneClock(emptyList())
     val art by rememberJourneyArt()
     Canvas(Modifier.fillMaxSize()) {
         val sizeInDp = size / density
         scale(density, Offset.Zero) {
-            val voyage = projector.voyage
             art?.let {
-                drawCrossing(it, Trip(voyage.from, voyage.to), projector.moment, sizeInDp, clock.seconds)
+                drawCrossing(it, trip, projector.moment, sizeInDp, clock.seconds)
             }
         }
     }
@@ -221,8 +236,9 @@ private fun WorldShot(
 ) {
     val body = uiState.gameState.body(uiState.selectedBody)
     val isFirst = projector.voyage.isFirst
-    // The very first ships start and land on the horizon, where the project stood.
-    val pad = body.pads.firstOrNull { it.activeType == ModuleType.LAUNCH_PAD }?.index.takeIf { !isFirst }
+    // The crew uses its own spot on the horizon, except at home while a project stands there.
+    val isSpotTaken = !isFirst && body.id == BodyId.EARTH && projectSite(uiState.gameState) != null
+    val pad = body.pads.firstOrNull { it.activeType == ModuleType.LAUNCH_PAD }?.index.takeIf { isSpotTaken }
     val whole = rememberSceneView(uiState, pictures)
     val art by rememberJourneyArt()
     val light = whole.light
@@ -234,7 +250,13 @@ private fun WorldShot(
             else -> light
         }
     val view =
-        whole.copy(light = shownLight, showsMarks = false, site = null, camp = whole.camp.takeIf { pad != null })
+        whole.copy(
+            light = shownLight,
+            showsMarks = false,
+            site = whole.site.takeIf { pad != null },
+            camp = whole.camp?.copy(hasLander = false).takeIf { !isFirst },
+            ships = whole.ships.filter { pad == null || it.pad != pad }
+        )
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val size = Size(maxWidth.value, maxHeight.value)
         val layout = remember(view.world, size) { SceneGeometry.layout(view.world, size) }
@@ -260,7 +282,7 @@ private fun WorldShot(
                 art?.let { drawFlag(it, ground, (seconds / FLAG_SEC).coerceIn(0f, 1f)) }
             }
         }
-        val trip = Trip(projector.voyage.from, projector.voyage.to)
+        val trip = projector.voyage.trip(uiState.gameState)
         SceneCanvas(camera) { seconds ->
             art?.let { drawCrewShip(it, projector.film, projector.moment, trip, ground, seconds) }
         }

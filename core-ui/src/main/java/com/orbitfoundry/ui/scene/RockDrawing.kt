@@ -113,6 +113,10 @@ internal fun DrawScope.drawRockField(
     val campMiddle = site.center.x + site.width * if (hasRoomBesideLander(site)) -0.18f else 0.42f
     val camp = Rect(Offset(campMiddle - campSize.width / 2f, site.bottom - campSize.height * 0.55f), campSize)
     drawSlab(camp, shift = 2f, thick, ground)
+    val cargo = layout.cargoSite
+    val cargoSize = Size(cargo.width * 1.5f, cargo.height * 0.40f)
+    val cargoCorner = Offset(cargo.center.x - cargoSize.width / 2f, cargo.bottom - cargoSize.height * 0.55f)
+    drawSlab(Rect(cargoCorner, cargoSize), shift = 3.4f, thick, ground)
     val silo = layout.silo
     val siloSize = Size(silo.width * 1.12f, silo.width * 0.74f)
     val siloFoot = Offset(silo.center.x, silo.bottom - silo.height * SILO_FOOT)

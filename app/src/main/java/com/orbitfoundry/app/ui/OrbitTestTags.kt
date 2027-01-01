@@ -46,6 +46,10 @@ object OrbitTestTags {
     const val CLOUD_CONFLICT_DIALOG = "cloud_conflict_dialog"
     const val SAVE_NOTICE_CARD = "save_notice_card"
     const val PROJECT_SITE = "project_site"
+    const val SKY_CARD = "sky_card"
+
+    fun skyTarget(name: String): String = "sky_$name"
+
     const val RESEARCH_SCREEN = "research_screen"
     const val SOLAR_SYSTEM_SCREEN = "solar_system_screen"
     const val CREW_MESSAGE = "crew_message"

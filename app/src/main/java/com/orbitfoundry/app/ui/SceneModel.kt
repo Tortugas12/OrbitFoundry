@@ -148,12 +148,21 @@ private fun campOn(
     world: BodyId,
     state: GameState
 ): Camp? {
-    if (world == BodyId.EARTH) return null
+    val newest = newestWorld(state)
+    // At home the lander stands where the projects do, once there is room and the crew has been anywhere.
+    if (world == BodyId.EARTH) {
+        return Camp(world).copy(newest = newest).takeIf {
+            newest != world && projectSite(state) == null
+        }
+    }
     val project = campProjects[world]
     val progress = state.journey.projects[project]
-    if (project == null || progress == null) return Camp(world)
-    return Camp(world, project, progress.delivered.toFloat() / Projects.def(project).deliveries.size)
+    if (project == null || progress == null) return Camp(world, newest = newest)
+    return Camp(world, project, progress.delivered.toFloat() / Projects.def(project).deliveries.size, newest)
 }
+
+/** The farthest world the crew has reached. Its rocket and its lander are the best there are. */
+internal fun newestWorld(state: GameState): BodyId = state.bodies.values.filter { it.unlocked }.maxOf { it.id }
 
 /** The road into space comes first. A side project stands there while the road waits for an idea. */
 internal fun projectSite(state: GameState): ProjectSite? {

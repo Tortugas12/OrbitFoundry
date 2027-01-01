@@ -216,10 +216,7 @@ private fun AdaptiveGameScaffold(
                                 modifier = area
                             )
                     }
-                    if (isNarrow) {
-                        val bar = Modifier.fillMaxWidth()
-                        tabs(bar)
-                    }
+                    if (isNarrow) tabs(Modifier.fillMaxWidth())
                 }
             }
             SupplyGains(uiState.lastCatch, stage, uiState.gameState.settings.numberFormatMode)
@@ -228,6 +225,7 @@ private fun AdaptiveGameScaffold(
                 StatusToastPill(message, Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp))
             }
         }
+        ArrivalVeil(isTravelling = uiState.voyage != null)
     }
 }
 

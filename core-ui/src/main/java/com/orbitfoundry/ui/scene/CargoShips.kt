@@ -5,6 +5,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.rotate
 import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.ResourceType
 import kotlin.math.abs
@@ -129,13 +130,14 @@ internal fun cloudOn(world: BodyId): Color =
         BodyId.BELT -> rockDustCloud
     }
 
-/** Where a ship stands on this world: on its Launch Pad, or else where the first one landed. */
+/** Where a ship stands on this world: on its Launch Pad, or else at [without]. */
 internal fun shipPlace(
     layout: SceneLayout,
     pad: Int?,
-    size: Float
+    size: Float,
+    without: Rect
 ): Rect {
-    if (pad == null) return layout.site
+    if (pad == null) return without
     val side = layout.padRadius * size
     val foot = layout.padCenters[pad] + Offset(0f, layout.padRadius * SHIP_FOOT)
     return Rect(foot - Offset(side / 2f, side), Size(side, side))
@@ -151,7 +153,7 @@ internal fun DrawScope.drawCargoShips(
     for ((ship, strength) in tools.ships.all) {
         val rise = CargoFlight.rise(ship)
         if (rise >= 1f) continue
-        val ground = shipPlace(layout, ship.pad, SHIP_SIZE)
+        val ground = shipPlace(layout, ship.pad, SHIP_SIZE, layout.cargoSite)
         val frame = ground.translate(Offset(0f, -rise * ground.bottom))
         val flame = CargoFlight.flame(ship)
         val look = cargoShips.getValue(ship.from)
@@ -174,3 +176,23 @@ internal fun DrawScope.drawCargoShips(
         }
     }
 }
+
+/** A ship far out in space. [heading] is where its nose points, in degrees from straight up. */
+internal fun DrawScope.drawFlyingCargoShip(
+    art: JourneyArt,
+    from: BodyId,
+    center: Offset,
+    side: Float,
+    heading: Float,
+    /** Null while its engine is off. */
+    seconds: Float?
+) {
+    val pieces = cargoShips.getValue(from).pieces
+    val frame = Rect(center - Offset(side / 2f, side / 2f), Size(side, side))
+    rotate(heading, center) {
+        if (seconds != null) drawJets(art, pieces, frame, CRUISING, seconds)
+        for (piece in pieces) drawPiece(art, piece, frame)
+    }
+}
+
+private const val CRUISING = 0.6f

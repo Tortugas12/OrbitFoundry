@@ -307,9 +307,20 @@
   <string name="world_mars_in_text">Mars</string>
   <string name="world_belt_in_text">the Belt</string>
   <string name="world_unknown">Too far to tell</string>
-  <string name="solar_map_description">Map: the Sun, Earth with your satellite, the Moon, and three far worlds</string>
-  <string name="solar_map_description_mars">Map: the Sun, Earth with your satellite, the Moon, Mars, and two far worlds</string>
-  <string name="solar_map_description_belt">Map: the Sun, Earth with your satellite, the Moon, Mars, the Asteroid Belt, and one far world</string>
+  <string name="sky_hint">Tap a world on the map to fly there, or a ship to see what it carries.</string>
+  <string name="sky_here">You are on %1$s. Back to the factory</string>
+  <string name="sky_ship">Ship with %1$s from %2$s to %3$s</string>
+  <string name="sky_way">From %1$s to %2$s</string>
+  <string name="sky_lands_in">Lands in %1$s</string>
+  <string name="sky_waits">Waits for room in the silo</string>
+  <string name="sky_not_landed">Nobody has landed on %1$s yet. Finish the landing project first.</string>
+  <string name="sky_unknown_text">Too far to tell. Somebody will have an idea once the time has come.</string>
+  <string name="sky_zoom_in">Zoom in</string>
+  <string name="sky_zoom_out">Zoom out</string>
+  <string name="sky_zoom_all">Show everything</string>
+  <string name="sky_zoom_in_sign" translatable="false">+</string>
+  <string name="sky_zoom_out_sign" translatable="false">−</string>
+  <string name="sky_zoom_all_sign" translatable="false">⛶</string>
   <string name="action_travel">Go to %1$s</string>
   <string name="shipping_title">Shipping</string>
   <string name="shipping_desc">Each world asks for what it needs. Launch Pads send it by themselves, from the top of the list down.</string>

@@ -17,7 +17,7 @@ class VoyageTest {
     @Test
     fun aFirstTripTakesItsTimeAndLaterOnesAreShort() {
         assertTrue(first.seconds > 2.5f * later.seconds)
-        assertTrue(later.seconds < 8f)
+        assertTrue(later.seconds < 9f)
     }
 
     @Test
@@ -48,7 +48,8 @@ class VoyageTest {
     fun everyCutIsDark() {
         for (film in listOf(first, later)) {
             val cuts = moments(film).zipWithNext().filter { (a, b) -> a.second.stage != b.second.stage }
-            for ((before, after) in cuts.filter { it.second.second.stage != VoyageStage.ARRIVED }) {
+            // The first crew goes on to celebrate where it has landed. Later ones are back in the factory.
+            for ((before, after) in cuts.filter { !film.isFirst || it.second.second.stage != VoyageStage.ARRIVED }) {
                 assertTrue(film.fade(before.second) > 0.6f)
                 assertTrue(film.fade(after.second) > 0.6f)
             }

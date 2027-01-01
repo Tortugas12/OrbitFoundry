@@ -279,6 +279,11 @@ Factories leave enough stock in place to afford the next level of whatever makes
   device, everything stands still.
 - Touch: tap, drag, pinch. Mouse: click, right-click to upgrade, wheel to zoom, hover for names. Keyboard: Tab, arrows
   and Enter to pick, Space for Overdrive, C to catch the shuttle, Esc to step back.
+- The Solar System map can be dragged and zoomed. Worlds move along their orbits with the game's time (`SkyMap.kt`), and
+  cargo ships fly along dashed curves to where their goal will be when they arrive (`SkyFlight`). Tapping a world flies
+  there, tapping a ship says what it carries.
+- The crew flies the rocket and the lander of the farthest world it has reached, on every trip and wherever it stands.
+  Cargo ships use the Launch Pads, or a spot of their own on a world without one.
 - Tabs: one per world, then Solar System and Research, or keys 1 to 4. Each appears once there is something in it.
 
 ### Saves

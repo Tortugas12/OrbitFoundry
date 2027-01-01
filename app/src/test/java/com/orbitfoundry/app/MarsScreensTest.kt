@@ -17,7 +17,6 @@ import com.orbitfoundry.ui.scene.BuildingPictures
 import com.orbitfoundry.ui.scene.MarsLight
 import com.orbitfoundry.ui.scene.SceneView
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -82,8 +81,11 @@ class MarsScreensTest {
     @Test
     fun onlyMarsWorkStandsOnMarsAndOnlyEarthWorkOnEarth() {
         val state = onMars()
-        assertNull("Earth has no camp", scene(state, BodyId.EARTH).camp)
-        assertNotNull(scene(state, BodyId.MOON).camp)
+        val project = projectSite(state)
+        val atHome = scene(state, BodyId.EARTH).camp
+        assertEquals("the lander stands at home unless a project needs the room", project == null, atHome != null)
+        assertNull("nothing from Mars is built there", atHome?.project)
+        assertEquals("the best lander flies everywhere", BodyId.MARS, scene(state, BodyId.MOON).camp?.newest)
         val mast = mapOf(ProjectId.WEATHER_MAST to ProjectState(1))
         val site = projectSite(state.copy(journey = state.journey.copy(projects = state.journey.projects + mast)))
         assertTrue("the mast is not built on Earth", site?.project != ProjectId.WEATHER_MAST)

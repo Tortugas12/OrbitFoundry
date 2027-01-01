@@ -78,21 +78,18 @@ internal object ProjectArt {
     /** It takes a rocket to leave Earth. Everywhere else the lander is strong enough. */
     fun craft(
         from: BodyId,
-        to: BodyId
+        newest: BodyId
     ): List<ArtPiece> =
         when {
-            from != BodyId.EARTH -> lander(from, to)
-            to == BodyId.BELT -> beltRocket
-            to == BodyId.MARS -> marsRocket
+            from != BodyId.EARTH -> lander(newest)
+            newest == BodyId.BELT -> beltRocket
+            newest == BodyId.MARS -> marsRocket
             else -> moonRocket
         }
 
-    /** Landing where there is air takes another lander, and so does holding on to a rock. */
-    fun lander(
-        from: BodyId,
-        to: BodyId
-    ): List<ArtPiece> =
-        when (maxOf(from, to)) {
+    /** The crew flies the best lander it has, wherever it goes. [newest] is the farthest world it has reached. */
+    fun lander(newest: BodyId): List<ArtPiece> =
+        when (newest) {
             BodyId.EARTH, BodyId.MOON -> moonLander
             BodyId.MARS -> marsLander
             BodyId.BELT -> beltLander
