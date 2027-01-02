@@ -17,9 +17,12 @@ object ActionProcessor {
         when (event) {
             is SimInputEvent.BuildModule -> onBody(state, event.bodyId, events) { build(it, event, state) }
             is SimInputEvent.UpgradeModule -> onBody(state, event.bodyId, events) { upgrade(it, event) }
-            is SimInputEvent.DismantleModule -> onBody(state, event.bodyId, events) { dismantle(it, event) }
-            is SimInputEvent.SwapModule -> onBody(state, event.bodyId, events) { swap(it, event, state) }
-            is SimInputEvent.MoveModule -> onBody(state, event.bodyId, events) { move(it, event) }
+            is SimInputEvent.DismantleModule ->
+                syncShipments(onBody(state, event.bodyId, events) { dismantle(it, event) }, events)
+            is SimInputEvent.SwapModule ->
+                syncShipments(onBody(state, event.bodyId, events) { swap(it, event, state) }, events)
+            is SimInputEvent.MoveModule ->
+                syncShipments(onBody(state, event.bodyId, events) { move(it, event) }, events)
             is SimInputEvent.OpenDistrict -> onBody(state, event.districtId.bodyId, events) { open(it, event) }
             is SimInputEvent.UpdateSettings -> state.copy(settings = event.settings)
             is SimInputEvent.EnterCode -> CheatCodes.enter(state, event.text, events)
@@ -215,3 +218,14 @@ object ActionProcessor {
     ): Map<ResourceType, Double> =
         pool + cost.mapValues { (resource, needed) -> ((pool[resource] ?: 0.0) - needed).coerceAtLeast(0.0) }
 }
+
+private fun syncShipments(
+    state: GameState,
+    events: List<SimEmittedEvent>
+): GameState =
+    when (val last = events.lastOrNull()) {
+        is SimEmittedEvent.ModuleDismantled -> ShipmentActions.onPadRemoved(state, last.bodyId, last.padIndex)
+        is SimEmittedEvent.ModuleSwapped -> ShipmentActions.onPadRemoved(state, last.bodyId, last.padIndex)
+        is SimEmittedEvent.ModuleMoved -> ShipmentActions.onPadMoved(state, last.bodyId, last.fromPad, last.toPad)
+        else -> state
+    }

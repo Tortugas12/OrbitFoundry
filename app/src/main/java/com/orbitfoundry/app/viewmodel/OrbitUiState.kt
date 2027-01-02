@@ -85,23 +85,6 @@ data class Voyage(
     val isFirst: Boolean
 )
 
-/** One tab in the bar. Each world that has been reached has its own. */
-data class TabEntry(
-    val tab: GameTab,
-    val world: BodyId? = null
-) {
-    companion object {
-        fun available(state: GameState): List<TabEntry> =
-            GameTab.available(state).flatMap { tab ->
-                if (tab == GameTab.FACTORY) {
-                    state.bodies.values.filter { it.unlocked }.map { TabEntry(tab, it.id) }
-                } else {
-                    listOf(TabEntry(tab))
-                }
-            }
-    }
-}
-
 /** What the player just got out of a supply shuttle. */
 data class SupplyCatch(
     val number: Long,

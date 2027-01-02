@@ -19,7 +19,6 @@ import com.orbitfoundry.app.viewmodel.GameTab
 import com.orbitfoundry.app.viewmodel.OrbitUiState
 import com.orbitfoundry.app.viewmodel.OrbitViewModel
 import com.orbitfoundry.app.viewmodel.StatusMessage
-import com.orbitfoundry.app.viewmodel.TabEntry
 import com.orbitfoundry.app.viewmodel.Voyage
 import com.orbitfoundry.platform.gpgs.LocalOnlyGamesAdapter
 import com.orbitfoundry.platform.persistence.SaveLoadResult
@@ -120,7 +119,10 @@ class JourneyScreensTest {
     fun theFirstLandingIsFlownAndEndsOnTheMoon() =
         runTest {
             val vm = game(readyToLand())
-            assertEquals(listOf(BodyId.EARTH), TabEntry.available(vm.uiState.value.gameState).mapNotNull { it.world })
+            assertEquals(
+                listOf(BodyId.EARTH),
+                vm.uiState.value.gameState.bodies.values.filter { it.unlocked }.map { it.id }
+            )
             vm.dispatch(SimInputEvent.LaunchProject(ProjectId.MOON_LANDING))
             advanceUntilIdle()
             assertEquals(Voyage(BodyId.EARTH, BodyId.MOON, isFirst = true), vm.uiState.value.voyage)
@@ -128,7 +130,7 @@ class JourneyScreensTest {
             vm.navigation.finishVoyage()
             assertNull(vm.uiState.value.voyage)
             assertEquals(BodyId.MOON, vm.uiState.value.selectedBody)
-            val worlds = TabEntry.available(vm.uiState.value.gameState).mapNotNull { it.world }
+            val worlds = vm.uiState.value.gameState.bodies.values.filter { it.unlocked }.map { it.id }
             assertEquals(listOf(BodyId.EARTH, BodyId.MOON), worlds)
         }
 
@@ -141,9 +143,9 @@ class JourneyScreensTest {
             vm.dispatch(SimInputEvent.LaunchProject(ProjectId.MOON_LANDING))
             advanceUntilIdle()
             vm.navigation.finishVoyage()
-            vm.navigation.selectEntry(TabEntry(GameTab.FACTORY, BodyId.MOON))
+            vm.navigation.travelTo(BodyId.MOON)
             assertNull(vm.uiState.value.voyage)
-            vm.navigation.selectEntry(TabEntry(GameTab.FACTORY, BodyId.EARTH))
+            vm.navigation.travelTo(BodyId.EARTH)
             assertEquals(Voyage(BodyId.MOON, BodyId.EARTH, isFirst = false), vm.uiState.value.voyage)
             vm.navigation.finishVoyage()
             assertEquals(BodyId.EARTH, vm.uiState.value.selectedBody)

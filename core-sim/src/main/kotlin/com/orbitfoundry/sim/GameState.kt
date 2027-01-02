@@ -53,27 +53,30 @@ data class BodyState(
     fun freePads(): List<Pad> = pads.filter { it.activeType == null && isPadOpen(it.index) }
 }
 
-/** One kind of goods one world would like to have. */
+/** One Launch Pad's repeating shipment route and the cargo currently loaded onto its docked ship. */
 @Serializable
-data class CargoKey(
-    val target: BodyId,
-    val resource: ResourceType
-)
-
-/** The time until the next ship can leave from one Launch Pad. */
-@Serializable
-data class LaunchWait(
+data class PadShipment(
     val bodyId: BodyId,
     val padIndex: Int,
-    val sec: Double
-)
+    val target: BodyId,
+    /** Target amounts per resource for one full ship. */
+    val manifest: Map<ResourceType, Double>,
+    /** Cargo already loaded aboard the docked ship. */
+    val loaded: Map<ResourceType, Double> = emptyMap(),
+    /** Launch fuel already loaded aboard the docked ship. */
+    val fuelLoaded: Double = 0.0,
+    val isPaused: Boolean = false
+) {
+    val targetTotal: Double
+        get() = manifest.values.sum()
+
+    val loadedTotal: Double
+        get() = loaded.values.sum()
+}
 
 @Serializable
 data class ShippingState(
-    /** What the player wants sent first, most urgent at the front. The rest follows by how short it is. */
-    val first: List<CargoKey> = emptyList(),
-    val paused: Set<CargoKey> = emptySet(),
-    val waits: List<LaunchWait> = emptyList()
+    val shipments: List<PadShipment> = emptyList()
 )
 
 @Serializable
@@ -81,12 +84,33 @@ data class ShuttleInFlight(
     val id: String,
     val source: BodyId,
     val target: BodyId,
-    val resource: ResourceType,
-    val amount: Double,
+    /** Cargo aboard the ship by resource. */
+    val cargo: Map<ResourceType, Double> = emptyMap(),
     val totalSec: Double,
     /** 0 for a ship that waits for room. */
-    val remainingSec: Double
-)
+    val remainingSec: Double,
+    /** Launch Pad index on [source] that launched this ship, if known. */
+    val padIndex: Int? = null,
+    /** Legacy single-resource fields kept optional for backwards-compatible v3 save decoding. */
+    val resource: ResourceType? = null,
+    val amount: Double = 0.0
+) {
+    val effectiveCargo: Map<ResourceType, Double>
+        get() =
+            if (cargo.isNotEmpty()) {
+                cargo
+            } else if (resource != null && amount > 0.0) {
+                mapOf(resource to amount)
+            } else {
+                emptyMap()
+            }
+
+    val totalCargo: Double
+        get() = effectiveCargo.values.sum()
+
+    val primaryResource: ResourceType
+        get() = effectiveCargo.maxByOrNull { it.value }?.key ?: resource ?: ResourceType.ALLOYS
+}
 
 @Serializable
 data class SettingsState(

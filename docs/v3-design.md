@@ -113,8 +113,13 @@ comes from space nobody needs, and from everyone only where there is too little 
 - **Several good answers:** Battery Banks, the two always sunny pads on Bright Ridge, versions that need little power, or
   slow nights. `MoonTest` keeps them close to each other.
 - The Moon has its own silo and its own split. The first lander brings a small kit and a Solar Array (`Landing.kt`).
-- **Shipping** (`Shipping.kt`): each world asks for what it needs and can't make. The player picks what goes first and
-  what stays. Ships start by themselves from Launch Pads and need fuel.
+- **Shipping** (`Shipping.kt`, `ShipmentActions.kt`): each Launch Pad owns a repeating shipment route (destination +
+  single or mixed resource manifest) configured from the Launch Pad panel or a planet's Solar System popup. Conveyors
+  connect each Launch Pad to its district network and load both cargo and launch fuel per second onto the docked ship
+  (`cargo / launchSec`, scaled by throttle, upgrades, and evolutions). When full (or launched early), the ship takes off
+  and repeats automatically; on arrival it lands on a Launch Pad (or cargo site) and unloads into the silo via conveyors,
+  waiting if full so nothing is ever lost. Editing, clearing, dismantling, or swapping a pad returns any loaded goods
+  and fuel to the silo.
 - **Fusion:** Helium-3 shipped home finishes the project. A Solar Array then converts into a Fusion Reactor and keeps its
   level. It burns Helium-3, and still makes a little without.
 - Every change between two worlds is flown: a liftoff, the way through space, a landing. The first trip to a world is
@@ -327,12 +332,16 @@ Factories leave enough stock in place to afford the next level of whatever makes
   device, everything stands still.
 - Touch: tap, drag, pinch. Mouse: click, right-click to upgrade, wheel to zoom, hover for names. Keyboard: Tab, arrows
   and Enter to pick, Space for Overdrive, C to catch the shuttle, Esc to step back.
-- The Solar System map can be dragged and zoomed. Worlds move along their orbits with the game's time (`SkyMap.kt`), and
-  cargo ships fly along dashed curves to where their goal will be when they arrive (`SkyFlight`). Tapping a world flies
-  there, tapping a ship says what it carries.
+- The Solar System map fills the screen and can be dragged and zoomed. Worlds move along their orbits with the game's
+  time (`SkyMap.kt`), and cargo ships fly along dashed curves to where their goal will be when they arrive (`SkyFlight`).
+  Tapping any world opens a **Planet Popup** (`PlanetPopup.kt`) showing its power, district temperatures/weather, stock
+  and per-second production rates, active/incoming ships, **Travel here**, and **Send resources** (or its landing
+  project if not yet reached). Tapping a flying ship shows its cargo manifest.
 - The crew flies the rocket and the lander of the farthest world it has reached, on every trip and wherever it stands.
-  Cargo ships use the Launch Pads, or a spot of their own on a world without one.
-- Tabs: one per world, then Solar System and Research, or keys 1 to 4. Each appears once there is something in it.
+  Cargo ships dock, load via conveyors, and launch from Launch Pads (and land on Launch Pads or a cargo site on worlds
+  without one).
+- Tabs: the current planet's name (shown from the start of the game), alongside Solar System and Research once unlocked
+  (keys `1` to `3`). Changing planets is done through the Solar System screen so the top bar stays uncluttered.
 
 ### Saves
 

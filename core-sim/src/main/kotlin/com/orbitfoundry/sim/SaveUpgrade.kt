@@ -50,6 +50,25 @@ internal object SaveUpgrade {
             if (body.silo.level == 0) CommonSilo.moveIn(body) else body.copy(silo = CommonSilo.useAll(body.silo))
         }
 
+    /** Migrates legacy single-resource shuttles into multi-resource cargo maps. */
+    fun upgradeShuttles(state: GameState): GameState =
+        state.copy(
+            shuttles = upgradeShuttles(state.shuttles),
+            parkedUniverses =
+                state.parkedUniverses.mapValues { (_, parked) ->
+                    parked.copy(shuttles = upgradeShuttles(parked.shuttles))
+                }
+        )
+
+    private fun upgradeShuttles(shuttles: List<ShuttleInFlight>): List<ShuttleInFlight> =
+        shuttles.map { shuttle ->
+            if (shuttle.cargo.isEmpty() && shuttle.resource != null && shuttle.amount > 0.0) {
+                shuttle.copy(cargo = mapOf(shuttle.resource to shuttle.amount), resource = null, amount = 0.0)
+            } else {
+                shuttle
+            }
+        }
+
     private fun refundInBodies(holder: JsonObject): JsonObject {
         val bodies = holder[BODIES] ?: return holder
         return JsonObject(holder + (BODIES to eachObject(bodies, ::refundInBody)))

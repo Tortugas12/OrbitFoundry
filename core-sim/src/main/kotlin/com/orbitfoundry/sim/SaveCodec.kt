@@ -35,7 +35,7 @@ object SaveCodec {
         val root = json.decodeFromString(JsonObject.serializer(), rawJson)
         versionProblem((root["schemaVersion"] as? JsonPrimitive)?.intOrNull)?.let { throw it }
         val read = json.decodeFromJsonElement(GameState.serializer(), SaveUpgrade.refundOldSilos(root))
-        val state = SaveUpgrade.addSilos(SaveUpgrade.addWorlds(read))
+        val state = SaveUpgrade.upgradeShuttles(SaveUpgrade.addSilos(SaveUpgrade.addWorlds(read)))
         findStructuralProblem(state)?.let { throw SerializationException("Invalid save: $it") }
         return state
     }
@@ -50,7 +50,9 @@ object SaveCodec {
 
     /** Rejects well-formed JSON that would crash or corrupt the simulation later (hand-edited or damaged saves). */
     private fun findStructuralProblem(state: GameState): String? {
-        val cargo = state.shuttles.map { it.amount } + state.shipping.waits.map { it.sec }
+        val cargo =
+            state.shuttles.flatMap { it.effectiveCargo.values } +
+                state.shipping.shipments.flatMap { it.manifest.values + it.loaded.values + it.fuelLoaded }
         val parked = state.parkedUniverses.values.firstNotNullOfOrNull { findBodiesProblem(it.bodies) }
         return findBodiesProblem(state.bodies) ?: parked ?: when {
             !cargo.all { isValidAmount(it) } -> "cargo amount out of range"
