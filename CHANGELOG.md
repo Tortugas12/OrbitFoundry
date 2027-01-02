@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Every screen is now pictured on five window sizes by the tests, for review before a pull request.
 - Emulator tests are skipped on pull requests that do not touch the app.
 - Pull requests now build a signed release app as well as a debug app to test with.
 - Added a built-in Landing Pad with its own unloading conveyor right beside each planet's Common Silo so visiting ships never sit on top of a planet's Launch Pads.
