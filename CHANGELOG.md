@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Pull requests now build a signed release app as well as a debug app to test with.
 - Added shared agent rules, GitHub checks for them, and releases from `release-` branches.
 - The app version now comes from `VERSION`.
 - Decluttered the top bar so it shows the current planet name, Solar System, and Research, with resources always on their own row so they never overlap on windowed desktop.

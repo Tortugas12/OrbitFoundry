@@ -1,6 +1,7 @@
 name: Test APK
 
-# Builds a debug app for every pull request, so there is always one to download and try.
+# Builds a debug app and a signed release app for every pull request, to download and try.
+# The signed one installs over a published release. Forks get no secrets, so they get only the debug app.
 on:
   pull_request:
     branches: [main]
@@ -16,7 +17,7 @@ jobs:
   test-apk:
     name: test-apk
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
 
@@ -34,4 +35,31 @@ jobs:
         with:
           name: test-apk-pr-${{ github.event.pull_request.number }}
           path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      # The signing key is given to this one step and deleted when it ends.
+      - name: Build the signed release app
+        id: signed
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          RELEASE_KEYSTORE_PATH: ${{ runner.temp }}/release.jks
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::warning::No signing secrets, so there is no signed test app."
+            exit 0
+          fi
+          trap 'rm -f "$RELEASE_KEYSTORE_PATH"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$RELEASE_KEYSTORE_PATH"
+          chmod 600 "$RELEASE_KEYSTORE_PATH"
+          ./gradlew :app:assembleRelease --stacktrace
+          echo "built=true" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v7
+        if: steps.signed.outputs.built == 'true'
+        with:
+          name: signed-apk-pr-${{ github.event.pull_request.number }}
+          path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
