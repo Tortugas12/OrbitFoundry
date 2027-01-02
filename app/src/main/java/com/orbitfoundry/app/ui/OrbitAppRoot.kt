@@ -63,7 +63,6 @@ import com.orbitfoundry.app.viewmodel.ActiveOverlay
 import com.orbitfoundry.app.viewmodel.GameTab
 import com.orbitfoundry.app.viewmodel.OrbitUiState
 import com.orbitfoundry.app.viewmodel.OrbitViewModel
-import com.orbitfoundry.app.viewmodel.StatusMessage
 import com.orbitfoundry.platform.persistence.SafBackupController
 import com.orbitfoundry.platform.persistence.SaveWriteResult
 import com.orbitfoundry.sim.BodyId
@@ -464,6 +463,7 @@ private fun SelectionPanel(
                 suggested = topic?.let { PillLogic.suggestedBuild(it) },
                 onAction = viewModel::dispatch,
                 onMove = { viewModel.navigation.startMove(pad.index) },
+                onOpenMissions = { viewModel.navigation.selectTab(GameTab.SOLAR_SYSTEM, fromPad = pad.index) },
                 exits = exits
             )
         } else if (district != null) {
@@ -567,24 +567,5 @@ private fun OverlayBackdrop(
         ) {
             content()
         }
-    }
-}
-
-@Composable
-private fun StatusToastPill(
-    message: StatusMessage,
-    modifier: Modifier = Modifier
-) {
-    val tokens = LocalOrbitColors.current
-    val text = stringResource(statusMessageRes(message))
-    Row(
-        modifier =
-            modifier
-                .widthIn(max = 360.dp)
-                .background(tokens.surfaceElevated, RoundedCornerShape(20.dp))
-                .padding(horizontal = 14.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.Center
-    ) {
-        Text(text = text, style = MaterialTheme.typography.labelMedium, color = tokens.primaryAccent)
     }
 }

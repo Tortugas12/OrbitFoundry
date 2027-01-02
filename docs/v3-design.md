@@ -113,13 +113,16 @@ comes from space nobody needs, and from everyone only where there is too little 
 - **Several good answers:** Battery Banks, the two always sunny pads on Bright Ridge, versions that need little power, or
   slow nights. `MoonTest` keeps them close to each other.
 - The Moon has its own silo and its own split. The first lander brings a small kit and a Solar Array (`Landing.kt`).
-- **Shipping** (`Shipping.kt`, `ShipmentActions.kt`): each Launch Pad owns a repeating shipment route (destination +
-  single or mixed resource manifest) configured from the Launch Pad panel or a planet's Solar System popup. Conveyors
-  connect each Launch Pad to its district network and load both cargo and launch fuel per second onto the docked ship
-  (`cargo / launchSec`, scaled by throttle, upgrades, and evolutions). When full (or launched early), the ship takes off
-  and repeats automatically; on arrival it lands on a Launch Pad (or cargo site) and unloads into the silo via conveyors,
-  waiting if full so nothing is ever lost. Editing, clearing, dismantling, or swapping a pad returns any loaded goods
-  and fuel to the silo.
+- **Shipping** (`Shipping.kt`, `ShipmentActions.kt`, `MissionPlanner.kt`): all resource transfers are requested from the
+  Solar System screen. Tapping any unlocked planet and choosing **Request resources** lets the player pick a source
+  planet and Launch Pad, select any single or mixed resource quantities (spanning multiple trips if needed), and see an
+  estimated total mission time before starting. Conveyors connect each Launch Pad to its district network and load cargo
+  and launch fuel per second while the ship is parked on the pad. When full, the ship takes off leaving an empty pad
+  (receiving no resources until it returns), flies to the destination with travel time scaled by orbital distance and
+  shortened by major Launch Pad milestone levels (`5`, `10`, `20`), unloads into the silo (waiting if full so nothing is
+  lost), and flies back home. Missions continue automatically until all requested supplies are delivered, then stop.
+  Cancelling a mission refunds loaded cargo and fuel on the pad and lets an in-flight ship finish delivering and return
+  home before clearing.
 - **Fusion:** Helium-3 shipped home finishes the project. A Solar Array then converts into a Fusion Reactor and keeps its
   level. It burns Helium-3, and still makes a little without.
 - Every change between two worlds is flown: a liftoff, the way through space, a landing. The first trip to a world is
@@ -333,15 +336,19 @@ Factories leave enough stock in place to afford the next level of whatever makes
 - Touch: tap, drag, pinch. Mouse: click, right-click to upgrade, wheel to zoom, hover for names. Keyboard: Tab, arrows
   and Enter to pick, Space for Overdrive, C to catch the shuttle, Esc to step back.
 - The Solar System map fills the screen and can be dragged and zoomed. Worlds move along their orbits with the game's
-  time (`SkyMap.kt`), and cargo ships fly along dashed curves to where their goal will be when they arrive (`SkyFlight`).
-  Tapping any world opens a **Planet Popup** (`PlanetPopup.kt`) showing its power, district temperatures/weather, stock
-  and per-second production rates, active/incoming ships, **Travel here**, and **Send resources** (or its landing
-  project if not yet reached). Tapping a flying ship shows its cargo manifest.
+  time (`SkyMap.kt`), and outbound/returning cargo ships fly along dashed curves (`SkyFlight`). Tapping any world opens
+  a **Planet Popup** (`PlanetPopup.kt`) showing its power, district temperatures/weather, stock and per-second
+  production rates, active/incoming ships, **View planet** (for the current world) or **Travel here** (for other
+  worlds), and **Request resources** (or its landing project if not yet reached). A **Missions** button on the Solar
+  System map opens the **Supply Missions** overview (`MissionsDialog.kt`) with `% complete`, overall time estimate,
+  individual ship status and time remaining, and **Cancel mission**.
 - The crew flies the rocket and the lander of the farthest world it has reached, on every trip and wherever it stands.
-  Cargo ships dock, load via conveyors, and launch from Launch Pads (and land on Launch Pads or a cargo site on worlds
-  without one).
-- Tabs: the current planet's name (shown from the start of the game), alongside Solar System and Research once unlocked
-  (keys `1` to `3`). Changing planets is done through the Solar System screen so the top bar stays uncluttered.
+  Cargo ships sit parked on empty Launch Pad sprites when idle, load via conveyors, leave the pad empty during round-trip
+  flights, and land back on their pad on return. Buildings and belt sorters are Y-sorted back-to-front so upper
+  buildings never cover sorters below them.
+- Top bar: row 1 shows power, the current planet's name (shown from the start of the game), Solar System and Research
+  once unlocked (keys `1` to `3`), Overdrive, and Settings; row 2 is a dedicated resource strip so chips never overlap
+  or clip on windowed desktop. Changing planets is done through the Solar System screen.
 
 ### Saves
 

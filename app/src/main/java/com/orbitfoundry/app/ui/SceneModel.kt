@@ -25,7 +25,6 @@ import com.orbitfoundry.sim.GameTime
 import com.orbitfoundry.sim.GoodsFlows
 import com.orbitfoundry.sim.Ice
 import com.orbitfoundry.sim.Modernization
-import com.orbitfoundry.sim.ModuleType
 import com.orbitfoundry.sim.Nights
 import com.orbitfoundry.sim.NumberFormatter
 import com.orbitfoundry.sim.Overdrive
@@ -41,7 +40,6 @@ import com.orbitfoundry.ui.scene.BeltLight
 import com.orbitfoundry.ui.scene.BuildingPictures
 import com.orbitfoundry.ui.scene.BuildingView
 import com.orbitfoundry.ui.scene.Camp
-import com.orbitfoundry.ui.scene.CargoFlight
 import com.orbitfoundry.ui.scene.DayLight
 import com.orbitfoundry.ui.scene.DistrictView
 import com.orbitfoundry.ui.scene.EuropaLight
@@ -51,7 +49,6 @@ import com.orbitfoundry.ui.scene.ProjectSite
 import com.orbitfoundry.ui.scene.RockView
 import com.orbitfoundry.ui.scene.SceneLight
 import com.orbitfoundry.ui.scene.SceneView
-import com.orbitfoundry.ui.scene.ShipView
 import com.orbitfoundry.ui.scene.SignTemperature
 import com.orbitfoundry.ui.scene.rememberBuildingPictures
 import kotlin.math.ceil
@@ -295,53 +292,6 @@ private fun dustIn(
     val left = Weather.changesInSec(body, state)
     return (minOf(left, Weather.STORM_SEC - left) / GATHERING_SEC).coerceIn(0.0, 1.0).toFloat()
 }
-
-/** Docked ships loading on pads, ships that have just left this world, and ships about to land. */
-internal fun shipsNear(
-    body: BodyState,
-    state: GameState
-): List<ShipView> {
-    val pads = body.pads.filter { it.activeType == ModuleType.LAUNCH_PAD }.map { it.index }
-    val flying =
-        state.shuttles.mapIndexedNotNull { nth, shuttle ->
-            val isLeaving = shuttle.source == body.id
-            val sec = if (isLeaving) shuttle.totalSec - shuttle.remainingSec else shuttle.remainingSec
-            if ((!isLeaving && shuttle.target != body.id) || sec > CargoFlight.SHOWN_SEC) return@mapIndexedNotNull null
-            val number = shuttle.id.substringAfterLast('_').toIntOrNull() ?: nth
-            val pad =
-                shuttle.padIndex?.takeIf { isLeaving && it in pads }
-                    ?: pads.getOrNull(number % pads.size.coerceAtLeast(1))
-            ShipView(shuttle.id, shuttle.primaryResource, shuttle.source, isLeaving, pad, sec.toFloat())
-        }
-    val busyPads = flying.filter { it.isLeaving }.mapNotNull { it.pad }.toSet()
-    return dockedShips(body, state, pads, busyPads) + flying
-}
-
-private fun dockedShips(
-    body: BodyState,
-    state: GameState,
-    pads: List<Int>,
-    busyPads: Set<Int>
-): List<ShipView> =
-    state.shipping.shipments.mapNotNull { shipment ->
-        val valid = shipment.bodyId == body.id && shipment.padIndex in pads && shipment.padIndex !in busyPads
-        if (!valid || shipment.manifest.isEmpty()) return@mapNotNull null
-        val pad = body.pads[shipment.padIndex]
-        val fuelNeeded = com.orbitfoundry.sim.Shipping.fuelFor(body, pad)
-        val totalTarget = (shipment.targetTotal + fuelNeeded).coerceAtLeast(1.0)
-        val progress = ((shipment.loadedTotal + shipment.fuelLoaded) / totalTarget).toFloat().coerceIn(0f, 1f)
-        val primary = shipment.manifest.maxByOrNull { it.value }?.key ?: ResourceType.ALLOYS
-        ShipView(
-            id = "docked_${body.id.name}_${shipment.padIndex}",
-            cargo = primary,
-            from = body.id,
-            isLeaving = false,
-            pad = shipment.padIndex,
-            sec = 0f,
-            isDocked = true,
-            loadProgress = progress
-        )
-    }
 
 /** On a world with nights it matters more how long the light lasts than what day it is on Earth. */
 @Composable

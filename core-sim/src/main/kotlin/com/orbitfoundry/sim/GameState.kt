@@ -53,22 +53,34 @@ data class BodyState(
     fun freePads(): List<Pad> = pads.filter { it.activeType == null && isPadOpen(it.index) }
 }
 
-/** One Launch Pad's repeating shipment route and the cargo currently loaded onto its docked ship. */
+/** One Launch Pad's supply mission (multi-trip until all requested supplies are delivered). */
 @Serializable
 data class PadShipment(
     val bodyId: BodyId,
     val padIndex: Int,
     val target: BodyId,
-    /** Target amounts per resource for one full ship. */
+    /** Total requested amounts for the entire mission (may span multiple round trips). */
     val manifest: Map<ResourceType, Double>,
+    /** Total amounts already delivered to [target] during this mission. */
+    val delivered: Map<ResourceType, Double> = emptyMap(),
+    /** Target load for the current docked ship trip. */
+    val tripTarget: Map<ResourceType, Double> = emptyMap(),
     /** Cargo already loaded aboard the docked ship. */
     val loaded: Map<ResourceType, Double> = emptyMap(),
     /** Launch fuel already loaded aboard the docked ship. */
     val fuelLoaded: Double = 0.0,
-    val isPaused: Boolean = false
+    val isPaused: Boolean = false,
+    /** True when cancelled mid-flight; completes and clears once the ship returns home. */
+    val isCancelling: Boolean = false
 ) {
     val targetTotal: Double
         get() = manifest.values.sum()
+
+    val deliveredTotal: Double
+        get() = delivered.values.sum()
+
+    val tripTargetTotal: Double
+        get() = (if (tripTarget.isNotEmpty()) tripTarget else manifest).values.sum()
 
     val loadedTotal: Double
         get() = loaded.values.sum()
@@ -84,20 +96,24 @@ data class ShuttleInFlight(
     val id: String,
     val source: BodyId,
     val target: BodyId,
-    /** Cargo aboard the ship by resource. */
+    /** Cargo aboard the ship by resource (empty when [isReturning] is true). */
     val cargo: Map<ResourceType, Double> = emptyMap(),
     val totalSec: Double,
-    /** 0 for a ship that waits for room. */
+    /** 0 for a ship that waits for room or storm to clear. */
     val remainingSec: Double,
-    /** Launch Pad index on [source] that launched this ship, if known. */
+    /** Launch Pad index on [source] that owns this ship, if known. */
     val padIndex: Int? = null,
+    /** True while flying back empty from [target] to its home Launch Pad on [source]. */
+    val isReturning: Boolean = false,
     /** Legacy single-resource fields kept optional for backwards-compatible v3 save decoding. */
     val resource: ResourceType? = null,
     val amount: Double = 0.0
 ) {
     val effectiveCargo: Map<ResourceType, Double>
         get() =
-            if (cargo.isNotEmpty()) {
+            if (isReturning) {
+                emptyMap()
+            } else if (cargo.isNotEmpty()) {
                 cargo
             } else if (resource != null && amount > 0.0) {
                 mapOf(resource to amount)

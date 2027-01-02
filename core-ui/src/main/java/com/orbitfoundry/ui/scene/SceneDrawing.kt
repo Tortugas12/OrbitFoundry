@@ -213,11 +213,13 @@ private fun DrawScope.drawFactory(
         drawGround(layout, view, motion, tools)
         drawBelts(tools, isInFront = false)
     }
-    drawPads(behind, layout, view, motion, tools)
+    drawSortedPadsAndSorters(behind, false, layout, view, tools) { drawPad(it, layout, view, motion, tools) }
     drawSilo(layout, view, motion, tools)
     inLight(layout, view.light) { drawBelts(tools, isInFront = true) }
     drawSiloGates(layout, view, motion, tools)
-    drawPads(layout.plots - behind.toSet(), layout, view, motion, tools)
+    drawSortedPadsAndSorters(layout.plots - behind.toSet(), true, layout, view, tools) {
+        drawPad(it, layout, view, motion, tools)
+    }
 }
 
 private fun DrawScope.drawGround(
@@ -257,20 +259,6 @@ private fun DrawScope.drawMarks(
     val foot = Offset(area.center.x, area.bottom - area.height * SILO_FOOT)
     drawLevelPlate(area.bottomCenter, view.silo, tools.text, tools.tokens)
     drawVersionBadge(foot, area.width * SILO_BADGE, view.silo, seconds, tools.tokens)
-}
-
-private fun DrawScope.drawPads(
-    plots: List<DistrictPlot>,
-    layout: SceneLayout,
-    view: SceneView,
-    motion: SceneMotion,
-    tools: SceneTools
-) {
-    for (plot in plots) {
-        if (view.districts.first { it.id == plot.id }.isOpen) {
-            for (pad in plot.padIndices) drawPad(pad, layout, view, motion, tools)
-        }
-    }
 }
 
 private fun DrawScope.drawSilo(

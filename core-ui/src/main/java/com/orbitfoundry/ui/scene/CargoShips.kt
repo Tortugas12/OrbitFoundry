@@ -11,10 +11,11 @@ import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.ResourceType
 import kotlin.math.abs
 
-/** A cargo ship that is loading on a pad, has just left this world, or is about to reach it. */
+/** A cargo ship that is parked/loading on a pad, has just left this world, or is about to reach it. */
 data class ShipView(
     val id: String,
-    val cargo: ResourceType,
+    /** Null when idle on pad or returning empty. */
+    val cargo: ResourceType?,
     /** The world that sent it. Each builds ships of its own. */
     val from: BodyId,
     val isLeaving: Boolean,
@@ -22,10 +23,10 @@ data class ShipView(
     val pad: Int?,
     /** Since it left, or until it lands. 0 for one that stands there loading or waiting for room in the silo. */
     val sec: Float,
-    /** True while docked on its Launch Pad being filled by conveyors. */
+    /** True while docked (idle or loading) on its Launch Pad. */
     val isDocked: Boolean = false,
-    /** 0..1 fill progress while [isDocked] is true. */
-    val loadProgress: Float = 0f
+    /** 0..1 fill progress while actively loading, or null when idle/parked. */
+    val loadProgress: Float? = null
 )
 
 /** One ship as it is drawn right now. */
@@ -183,13 +184,15 @@ internal fun DrawScope.drawCargoShips(
         }
         for (piece in look.pieces) drawPiece(art, piece, frame, strength)
         val side = frame.height * CARGO_SIZE
-        tools.art?.cargo?.get(ship.cargo)?.let {
-            drawPicture(it, frame.spot(look.hatch.x, look.hatch.y), Size(side, side), strength)
+        ship.cargo?.let { res ->
+            tools.art?.cargo?.get(res)?.let {
+                drawPicture(it, frame.spot(look.hatch.x, look.hatch.y), Size(side, side), strength)
+            }
         }
-        if (ship.isDocked) {
+        ship.loadProgress?.let { progress ->
             drawLoadingBar(
                 frame,
-                ship.loadProgress.coerceIn(0f, 1f),
+                progress.coerceIn(0f, 1f),
                 tools.tokens.surfaceElevated,
                 tools.tokens.primaryAccent
             )

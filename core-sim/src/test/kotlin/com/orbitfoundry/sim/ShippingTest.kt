@@ -190,4 +190,79 @@ class ShippingTest {
         assertTrue(routes.any { it.to == earthPad && it.resource == ResourceType.ALLOYS })
         assertTrue(routes.any { it.to == earthPad && it.resource == ResourceType.FUEL })
     }
+
+    @Test
+    fun `flight times scale by orbital distance and speed up at major Launch Pad milestones`() {
+        val moonTime = MissionPlanner.baseFlightSec(BodyId.EARTH, BodyId.MOON)
+        val marsTime = MissionPlanner.baseFlightSec(BodyId.EARTH, BodyId.MARS)
+        val europaTime = MissionPlanner.baseFlightSec(BodyId.EARTH, BodyId.EUROPA)
+        assertTrue(moonTime < marsTime)
+        assertTrue(marsTime < europaTime)
+
+        val lv1 = Pad(earthPad, ModuleType.LAUNCH_PAD, level = 1)
+        val lv5 = Pad(earthPad, ModuleType.LAUNCH_PAD, level = 5)
+        val lv10 = Pad(earthPad, ModuleType.LAUNCH_PAD, level = 10)
+        val lv20 = Pad(earthPad, ModuleType.LAUNCH_PAD, level = 20)
+        val t1 = MissionPlanner.flightTimeSec(BodyId.EARTH, BodyId.MARS, lv1)
+        val t5 = MissionPlanner.flightTimeSec(BodyId.EARTH, BodyId.MARS, lv5)
+        val t10 = MissionPlanner.flightTimeSec(BodyId.EARTH, BodyId.MARS, lv10)
+        val t20 = MissionPlanner.flightTimeSec(BodyId.EARTH, BodyId.MARS, lv20)
+        assertTrue(t5 < t1)
+        assertTrue(t10 < t5)
+        assertTrue(t20 < t10)
+    }
+
+    @Test
+    fun `pad stays empty while ship is away and multi-trip mission completes automatically`() {
+        val start = quiet()
+        val cap = Shipping.cargoOf(start.body(BodyId.EARTH), start.body(BodyId.EARTH).pads[earthPad])
+        val requested = mapOf(ResourceType.ALLOYS to cap * 1.5)
+        val started =
+            TestStates.send(
+                start,
+                SimInputEvent.ConfigureShipment(BodyId.EARTH, earthPad, BodyId.MOON, requested)
+            ).state
+        // Load & launch trip 1 (quiet() has no power plant, so 0.25 soft-throttle takes ~240s to load)
+        val launched = SimulationEngine.step(started, 250.0).state
+        assertEquals(1, launched.shuttles.size)
+        assertFalse(launched.shuttles.single().isReturning)
+        // While away, conveyors do not feed the empty pad.
+        val pad = launched.body(BodyId.EARTH).pads[earthPad]
+        assertTrue(Shipping.activeLoadRates(launched.body(BodyId.EARTH), pad, launched).isEmpty())
+        assertTrue(MissionPlanner.padShipStatus(launched, BodyId.EARTH, earthPad) is PadShipStatus.Traveling)
+
+        // After outbound flight, ship delivers and starts returning home.
+        val arrived = SimulationEngine.step(launched, 100.0).state
+        assertTrue(arrived.shuttles.single().isReturning)
+        assertTrue(MissionPlanner.padShipStatus(arrived, BodyId.EARTH, earthPad) is PadShipStatus.Returning)
+
+        // After enough time, both trips deliver and the mission completes and stops.
+        val done = OfflineCatchUpEngine.simulateOffline(arrived, 1_800L).state
+        assertNull(Shipping.shipmentAt(done, BodyId.EARTH, earthPad))
+        assertTrue(done.shuttles.isEmpty())
+        assertEquals(cap * 1.5, done.body(BodyId.MOON).stock(ResourceType.ALLOYS), 1.0)
+    }
+
+    @Test
+    fun `cancelling mid-flight lets the ship deliver and return home before clearing`() {
+        val start = quiet()
+        val cap = Shipping.cargoOf(start.body(BodyId.EARTH), start.body(BodyId.EARTH).pads[earthPad])
+        val started =
+            TestStates.send(
+                start,
+                SimInputEvent.ConfigureShipment(
+                    BodyId.EARTH,
+                    earthPad,
+                    BodyId.MOON,
+                    mapOf(ResourceType.ALLOYS to cap * 3.0)
+                )
+            ).state
+        val launched = SimulationEngine.step(started, 250.0).state
+        val cancelled = TestStates.send(launched, SimInputEvent.ClearShipment(BodyId.EARTH, earthPad)).state
+        assertTrue(checkNotNull(Shipping.shipmentAt(cancelled, BodyId.EARTH, earthPad)).isCancelling)
+        val finished = OfflineCatchUpEngine.simulateOffline(cancelled, 600L).state
+        assertNull(Shipping.shipmentAt(finished, BodyId.EARTH, earthPad))
+        assertTrue(finished.shuttles.isEmpty())
+        assertEquals(cap, finished.body(BodyId.MOON).stock(ResourceType.ALLOYS), 1.0)
+    }
 }
