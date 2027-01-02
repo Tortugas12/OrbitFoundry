@@ -1,7 +1,6 @@
 package com.orbitfoundry.ui.canvas
 
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -61,13 +60,14 @@ class ShipOnMap(
     val id: String,
     val flight: SkyFlight,
     val color: Color,
-    val owner: BodyId = flight.from
+    val owner: BodyId = flight.from,
+    val isWaiting: Boolean = false
 )
 
 /** What the crew knows about the sky, and what flies there. */
 class SkyNews(
     val here: BodyId,
-    /** Worlds where the crew's flag stands. */
+    /** Worlds where the crew has landed. */
     val landed: Set<BodyId>,
     /** Somebody has had the idea to go there. Earth and the Moon can be seen from home. */
     val known: Set<BodyId>,
@@ -146,7 +146,7 @@ fun DrawScope.drawSolarSystem(
     val (behind, inFront) = worlds.partition { view.center(it).y < view.giant.y }
     for (world in behind) drawWorldOnMap(art, world, view, news, tokens, seconds, label)
     if (BodyId.EUROPA in news.known) {
-        if (art != null) drawGiant(art, view.giant, view.giantRadius, view.sun)
+        if (art != null) drawGiant(art, view.giant, view.giantRadius, view.sun, view.sec)
         label(SkyName.Giant, view.giant + Offset(0f, view.giantRadius + LABEL_GAP))
     }
     for (world in inFront) drawWorldOnMap(art, world, view, news, tokens, seconds, label)
@@ -187,9 +187,8 @@ private fun DrawScope.drawKnownWorld(
 ) {
     val center = view.center(world)
     val radius = view.radius(world)
-    drawWorld(art, world, center, radius, view.sun)
+    drawWorld(art, world, center, radius, view.sun, view.sec)
     if (world == news.here) drawCircle(tokens.primaryAccent, radius * HERE_RING, center, style = Stroke(PATH_LINE))
-    if (world in news.landed) drawFlag(art, center - Offset(0f, radius), radius)
 }
 
 /** Once something is built around it, the Sun makes room for that. */
@@ -276,7 +275,7 @@ private fun DrawScope.drawWay(
     isPicked: Boolean
 ) {
     val flown = ship.flight.flown(view.sec)
-    if (flown >= 1f) return
+    if (ship.isWaiting || flown >= 1f) return
     val dashes = PathEffect.dashPathEffect(floatArrayOf(7f, 6f))
     val wide = if (isPicked) PATH_LINE * 1.6f else PATH_LINE
     val line = Stroke(wide, pathEffect = dashes)
@@ -309,7 +308,7 @@ private fun DrawScope.drawShip(
     val flight = ship.flight
     val flown = flight.flown(view.sec)
     val center = view.ship(flight)
-    val isWaiting = flown >= 1f
+    val isWaiting = ship.isWaiting || flown >= 1f
     val step = 0.01f
     val before = view.camera.toScreen(flight.at((flown - step).coerceAtLeast(0f), view.sec), view.sec)
     val after = view.camera.toScreen(flight.at((flown + step).coerceAtMost(1f), view.sec), view.sec)
@@ -321,17 +320,6 @@ private fun DrawScope.drawShip(
     val shine = listOf(ship.color.copy(alpha = 0.35f), Color.Transparent)
     drawCircle(Brush.radialGradient(shine, center, glow), glow, center)
     drawFlyingCargoShip(art, ship.owner, center, view.shipSide * grown, heading, seconds.takeIf { !isWaiting })
-}
-
-private fun DrawScope.drawFlag(
-    art: JourneyArt,
-    foot: Offset,
-    worldRadius: Float
-) {
-    val picture = art.of(JourneyPicture.FLAG)
-    val height = worldRadius * 1.3f
-    val width = height * picture.width / picture.height
-    drawPicture(picture, Rect(foot - Offset(0f, height), Size(width, height)))
 }
 
 private fun DrawScope.drawSatellite(

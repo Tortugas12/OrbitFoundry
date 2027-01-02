@@ -182,8 +182,9 @@ class BeltNetwork internal constructor(
         val side = sign(end.x - start.x)
         // A second row between the silo and the main belt would be in the way.
         if (!hasRowBefore) intoTheSide(start, end, columns)?.let { return it }
+        val isStraight = drawn.size == LONGEST_DIRECT
         val near =
-            columns.filter { abs(it - end.x) < TOO_CLOSE * radius && (it - start.x) * side > 0f }
+            columns.filter { abs(it - end.x) < TOO_CLOSE * radius && (isStraight || (it - start.x) * side > 0f) }
         val x = near.minByOrNull { abs(it - end.x) } ?: if (drawn.size == LONGEST_DIRECT) return drawn else end.x
         val hub = Offset(x, end.y)
         val sideways = abs(x - start.x)

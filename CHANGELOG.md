@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- Moved the built-in Landing Pad directly above the Common Silo on all screen sizes and replaced its connector line with the game's real moving conveyor belt artwork feeding straight into the Silo.
+- Moved cargo ship loading/unloading progress bars and badges above the rocket so the Launch Pad level indicator never covers them.
+- Hid cargo ships from Solar System orbit while they are landed and unloading on a destination planet, and fixed the flashing dotted flight path for ships waiting in orbit.
+- Removed flags from planets on the Solar System screen and added realistic pinned-axis spinning globe textures (Earth, Moon, Mars, Europa, Jupiter, plus a gently tumbling Belt asteroid) turning at real-life rotation rates scaled 1:1 to 1 game day.
 - Emulator tests are skipped on pull requests that do not touch the app.
 - Pull requests now build a signed release app as well as a debug app to test with.
 - Added a built-in Landing Pad with its own unloading conveyor right beside each planet's Common Silo so visiting ships never sit on top of a planet's Launch Pads.

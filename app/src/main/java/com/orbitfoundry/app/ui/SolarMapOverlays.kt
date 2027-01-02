@@ -224,21 +224,31 @@ private fun ShipFacts(
     }
 }
 
+internal fun shipsOnMap(
+    shuttles: List<ShuttleInFlight>,
+    nowSec: Double
+): List<com.orbitfoundry.ui.canvas.ShipOnMap> = shuttles.filterNot { it.isUnloading }.map { shipOnMap(it, nowSec) }
+
 internal fun shipOnMap(
     shuttle: ShuttleInFlight,
     nowSec: Double
 ): com.orbitfoundry.ui.canvas.ShipOnMap {
     val from = if (shuttle.isReturning) shuttle.target else shuttle.source
     val to = if (shuttle.isReturning) shuttle.source else shuttle.target
+    val isWaiting = !shuttle.isReturning && shuttle.remainingSec <= 0.0
     val arrival =
-        if (shuttle.isUnloading || shuttle.remainingSec <= 0.0) {
-            nowSec
-        } else if (shuttle.departedAtSec > 0.0) {
-            shuttle.departedAtSec + shuttle.totalSec
-        } else {
-            nowSec + shuttle.remainingSec
+        when {
+            isWaiting -> nowSec - 60.0
+            shuttle.departedAtSec > 0.0 -> shuttle.departedAtSec + shuttle.totalSec
+            else -> nowSec + shuttle.remainingSec
         }
     val flight = com.orbitfoundry.ui.canvas.SkyFlight(from, to, arrival - shuttle.totalSec, arrival)
     val color = com.orbitfoundry.ui.theme.resourceColor(shuttle.primaryResource)
-    return com.orbitfoundry.ui.canvas.ShipOnMap(shuttle.id, flight, color, owner = shuttle.source)
+    return com.orbitfoundry.ui.canvas.ShipOnMap(
+        shuttle.id,
+        flight,
+        color,
+        owner = shuttle.source,
+        isWaiting = isWaiting
+    )
 }
