@@ -2,7 +2,7 @@
 
 Read this first. Keep it short and current: replace old content, do not pile it up.
 
-Last green commit: fc5a01216b84d98248de00131e84db0fda5cd75f
+Last green commit: 0622f94dae03bdebd686970ecffd57418e625214
 
 ## Current branch
 `feat-solar-popups-conveyor-shipping` (PR #19, VERSION `1.1.0`): merged `origin/main` (PR #17 and PR #18) with all 21 conflicts resolved, zero existing test files modified, and all files within the 300-line guard limit.
@@ -20,3 +20,4 @@ Last green commit: fc5a01216b84d98248de00131e84db0fda5cd75f
 - Animations were not watched (GitHub emulators turn animations off); owner should check motion by hand.
 - `.github/workflows/guard.yml` on `main` exits with `startup_failure` on `pull_request_target`; fix in a separate `chore-` PR with `guard-change-approved` if desired.
 - `:core-ui:lintDebug` has 3 pre-existing `ProduceStateDoesNotAssignValue` errors (tracked separately).
+- Releases now start only when a merge changes `VERSION` (`chore-release-on-version-change`).
