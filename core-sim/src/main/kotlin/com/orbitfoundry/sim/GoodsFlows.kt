@@ -53,16 +53,13 @@ object GoodsFlows {
     private fun launchPadWorkloads(
         body: BodyState,
         state: GameState
-    ): List<Workload> {
-        val unloading = Shipping.activeUnloadRates(body, state)
-        return body.pads
+    ): List<Workload> =
+        body.pads
             .filter { it.activeType == ModuleType.LAUNCH_PAD }
             .mapNotNull { pad ->
                 val used = Shipping.activeLoadRates(body, pad, state)
-                val made = unloading[pad.index].orEmpty()
-                if (used.isEmpty() && made.isEmpty()) null else Workload(pad.index, made = made, used = used)
+                if (used.isEmpty()) null else Workload(pad.index, made = emptyMap(), used = used)
             }
-    }
 
     private fun within(
         neighbors: List<Workload>,

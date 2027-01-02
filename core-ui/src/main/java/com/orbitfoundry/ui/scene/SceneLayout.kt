@@ -56,6 +56,28 @@ data class SceneLayout(
             return Rect(middle - side / 2f, horizonY - side, middle + side / 2f, horizonY)
         }
 
+    /** Built-in Landing Pad beside the Common Silo for incoming cargo ships. */
+    val landingPad: Rect
+        get() {
+            val side = padRadius * LANDING_PAD_SIZE
+            val hasSidePlots = plots.any { it.bounds.right < silo.left }
+            val center =
+                if (hasSidePlots) {
+                    val belowY = silo.bottom + padRadius * LANDING_PAD_BELOW
+                    val y =
+                        if (belowY + side / 2f <= size.height) {
+                            belowY
+                        } else {
+                            (silo.top - padRadius * LANDING_PAD_ABOVE).coerceAtLeast(horizonY + side / 2f)
+                        }
+                    Offset(silo.center.x, y)
+                } else {
+                    val x = (silo.right + padRadius * LANDING_PAD_SIDE).coerceAtMost(size.width - side / 2f)
+                    Offset(x, silo.center.y + silo.height * LANDING_PAD_DROP)
+                }
+            return Rect(center - Offset(side / 2f, side / 2f), Size(side, side))
+        }
+
     fun plot(id: DistrictId): DistrictPlot = plots.first { it.id == id }
 }
 
@@ -63,6 +85,11 @@ private const val SITE_HEIGHT = 0.52f
 private const val SITE_X = 0.18f
 private const val CARGO_SITE_HEIGHT = 0.46f
 private const val CARGO_SITE_X = 0.72f
+private const val LANDING_PAD_SIZE = 2.0f
+private const val LANDING_PAD_SIDE = 1.25f
+private const val LANDING_PAD_DROP = 0.08f
+private const val LANDING_PAD_BELOW = 1.05f
+private const val LANDING_PAD_ABOVE = 0.95f
 
 object SceneGeometry {
     /** A building's picture reaches this many pad radii above and below the middle of its pad. */
@@ -99,6 +126,16 @@ object SceneGeometry {
     ): Boolean {
         val inset = layout.silo.width * SILO_INSET
         return layout.silo.deflate(inset).contains(point)
+    }
+
+    /** Whether [point] hits the built-in Landing Pad beside the Common Silo. */
+    fun isLandingPadAt(
+        layout: SceneLayout,
+        point: Offset,
+        scale: Float
+    ): Boolean {
+        val reach = maxOf(layout.padRadius, MIN_TOUCH_RADIUS / scale)
+        return (layout.landingPad.center - point).getDistance() <= reach
     }
 
     fun districtAt(

@@ -47,19 +47,30 @@ class SceneNavigation internal constructor(
         if (uiState.value.movingFromPad == null) select(pad = null, district = null, silo = true)
     }
 
+    fun selectLandingPad() {
+        if (uiState.value.movingFromPad == null) select(pad = null, district = null, landingPad = true)
+    }
+
     /** Closes the side panel but leaves the view where it is. */
     fun clearSelection() = select(pad = null, district = null)
 
     private fun select(
         pad: Int?,
         district: DistrictId?,
-        silo: Boolean = false
+        silo: Boolean = false,
+        landingPad: Boolean = false
     ) {
         savedStateHandle[KEY_PAD] = pad
         savedStateHandle[KEY_DISTRICT] = district?.name
         savedStateHandle[KEY_SILO] = silo
         uiState.update {
-            it.copy(selectedPad = pad, selectedDistrict = district, isSiloSelected = silo, movingFromPad = null)
+            it.copy(
+                selectedPad = pad,
+                selectedDistrict = district,
+                isSiloSelected = silo,
+                isLandingPadSelected = landingPad,
+                movingFromPad = null
+            )
         }
         if (uiState.value.hasSelection) {
             hapticsPlayer.perform(HapticCue.TAP, uiState.value.gameState.settings.hapticsMuted)

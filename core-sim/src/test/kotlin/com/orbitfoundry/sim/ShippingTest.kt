@@ -85,7 +85,7 @@ class ShippingTest {
         assertEquals(300.0, waiting.shuttles.single().effectiveCargo[ResourceType.ALLOYS] ?: 0.0, delta)
         assertEquals(space, waiting.body(BodyId.MOON).stock(ResourceType.ALLOYS), delta)
         val roomy = waiting.withBody(waiting.body(BodyId.MOON).copy(stockpiles = emptyMap()))
-        val landed = SimulationEngine.step(roomy, 1.0)
+        val landed = SimulationEngine.step(roomy, 65.0)
         assertTrue(landed.state.shuttles.isEmpty())
         assertTrue(landed.emittedEvents.any { it is SimEmittedEvent.ShuttleDelivered })
         assertEquals(300.0, landed.state.body(BodyId.MOON).stock(ResourceType.ALLOYS), delta)
@@ -231,13 +231,18 @@ class ShippingTest {
         assertTrue(Shipping.activeLoadRates(launched.body(BodyId.EARTH), pad, launched).isEmpty())
         assertTrue(MissionPlanner.padShipStatus(launched, BodyId.EARTH, earthPad) is PadShipStatus.Traveling)
 
-        // After outbound flight, ship delivers and starts returning home.
-        val arrived = SimulationEngine.step(launched, 100.0).state
-        assertTrue(arrived.shuttles.single().isReturning)
-        assertTrue(MissionPlanner.padShipStatus(arrived, BodyId.EARTH, earthPad) is PadShipStatus.Returning)
+        // After outbound flight, ship docks on destination Landing Pad and unloads over time.
+        val unloading = SimulationEngine.step(launched, 100.0).state
+        assertTrue(unloading.shuttles.single().isUnloading)
+        assertTrue(MissionPlanner.padShipStatus(unloading, BodyId.EARTH, earthPad) is PadShipStatus.Unloading)
+
+        // After timed unloading finishes, ship takes off to return home.
+        val returning = SimulationEngine.step(unloading, 65.0).state
+        assertTrue(returning.shuttles.single().isReturning)
+        assertTrue(MissionPlanner.padShipStatus(returning, BodyId.EARTH, earthPad) is PadShipStatus.Returning)
 
         // After enough time, both trips deliver and the mission completes and stops.
-        val done = OfflineCatchUpEngine.simulateOffline(arrived, 1_800L).state
+        val done = OfflineCatchUpEngine.simulateOffline(returning, 1_800L).state
         assertNull(Shipping.shipmentAt(done, BodyId.EARTH, earthPad))
         assertTrue(done.shuttles.isEmpty())
         assertEquals(cap * 1.5, done.body(BodyId.MOON).stock(ResourceType.ALLOYS), 1.0)

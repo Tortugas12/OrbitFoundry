@@ -5,7 +5,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,21 +37,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntSize
@@ -332,6 +324,7 @@ private fun sceneActions(
     onPad = viewModel.navigation::selectPad,
     onDistrict = viewModel.navigation::selectDistrict,
     onSilo = viewModel.navigation::selectSilo,
+    onLandingPad = viewModel.navigation::selectLandingPad,
     onQuickUpgrade = { pad ->
         val upgrade = if (pad == null) SiloInputEvent.Upgrade(bodyId) else SimInputEvent.UpgradeModule(bodyId, pad)
         viewModel.dispatch(upgrade)
@@ -450,33 +443,33 @@ private fun SelectionPanel(
     Box(
         modifier =
             modifier
-                // Swallows taps on the panel itself so they do not reach the scene.
                 .pointerInput(Unit) { detectTapGestures {} }
                 .background(tokens.surface)
                 .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
-        if (pad != null) {
-            PadPanel(
-                state = state,
-                body = body,
-                pad = pad,
-                suggested = topic?.let { PillLogic.suggestedBuild(it) },
-                onAction = viewModel::dispatch,
-                onMove = { viewModel.navigation.startMove(pad.index) },
-                onOpenMissions = { viewModel.navigation.selectTab(GameTab.SOLAR_SYSTEM, fromPad = pad.index) },
-                exits = exits
-            )
-        } else if (district != null) {
-            DistrictPanel(
-                state = state,
-                body = body,
-                districtId = district,
-                onOpen = { viewModel.dispatch(SimInputEvent.OpenDistrict(district)) },
-                onOverdrive = { viewModel.dispatch(SimInputEvent.TriggerOverdrive(district)) },
-                exits = exits
-            )
-        } else {
-            SiloPanel(state, body, viewModel::dispatch, exits)
+        when {
+            pad != null ->
+                PadPanel(
+                    state = state,
+                    body = body,
+                    pad = pad,
+                    suggested = topic?.let { PillLogic.suggestedBuild(it) },
+                    onAction = viewModel::dispatch,
+                    onMove = { viewModel.navigation.startMove(pad.index) },
+                    onOpenMissions = { viewModel.navigation.selectTab(GameTab.SOLAR_SYSTEM, fromPad = pad.index) },
+                    exits = exits
+                )
+            district != null ->
+                DistrictPanel(
+                    state,
+                    body,
+                    district,
+                    onOpen = { viewModel.dispatch(SimInputEvent.OpenDistrict(district)) },
+                    onOverdrive = { viewModel.dispatch(SimInputEvent.TriggerOverdrive(district)) },
+                    exits = exits
+                )
+            uiState.isLandingPadSelected -> LandingPadPanel(state, body, viewModel.navigation::selectSilo, exits)
+            else -> SiloPanel(state, body, viewModel::dispatch, exits)
         }
     }
 }
@@ -525,47 +518,6 @@ private fun ActiveOverlayHost(
             ActiveOverlay.SAVE_NOTICE ->
                 uiState.saveNotice?.let { SaveNoticeCard(notice = it, onContinue = dismiss) }
             ActiveOverlay.NONE -> Unit
-        }
-    }
-}
-
-/** Scrim behind a panel. It takes keyboard focus on opening and keeps Tab inside until the panel closes. */
-@OptIn(ExperimentalComposeUiApi::class)
-@Composable
-private fun OverlayBackdrop(
-    onDismiss: () -> Unit,
-    contentAlignment: Alignment = Alignment.Center,
-    content: @Composable () -> Unit
-) {
-    val tokens = LocalOrbitColors.current
-    val latestDismiss by rememberUpdatedState(onDismiss)
-    val focusRequester = remember { FocusRequester() }
-    val inputMode = LocalInputModeManager.current
-    // With touch the focus would go to a text field and call up the keyboard.
-    LaunchedEffect(Unit) { if (inputMode.inputMode == InputMode.Keyboard) focusRequester.requestFocus() }
-    Box(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .testTag(OrbitTestTags.OVERLAY_BACKDROP)
-                .background(tokens.background.copy(alpha = 0.72f))
-                .pointerInput(Unit) { detectTapGestures { latestDismiss() } }
-                .padding(16.dp),
-        contentAlignment = contentAlignment
-    ) {
-        Box(
-            modifier =
-                Modifier
-                    // Swallows taps on the panel itself so they do not reach the scrim.
-                    .pointerInput(Unit) { detectTapGestures {} }
-                    .focusRequester(focusRequester)
-                    // Tab stays inside. Back has to get through, or it could not close the menu.
-                    .focusProperties {
-                        exit = { if (it == FocusDirection.Exit) FocusRequester.Default else FocusRequester.Cancel }
-                    }
-                    .focusGroup()
-        ) {
-            content()
         }
     }
 }

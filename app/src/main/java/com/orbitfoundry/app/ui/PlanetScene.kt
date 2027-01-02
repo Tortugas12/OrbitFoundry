@@ -56,10 +56,9 @@ internal class SceneActions(
     val onPad: (Int) -> Unit,
     val onDistrict: (DistrictId) -> Unit,
     val onSilo: () -> Unit,
-    /** Null for the common silo. */
+    val onLandingPad: () -> Unit = {},
     val onQuickUpgrade: (Int?) -> Unit,
     val onSky: () -> Unit,
-    /** A tap beside everything while a menu is open. */
     val onOutside: () -> Unit,
     val onProject: () -> Unit,
     val onLaunchShown: () -> Unit,
@@ -156,12 +155,17 @@ internal fun SceneActions.hit(
     scale: Float
 ) {
     val pad = SceneGeometry.padAt(layout, point, scale)
-    val hasMenu = view.selectedPad != null || view.selectedDistrict != null || view.isSiloSelected
+    val hasMenu =
+        view.selectedPad != null ||
+            view.selectedDistrict != null ||
+            view.isSiloSelected ||
+            view.isLandingPadSelected
     val district =
         SceneGeometry.districtAt(layout, point)?.takeIf { !hasMenu || SceneGeometry.isSignAt(layout.plot(it), point) }
     when {
         pad != null -> onPad(pad)
         SceneGeometry.isSiloAt(layout, point) -> onSilo()
+        SceneGeometry.isLandingPadAt(layout, point, scale) -> onLandingPad()
         district != null -> onDistrict(district)
         view.site?.place(layout)?.contains(point) == true -> onProject()
         point.y < layout.horizonY -> onSky()

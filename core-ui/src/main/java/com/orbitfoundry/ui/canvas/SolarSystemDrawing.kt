@@ -54,13 +54,14 @@ private val worldSizes =
     )
 private const val UNKNOWN_SIZE = 0.020f
 private const val GIANT_SIZE = 0.056f
-private const val SHIP_SIZE = 0.060f
+private const val SHIP_SIZE = 0.022f
 
 /** A cargo ship on its way. */
 class ShipOnMap(
     val id: String,
     val flight: SkyFlight,
-    val color: Color
+    val color: Color,
+    val owner: BodyId = flight.from
 )
 
 /** What the crew knows about the sky, and what flies there. */
@@ -109,8 +110,8 @@ class SkyView(
     }
 
     private companion object {
-        const val SMALLEST_SHIP = 26f
-        const val LARGEST_SHIP = 64f
+        const val SMALLEST_SHIP = 12f
+        const val LARGEST_SHIP = 24f
     }
 }
 
@@ -139,7 +140,7 @@ fun DrawScope.drawSolarSystem(
     for (world in BodyId.entries) drawOrbit(world, view, news, tokens)
     drawSunAndSphere(art, view, news, seconds)
     if (news.sphere.isNotEmpty()) label(SkyName.Sphere, view.sun + Offset(0f, view.sphereReach + LABEL_GAP))
-    for (ship in news.ships) drawWay(ship, view, isPicked = ship.id == news.pickedShip, tokens)
+    for (ship in news.ships) drawWay(ship, view, isPicked = ship.id == news.pickedShip)
     // What is nearer to the viewer lies over what is behind it.
     val worlds = BodyId.entries.sortedBy { view.center(it).y }
     val (behind, inFront) = worlds.partition { view.center(it).y < view.giant.y }
@@ -272,8 +273,7 @@ private fun DrawScope.drawRockBelt(
 private fun DrawScope.drawWay(
     ship: ShipOnMap,
     view: SkyView,
-    isPicked: Boolean,
-    tokens: OrbitColorTokens
+    isPicked: Boolean
 ) {
     val flown = ship.flight.flown(view.sec)
     if (flown >= 1f) return
@@ -284,10 +284,6 @@ private fun DrawScope.drawWay(
     val ahead = if (isPicked) 1f else 0.75f
     drawPath(way(ship.flight, 0f, flown, view), ship.color, behind, line)
     drawPath(way(ship.flight, flown, 1f, view), ship.color, ahead, line)
-    val goal = view.camera.toScreen(ship.flight.goal(view.sec), view.sec)
-    val ring = view.radius(ship.flight.to) * 1.1f
-    val ringAlpha = ahead * 0.7f
-    drawCircle(tokens.onSurfaceMuted, ring, goal, ringAlpha, Stroke(LINE, pathEffect = dashes))
 }
 
 private fun way(
@@ -320,11 +316,11 @@ private fun DrawScope.drawShip(
     val way = after - before
     val heading = if (isWaiting) 0f else atan2(way.y, way.x) * DEGREES + QUARTER_TURN
     // It is small when it leaves and when it arrives, as if it came from the ground.
-    val grown = if (isWaiting) 1f else (minOf(flown, 1f - flown) * 14f).coerceIn(0.35f, 1f)
-    val glow = view.shipSide * 0.75f * grown
-    val shine = listOf(ship.color.copy(alpha = 0.55f), Color.Transparent)
+    val grown = if (isWaiting) 1f else (minOf(flown, 1f - flown) * 14f).coerceIn(0.45f, 1f)
+    val glow = view.shipSide * 0.55f * grown
+    val shine = listOf(ship.color.copy(alpha = 0.35f), Color.Transparent)
     drawCircle(Brush.radialGradient(shine, center, glow), glow, center)
-    drawFlyingCargoShip(art, flight.from, center, view.shipSide * grown, heading, seconds.takeIf { !isWaiting })
+    drawFlyingCargoShip(art, ship.owner, center, view.shipSide * grown, heading, seconds.takeIf { !isWaiting })
 }
 
 private fun DrawScope.drawFlag(

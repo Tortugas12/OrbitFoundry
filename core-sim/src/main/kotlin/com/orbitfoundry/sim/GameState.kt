@@ -105,6 +105,12 @@ data class ShuttleInFlight(
     val padIndex: Int? = null,
     /** True while flying back empty from [target] to its home Launch Pad on [source]. */
     val isReturning: Boolean = false,
+    /** True while docked on [target]'s built-in Landing Pad unloading cargo via conveyor. */
+    val isUnloading: Boolean = false,
+    /** Cargo total when this ship launched, used for X/Y unloading progress. */
+    val initialCargoTotal: Double = 0.0,
+    /** Simulation timestamp when the current outbound or return leg departed. */
+    val departedAtSec: Double = 0.0,
     /** Legacy single-resource fields kept optional for backwards-compatible v3 save decoding. */
     val resource: ResourceType? = null,
     val amount: Double = 0.0
@@ -123,6 +129,9 @@ data class ShuttleInFlight(
 
     val totalCargo: Double
         get() = effectiveCargo.values.sum()
+
+    val unloadTotal: Double
+        get() = if (initialCargoTotal > 0.0) initialCargoTotal else totalCargo
 
     val primaryResource: ResourceType
         get() = effectiveCargo.maxByOrNull { it.value }?.key ?: resource ?: ResourceType.ALLOYS

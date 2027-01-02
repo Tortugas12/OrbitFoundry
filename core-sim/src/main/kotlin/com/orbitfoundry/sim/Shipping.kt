@@ -5,7 +5,6 @@ object Shipping {
     const val FLIGHT_SEC = 90.0
     const val SMALLEST_LOAD = 1.0
     private const val DEFAULT_LAUNCH_SEC = 60.0
-    private const val UNLOAD_DISPLAY_SEC = 6.0
 
     fun shipmentAt(
         state: GameState,
@@ -63,24 +62,6 @@ object Shipping {
         val trip = currentTripOf(shipment, cargoOf(body, pad))
         if (trip.isEmpty()) return emptyMap()
         return computeLoadRates(body, pad, state, shipment, trip)
-    }
-
-    /** Conveyor outflow rates for outbound ships landing or waiting to unload on this world's Launch Pads. */
-    fun activeUnloadRates(
-        body: BodyState,
-        state: GameState
-    ): Map<Int, Map<ResourceType, Double>> {
-        val pads = body.pads.filter { it.activeType == ModuleType.LAUNCH_PAD }
-        if (pads.isEmpty() || Weather.isStorm(body, state)) return emptyMap()
-        val result = mutableMapOf<Int, MutableMap<ResourceType, Double>>()
-        val arriving =
-            state.shuttles.filter { !it.isReturning && it.target == body.id && it.remainingSec <= UNLOAD_DISPLAY_SEC }
-        for (shuttle in arriving) {
-            val pad = pads[shuttleNumber(shuttle.id) % pads.size]
-            val rate = cargoRatePerSec(body, pad, state)
-            addUnloadFlows(body, shuttle, rate, result.getOrPut(pad.index) { mutableMapOf() })
-        }
-        return result.filterValues { it.isNotEmpty() }
     }
 
     fun advance(

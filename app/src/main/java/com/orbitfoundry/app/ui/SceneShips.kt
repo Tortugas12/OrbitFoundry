@@ -2,72 +2,151 @@ package com.orbitfoundry.app.ui
 
 import com.orbitfoundry.sim.BodyState
 import com.orbitfoundry.sim.GameState
+import com.orbitfoundry.sim.LandingPads
 import com.orbitfoundry.sim.ModuleType
+import com.orbitfoundry.sim.NumberFormatMode
+import com.orbitfoundry.sim.NumberFormatter
 import com.orbitfoundry.sim.Shipping
 import com.orbitfoundry.sim.ShuttleInFlight
 import com.orbitfoundry.ui.scene.CargoFlight
 import com.orbitfoundry.ui.scene.ShipView
 
-/** Parked/loading ships on Launch Pads, ships taking off, arriving outbound ships, and returning ships landing home. */
+/**
+ * Ships visible on [body]:
+ * - Docked/loading ships on home Launch Pads (with X / Y progress)
+ * - Outbound liftoffs & returning landings at home Launch Pads
+ * - Arriving landings, docked/unloading ships (with X / Y & Silo full warning), and return liftoffs at Landing Pad
+ */
 internal fun shipsNear(
     body: BodyState,
-    state: GameState
+    state: GameState,
+    siloFullText: String = ""
 ): List<ShipView> {
     val pads = body.pads.filter { it.activeType == ModuleType.LAUNCH_PAD }.map { it.index }
     val awayPads = state.shuttles.filter { it.source == body.id }.mapNotNull { it.padIndex }.toSet()
-    val flying =
-        state.shuttles.mapIndexedNotNull { nth, shuttle ->
-            flyingShipView(body, shuttle, nth, pads, awayPads)
-        }
-    return dockedShips(body, state, pads, awayPads) + flying
+    val mode = state.settings.numberFormatMode
+    val flying = state.shuttles.mapNotNull { shuttle -> activeShipView(body, state, shuttle, pads, mode, siloFullText) }
+    return dockedLaunchShips(body, state, pads, awayPads, mode) + flying
 }
 
-private fun flyingShipView(
+private fun activeShipView(
+    body: BodyState,
+    state: GameState,
+    shuttle: ShuttleInFlight,
+    pads: List<Int>,
+    mode: NumberFormatMode,
+    siloFullText: String
+): ShipView? {
+    if (shuttle.isUnloading && shuttle.target == body.id) {
+        return unloadingShipView(body, shuttle, mode, siloFullText)
+    }
+    if (shuttle.source == body.id) {
+        return homePadFlightView(shuttle, pads)
+    }
+    if (shuttle.target == body.id) {
+        return landingPadFlightView(state, shuttle)
+    }
+    return null
+}
+
+private fun unloadingShipView(
     body: BodyState,
     shuttle: ShuttleInFlight,
-    nth: Int,
-    pads: List<Int>,
-    awayPads: Set<Int>
+    mode: NumberFormatMode,
+    siloFullText: String
+): ShipView {
+    val total = shuttle.unloadTotal.coerceAtLeast(1.0)
+    val unloaded = (total - shuttle.totalCargo).coerceIn(0.0, total)
+    val progress = (unloaded / total).toFloat().coerceIn(0f, 1f)
+    val blocked = LandingPads.blockedResources(body, shuttle).isNotEmpty()
+    val label = "${NumberFormatter.format(unloaded, mode)} / ${NumberFormatter.format(total, mode)}"
+    return ShipView(
+        id = shuttle.id,
+        cargo = shuttle.primaryResource,
+        from = shuttle.source,
+        isLeaving = false,
+        pad = null,
+        sec = 0f,
+        isDocked = true,
+        loadProgress = progress,
+        atLandingPad = true,
+        progressLabel = label,
+        isBlocked = blocked,
+        blockedText = siloFullText.takeIf { blocked }
+    )
+}
+
+private fun homePadFlightView(
+    shuttle: ShuttleInFlight,
+    pads: List<Int>
 ): ShipView? {
-    val isHome = shuttle.source == body.id
-    val isLeaving = !shuttle.isReturning && isHome
-    val isArrivingDest = !shuttle.isReturning && shuttle.target == body.id
-    if (!isHome && !isArrivingDest) return null
+    val isLeaving = !shuttle.isReturning && !shuttle.isUnloading
     val sec = if (isLeaving) shuttle.totalSec - shuttle.remainingSec else shuttle.remainingSec
-    if (sec > CargoFlight.SHOWN_SEC) return null
-    val pad = shipPadIndex(shuttle, isHome, isArrivingDest, nth, pads, awayPads)
+    if (shuttle.isUnloading || sec > CargoFlight.SHOWN_SEC) return null
+    val pad = shuttle.padIndex?.takeIf { it in pads } ?: return null
     val cargo = if (shuttle.isReturning) null else shuttle.primaryResource
     return ShipView(shuttle.id, cargo, shuttle.source, isLeaving, pad, sec.toFloat())
 }
 
-private fun shipPadIndex(
-    shuttle: ShuttleInFlight,
-    isHome: Boolean,
-    isArrivingDest: Boolean,
-    nth: Int,
-    pads: List<Int>,
-    awayPads: Set<Int>
-): Int? {
-    if (isHome) return shuttle.padIndex?.takeIf { it in pads }
-    if (!isArrivingDest) return null
-    val number = shuttle.id.substringAfterLast('_').toIntOrNull() ?: nth
-    return pads.firstOrNull { it in awayPads } ?: pads.getOrNull(number % pads.size.coerceAtLeast(1))
-}
+private fun landingPadFlightView(
+    state: GameState,
+    shuttle: ShuttleInFlight
+): ShipView? =
+    when {
+        shuttle.isReturning -> {
+            val elapsed = shuttle.totalSec - shuttle.remainingSec
+            if (elapsed <= CargoFlight.SHOWN_SEC) {
+                ShipView(
+                    id = "${shuttle.id}_depart",
+                    cargo = null,
+                    from = shuttle.source,
+                    isLeaving = true,
+                    pad = null,
+                    sec = elapsed.toFloat(),
+                    atLandingPad = true
+                )
+            } else {
+                null
+            }
+        }
+        shuttle.remainingSec > 0.0 &&
+            shuttle.remainingSec <= CargoFlight.SHOWN_SEC &&
+            LandingPads.dockedShuttle(state, shuttle.target) == null ->
+            ShipView(
+                id = shuttle.id,
+                cargo = shuttle.primaryResource,
+                from = shuttle.source,
+                isLeaving = false,
+                pad = null,
+                sec = shuttle.remainingSec.toFloat(),
+                atLandingPad = true
+            )
+        else -> null
+    }
 
-private fun dockedShips(
+private fun dockedLaunchShips(
     body: BodyState,
     state: GameState,
     pads: List<Int>,
-    awayPads: Set<Int>
+    awayPads: Set<Int>,
+    mode: NumberFormatMode
 ): List<ShipView> =
     pads.filter { it !in awayPads }.map { padIndex ->
         val shipment = Shipping.shipmentAt(state, body.id, padIndex)
         val pad = body.pads[padIndex]
+        val active = shipment != null && !shipment.isCancelling && shipment.manifest.isNotEmpty()
         val progress =
-            if (shipment != null && !shipment.isCancelling && shipment.manifest.isNotEmpty()) {
+            if (active) {
                 val fuelNeeded = Shipping.fuelFor(body, pad)
-                val totalTarget = (shipment.tripTargetTotal + fuelNeeded).coerceAtLeast(1.0)
+                val totalTarget = (shipment!!.tripTargetTotal + fuelNeeded).coerceAtLeast(1.0)
                 ((shipment.loadedTotal + shipment.fuelLoaded) / totalTarget).toFloat().coerceIn(0f, 1f)
+            } else {
+                null
+            }
+        val label =
+            if (active) {
+                "${NumberFormatter.format(shipment!!.loadedTotal, mode)} / " +
+                    NumberFormatter.format(shipment.tripTargetTotal, mode)
             } else {
                 null
             }
@@ -83,6 +162,21 @@ private fun dockedShips(
             pad = padIndex,
             sec = 0f,
             isDocked = true,
-            loadProgress = progress
+            loadProgress = progress,
+            progressLabel = label
         )
     }
+
+internal fun rocksOf(
+    body: BodyState,
+    state: GameState
+): Map<Int, com.orbitfoundry.ui.scene.RockView> =
+    body.pads
+        .filter { body.isPadOpen(it.index) }
+        .mapNotNull { pad ->
+            com.orbitfoundry.sim.Deposits.rockAt(body, pad.index)?.let { rock ->
+                val arrival = com.orbitfoundry.sim.Deposits.arrival(body, state, pad.index)?.toFloat()
+                val isMiner = com.orbitfoundry.sim.Deposits.isMiner(pad.activeType)
+                pad.index to com.orbitfoundry.ui.scene.RockView(rock.left.toFloat(), isMiner, arrival)
+            }
+        }.toMap()

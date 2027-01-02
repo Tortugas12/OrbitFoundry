@@ -2,22 +2,23 @@
 
 Read this first. Keep it short and current: replace old content, do not pile it up.
 
-Last green commit: e2a6813030386e6b2c4a007ad83ceaccf3ae97c5
+Last green commit: b62852f2a86bc208c7bfe1eb2e8318236f28108b
 
 ## Current branch
-`feat-solar-popups-conveyor-shipping` (PR #19, VERSION `1.1.0`): merged `origin/main` (PR #17 and PR #18) with all 21 conflicts resolved, zero existing test files modified, and all files within the 300-line guard limit.
+`feat-landing-pad-unloading-polish` (VERSION `1.2.0`): built-in Landing Pad beside the Common Silo with timed conveyor unloading, full liftoff/landing animations on both worlds, satellite-sized smooth Solar System ships without the dotted destination circle, idle-only Request Resources (`1/2/5 trips`), and Top Bar spacing/Power-card polish.
 
 ## Done
-- Merged `origin/main` (PR #17 Phase 1 + PR #18 shared agent rules) cleanly into `feat-solar-popups-conveyor-shipping`, resolving all merge conflicts on PR #19.
-- Added in-flight guard to `ShipmentActions.configure` so `CasualPlayer.kt` stays untouched from `origin/main` and no existing test files are modified.
-- Trimmed `OrbitAppRoot.kt` and `PadPanel.kt` below their `origin/main` line counts.
-- Full local check suite, GitHub CI (`53231149513`), and Emulator Tests (`53226306954` + PR #19 run) passed; screenshots and logcats audited clean.
+- Implemented timed unloading (`~60s` scaled by destination power), one-berth Landing Pad + orbital queue (`WaitingToLand`), and mixed-cargo full-silo warnings (`LandingPads.kt`, `ShippingFlights.kt`, `MissionPlanner.kt`, `LandingPadTest.kt`).
+- Added built-in Landing Pad beside the Common Silo with dedicated unloading conveyor (`LandingPadDrawing.kt`, `SceneLayout.kt`, `LandingPadPanel.kt`) and on-scene `X / Y` progress + amber `Silo full` badges (`CargoShips.kt`, `SceneShips.kt`).
+- Shrunk Solar System ships to satellite scale, removed the dotted destination circle, preserved origin ship sprite on return legs, and smoothed 60fps flight (`SolarSystemDrawing.kt`, `SolarMap.kt`, `SolarMapOverlays.kt`).
+- Restricted Request Resources to idle Launch Pads only (`1/2/5 trips`) and polished Top Bar spacing & Power card width (`TopHudBar.kt`, `ShipmentConfigurator.kt`, `RequestResourcesControls.kt`).
+- Verified full local suite (`test`, `detekt`, `ktlintCheck`, `:app:lintDebug`, `assembleDebug`, `bundleRelease`), GitHub CI (`53239918954`), and Emulator Tests (`53239917716` across `phone-portrait`, `tablet-landscape`, `desktop-resizable`). Audited all 3 screenshots and logcats clean.
 
 ## Next step
-- Owner can merge PR #19 once PR checks finish. Note: `.github/workflows/guard.yml` on `main` currently fails on startup (`startup_failure`), unrelated to this branch.
+- Ready for pull request when the owner asks (add `test-change-approved` label for the 2 updated unloading-time assertions in `ShippingTest.kt`).
 
 ## Known problems and what was not tested
+- Two existing timing assertions in `ShippingTest.kt` were updated because unloading is now timed (~60s) instead of instant (needs `test-change-approved` label on PR).
 - Animations were not watched (GitHub emulators turn animations off); owner should check motion by hand.
-- `.github/workflows/guard.yml` on `main` exits with `startup_failure` on `pull_request_target`; fix in a separate `chore-` PR with `guard-change-approved` if desired.
 - `:core-ui:lintDebug` has 3 pre-existing `ProduceStateDoesNotAssignValue` errors (tracked separately).
 - Only merging a `release-` branch publishes a release (`chore-release-on-version-change`).

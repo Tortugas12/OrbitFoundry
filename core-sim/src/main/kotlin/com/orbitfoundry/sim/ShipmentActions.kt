@@ -129,15 +129,18 @@ object ShipmentActions {
                 source
             }
         val flightSec = MissionPlanner.flightTimeSec(bodyId, shipment.target, pad)
+        val cargoMap = shipment.loaded.filterValues { it > EPS }
         val shuttle =
             ShuttleInFlight(
                 id = "shuttle_${state.nextShuttleSeq}",
                 source = bodyId,
                 target = shipment.target,
-                cargo = shipment.loaded.filterValues { it > EPS },
+                cargo = cargoMap,
                 totalSec = flightSec,
                 remainingSec = flightSec,
-                padIndex = padIndex
+                padIndex = padIndex,
+                initialCargoTotal = cargoMap.values.sum(),
+                departedAtSec = state.simTimeSec
             )
         events.add(SimEmittedEvent.ShuttleLaunched(shuttle))
         val reset = shipment.copy(loaded = emptyMap(), fuelLoaded = 0.0)
