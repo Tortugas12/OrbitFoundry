@@ -35,3 +35,8 @@ The **Test APK** check uploads `test-apk-pr-<number>` (debug) and `signed-apk-pr
 over a published release). The signed one needs the release signing secrets.
 
 Pull requests that only change docs, rules or other workflows skip the emulators, and `emulator` still passes.
+
+## Screen pictures
+
+Unit tests draw every screen on five window sizes. See `docs/ui-review.md`.
+Changes only to tests that run without an emulator (`src/test`, `src/testDebug`) skip them too.

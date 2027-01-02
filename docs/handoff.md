@@ -2,7 +2,7 @@
 
 Read this first. Keep it short and current: replace old content, do not pile it up.
 
-Last green commit: 14c87353f0f13d7ee9b1ffddde2c81cc09c06d25
+Last green commit: b751d39528c01bf40e425998a3639d2e3fc48b59
 
 ## Current branch
 `UI-landing-pad-solar-polish` (VERSION `1.2.1`): Landing Pad moved above the Common Silo with real moving conveyor artwork, cargo ship progress bar moved above the rocket, unloading ships hidden from Solar System orbit with non-flashing orbital wait state, planet flags removed, and realistic pinned-axis spinning globes at 1:1 real-life rates.
@@ -20,3 +20,10 @@ Last green commit: 14c87353f0f13d7ee9b1ffddde2c81cc09c06d25
 ## Known problems and what was not tested
 - Animations (moving Landing Pad conveyor, smooth 60fps ship flight, and slow 1:1 real-time planet spin) cannot be watched on GitHub's headless emulators because system animations are disabled there; owner should check motion by hand.
 - `:core-ui:lintDebug` has 3 pre-existing `ProduceStateDoesNotAssignValue` errors (tracked separately).
+
+## Screen pictures (`chore-ui-screenshots`)
+Tests now picture every screen on five sizes; see `docs/ui-review.md`. First review found, not yet fixed:
+- Small phone: district temperature labels overlap each other (Power Ridge/Spaceport, Quarry/Foundry Row).
+- Small phone and large text: "MW needed" is lost from the power card.
+- Small phone and large text: "Always" and "Never" split mid-word in Settings.
+- Large text: "Show messages from the crew" runs into its switch.

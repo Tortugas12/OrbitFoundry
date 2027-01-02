@@ -77,6 +77,7 @@ How the app looks and moves matters as much as what it does. Working but plain o
    `scripts/emulator.sh com.example.SomeTest` (or `gh workflow run ... -f test_class=com.example.SomeTest`).
 5. Then run steps 1 to 3 again in full. Repeat steps 4 and 5 until a full run is clean with no issues.
 6. Update the documentation (below), record the last green commit, push.
+   If the player can see the change, first review the screen pictures as `docs/ui-review.md` says.
 7. Only now create the PR, and fill in every part of its template with real results.
 
 Any code change after the clean run means running the full suite and audit again.

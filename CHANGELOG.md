@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Every screen is now pictured on five window sizes by the tests, for review before a pull request.
 - Moved the built-in Landing Pad directly above the Common Silo on all screen sizes and replaced its connector line with the game's real moving conveyor belt artwork feeding straight into the Silo.
 - Moved cargo ship loading/unloading progress bars and badges above the rocket so the Launch Pad level indicator never covers them.
 - Hid cargo ships from Solar System orbit while they are landed and unloading on a destination planet, and fixed the flashing dotted flight path for ships waiting in orbit.
