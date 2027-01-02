@@ -171,10 +171,11 @@ private fun MissionCard(
             style = MaterialTheme.typography.labelMedium,
             color = tokens.onSurface
         )
+        val isBlocked = shipStatus is PadShipStatus.Unloading && shipStatus.blockedResources.isNotEmpty()
         Text(
-            text = shipStatusText(shipStatus),
+            text = shipStatusText(shipStatus, mode),
             style = MaterialTheme.typography.labelMedium,
-            color = if (mission.isCancelling) tokens.warningAmber else tokens.primaryAccent
+            color = if (mission.isCancelling || isBlocked) tokens.warningAmber else tokens.primaryAccent
         )
         if (mission.isCancelling) {
             Text(
@@ -218,7 +219,10 @@ private fun MissionManifestRows(
 }
 
 @Composable
-internal fun shipStatusText(status: PadShipStatus): String =
+internal fun shipStatusText(
+    status: PadShipStatus,
+    mode: NumberFormatMode = NumberFormatMode.SHORT_SUFFIX
+): String =
     when (status) {
         PadShipStatus.Idle -> stringResource(R.string.ship_status_idle)
         is PadShipStatus.Loading ->
@@ -229,6 +233,30 @@ internal fun shipStatusText(status: PadShipStatus): String =
                 stringResource(worldInTextRes(status.target)),
                 NumberFormatter.formatDuration(status.remainingSec.toLong())
             )
+        is PadShipStatus.WaitingToLand ->
+            stringResource(R.string.ship_status_waiting_land, stringResource(worldInTextRes(status.target)))
+        is PadShipStatus.Unloading ->
+            if (status.blockedResources.isNotEmpty()) {
+                val blockedNames =
+                    status.blockedResources.map {
+                        stringResource(
+                            resourceNameRes(it)
+                        )
+                    }.joinToString(", ")
+                stringResource(
+                    R.string.ship_status_silo_full,
+                    stringResource(worldInTextRes(status.target)),
+                    blockedNames
+                )
+            } else {
+                stringResource(
+                    R.string.ship_status_unloading,
+                    stringResource(worldInTextRes(status.target)),
+                    NumberFormatter.format(status.unloaded, mode),
+                    NumberFormatter.format(status.total, mode),
+                    NumberFormatter.formatDuration(status.remainingSec.toLong())
+                )
+            }
         is PadShipStatus.WaitingUnload ->
             stringResource(R.string.ship_status_waiting_unload, stringResource(worldInTextRes(status.target)))
         is PadShipStatus.Returning ->

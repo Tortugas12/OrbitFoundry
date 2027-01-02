@@ -7,8 +7,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,7 +17,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -70,9 +67,9 @@ internal fun RequestResourcesDialog(
     var selectedSourceId by remember(targetWorld, sources.size) { mutableStateOf(sources.firstOrNull()?.id) }
     val sourceBody = sources.firstOrNull { it.id == selectedSourceId } ?: sources.firstOrNull()
     val pads = sourceBody?.pads?.filter { it.activeType == ModuleType.LAUNCH_PAD }.orEmpty()
-    var selectedPadIndex by remember(sourceBody?.id, pads.size) {
-        val idle = pads.firstOrNull { Shipping.shipmentAt(state, sourceBody!!.id, it.index) == null }
-        mutableStateOf(idle?.index ?: pads.firstOrNull()?.index)
+    var selectedPadIndex by remember(sourceBody?.id, pads.size, state.shipping.shipments.size) {
+        val idle = pads.firstOrNull { isPadIdle(state, sourceBody!!.id, it.index) }
+        mutableStateOf(idle?.index)
     }
 
     val shape = RoundedCornerShape(16.dp)
@@ -137,6 +134,14 @@ internal fun RequestResourcesDialog(
     }
 }
 
+internal fun isPadIdle(
+    state: GameState,
+    bodyId: BodyId,
+    padIndex: Int
+): Boolean =
+    Shipping.shipmentAt(state, bodyId, padIndex) == null &&
+        MissionPlanner.activeShuttleFor(state, bodyId, padIndex) == null
+
 @Composable
 private fun RequestDialogBody(
     sources: List<BodyState>,
@@ -152,7 +157,7 @@ private fun RequestDialogBody(
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    if (sourceBody == null || selectedPadIndex == null) {
+    if (sourceBody == null) {
         Text(
             text = stringResource(R.string.request_no_sources),
             style = MaterialTheme.typography.bodyMedium,
@@ -160,62 +165,33 @@ private fun RequestDialogBody(
         )
         return
     }
-    val pad = pads.firstOrNull { it.index == selectedPadIndex } ?: pads.first()
-    val capacity = Shipping.cargoOf(sourceBody, pad)
+    val idlePads = pads.filter { isPadIdle(state, sourceBody.id, it.index) }
+    val activePad = idlePads.firstOrNull { it.index == selectedPadIndex } ?: idlePads.firstOrNull()
     Column(
         modifier = modifier.verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         SourcePlanetChips(sources, sourceBody.id, onSelectSource)
-        if (pads.size > 1) PadPickerChips(sourceBody, pads, pad.index, mode, onSelectPad)
-        MissionAmountEditor(
-            state = state,
-            source = sourceBody,
-            pad = pad,
-            targetWorld = targetWorld,
-            capacity = capacity,
-            mode = mode,
-            onStart = { manifest ->
-                onAction(SimInputEvent.ConfigureShipment(sourceBody.id, pad.index, targetWorld, manifest))
-                onClose()
-            }
-        )
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun PadPickerChips(
-    source: BodyState,
-    pads: List<Pad>,
-    selectedIndex: Int,
-    mode: NumberFormatMode,
-    onPick: (Int) -> Unit
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-            text = stringResource(R.string.shipment_pad_picker),
-            style = MaterialTheme.typography.labelMedium,
-            color = LocalOrbitColors.current.onSurfaceMuted
-        )
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            for (pad in pads) {
-                val cap = NumberFormatter.format(Shipping.cargoOf(source, pad), mode)
-                FilterChip(
-                    selected = pad.index == selectedIndex,
-                    onClick = { onPick(pad.index) },
-                    label = {
-                        Text(
-                            stringResource(
-                                R.string.shipment_pad_option,
-                                stringResource(worldNameRes(source.id)),
-                                pad.index + 1,
-                                cap
-                            )
-                        )
-                    }
-                )
-            }
+        if (pads.isNotEmpty()) PadPickerChips(state, sourceBody, pads, activePad?.index, mode, onSelectPad)
+        if (activePad == null) {
+            Text(
+                text = stringResource(R.string.request_all_busy, stringResource(worldNameRes(sourceBody.id))),
+                style = MaterialTheme.typography.bodyMedium,
+                color = LocalOrbitColors.current.warningAmber
+            )
+        } else {
+            MissionAmountEditor(
+                state = state,
+                source = sourceBody,
+                pad = activePad,
+                targetWorld = targetWorld,
+                capacity = Shipping.cargoOf(sourceBody, activePad),
+                mode = mode,
+                onStart = { manifest ->
+                    onAction(SimInputEvent.ConfigureShipment(sourceBody.id, activePad.index, targetWorld, manifest))
+                    onClose()
+                }
+            )
         }
     }
 }

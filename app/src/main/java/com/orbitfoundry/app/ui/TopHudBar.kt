@@ -73,14 +73,20 @@ internal fun TopHudBar(
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalOrbitColors.current
-    Column(modifier = modifier.fillMaxWidth().testTag(OrbitTestTags.TOP_HUD).background(tokens.surface)) {
+    Column(
+        modifier = modifier.fillMaxWidth().testTag(OrbitTestTags.TOP_HUD).background(tokens.surface),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 8.dp, top = 4.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 8.dp, top = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            PowerMeter(state, bodyId, isNarrow, Modifier.weight(1f))
-            if (!isNarrow) tabs()
+            PowerMeter(state, bodyId, isNarrow, if (isNarrow) Modifier.weight(1f) else Modifier)
+            if (!isNarrow) {
+                androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                tabs()
+            }
             OverdriveButton(state.overdrive, onTriggerOverdrive)
             IconButton(onClick = onOpenSettings, modifier = Modifier.testTag(OrbitTestTags.SETTINGS_BTN)) {
                 Icon(

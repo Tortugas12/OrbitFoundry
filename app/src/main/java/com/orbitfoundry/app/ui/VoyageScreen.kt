@@ -205,10 +205,6 @@ internal fun Modifier.skipOnKey(
 
 private fun Voyage.trip(state: GameState) = Trip(from, to, newestWorld(state))
 
-/** The same game seen from another world, with nothing selected. */
-private fun OrbitUiState.watching(world: BodyId): OrbitUiState =
-    copy(selectedBody = world, selectedPad = null, selectedDistrict = null, isSiloSelected = false)
-
 @Composable
 private fun SpaceShot(
     projector: Projector,

@@ -53,7 +53,6 @@ import com.orbitfoundry.sim.ProjectId
 import com.orbitfoundry.sim.ShuttleInFlight
 import com.orbitfoundry.ui.canvas.ShipOnMap
 import com.orbitfoundry.ui.canvas.SkyCamera
-import com.orbitfoundry.ui.canvas.SkyFlight
 import com.orbitfoundry.ui.canvas.SkyName
 import com.orbitfoundry.ui.canvas.SkyNews
 import com.orbitfoundry.ui.canvas.SkyView
@@ -61,13 +60,11 @@ import com.orbitfoundry.ui.canvas.drawSolarSystem
 import com.orbitfoundry.ui.canvas.rememberSceneClock
 import com.orbitfoundry.ui.scene.rememberJourneyArt
 import com.orbitfoundry.ui.theme.LocalOrbitColors
-import com.orbitfoundry.ui.theme.resourceColor
 import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
 private const val MAX_DRIFT_SEC = 3.0
-private const val CATCH_UP = 0.05
 private const val WHEEL_STEP = 1.18f
 private const val BUTTON_STEP = 1.7f
 private const val TOUCH_SIDE = 48f
@@ -104,7 +101,7 @@ private class SkyState(
         gameSec: Double
     ) {
         val next = sec + passed
-        sec = if (abs(gameSec - next) > MAX_DRIFT_SEC) gameSec else next + (gameSec - next) * CATCH_UP
+        sec = if (abs(gameSec - next) > MAX_DRIFT_SEC) gameSec else next
     }
 
     fun pan(by: Offset) {
@@ -248,17 +245,6 @@ private fun SolarTargets(
 /** Earth and the Moon can be seen from home. */
 internal fun knownWorlds(state: GameState): Set<BodyId> =
     setOf(BodyId.EARTH, BodyId.MOON) + farLandings.filterValues { state.journey.isKnown(it) }.keys
-
-private fun shipOnMap(
-    shuttle: ShuttleInFlight,
-    nowSec: Double
-): ShipOnMap {
-    val arrival = nowSec + shuttle.remainingSec
-    val from = if (shuttle.isReturning) shuttle.target else shuttle.source
-    val to = if (shuttle.isReturning) shuttle.source else shuttle.target
-    val flight = SkyFlight(from, to, arrival - shuttle.totalSec, arrival)
-    return ShipOnMap(shuttle.id, flight, resourceColor(shuttle.primaryResource))
-}
 
 /** Drag and pinch with fingers, drag and wheel with a mouse. */
 @Composable

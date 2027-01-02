@@ -223,3 +223,22 @@ private fun ShipFacts(
         Text(text = arrival, style = MaterialTheme.typography.bodyMedium, color = tokens.onSurfaceMuted)
     }
 }
+
+internal fun shipOnMap(
+    shuttle: ShuttleInFlight,
+    nowSec: Double
+): com.orbitfoundry.ui.canvas.ShipOnMap {
+    val from = if (shuttle.isReturning) shuttle.target else shuttle.source
+    val to = if (shuttle.isReturning) shuttle.source else shuttle.target
+    val arrival =
+        if (shuttle.isUnloading || shuttle.remainingSec <= 0.0) {
+            nowSec
+        } else if (shuttle.departedAtSec > 0.0) {
+            shuttle.departedAtSec + shuttle.totalSec
+        } else {
+            nowSec + shuttle.remainingSec
+        }
+    val flight = com.orbitfoundry.ui.canvas.SkyFlight(from, to, arrival - shuttle.totalSec, arrival)
+    val color = com.orbitfoundry.ui.theme.resourceColor(shuttle.primaryResource)
+    return com.orbitfoundry.ui.canvas.ShipOnMap(shuttle.id, flight, color, owner = shuttle.source)
+}
