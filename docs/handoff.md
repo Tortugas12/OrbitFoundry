@@ -2,7 +2,7 @@
 
 Read this first. Keep it short and current: replace old content, do not pile it up.
 
-Last green commit: e2a6813030386e6b2c4a007ad83ceaccf3ae97c5
+Last green commit: f7dc55d8dd3febb7e0e312f9b10e9f5529001e15
 
 ## Current branch
 `feat-solar-popups-conveyor-shipping` (PR #19, VERSION `1.1.0`): merged `origin/main` (PR #17 and PR #18) with all 21 conflicts resolved, zero existing test files modified, and all files within the 300-line guard limit.
