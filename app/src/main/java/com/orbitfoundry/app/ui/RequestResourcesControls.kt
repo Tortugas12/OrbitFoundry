@@ -100,3 +100,31 @@ private fun QuickFillButton(
         Text(stringResource(label), style = MaterialTheme.typography.labelSmall)
     }
 }
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+internal fun SourcePlanetChips(
+    sources: List<com.orbitfoundry.sim.BodyState>,
+    selected: com.orbitfoundry.sim.BodyId,
+    onPick: (com.orbitfoundry.sim.BodyId) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = stringResource(R.string.request_source_planet),
+            style = MaterialTheme.typography.labelMedium,
+            color = LocalOrbitColors.current.onSurfaceMuted
+        )
+        androidx.compose.foundation.layout.FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            for (body in sources) {
+                androidx.compose.material3.FilterChip(
+                    selected = body.id == selected,
+                    onClick = { onPick(body.id) },
+                    label = { Text(stringResource(worldNameRes(body.id))) }
+                )
+            }
+        }
+    }
+}

@@ -122,16 +122,22 @@ internal fun DrawScope.drawItem(
     drawPicture(art.cargo.getValue(item.resource), spot - lift, Size(CARGO * radius, CARGO * radius), alpha)
 }
 
-/** Merges open pads and belt sorters sorted by Y so upper buildings draw behind sorters below them. */
-internal fun sortedPadsAndSorters(
+/** Draws open pads and belt sorters sorted by Y so upper buildings draw behind sorters below them. */
+internal fun DrawScope.drawSortedPadsAndSorters(
     plots: List<DistrictPlot>,
     isInFront: Boolean,
     layout: SceneLayout,
     view: SceneView,
-    plan: BeltPlan
-): List<Any> {
+    tools: SceneTools,
+    drawOnePad: (Int) -> Unit
+) {
     val open = plots.filter { plot -> view.districts.first { it.id == plot.id }.isOpen }
     val pads = open.flatMap { it.padIndices }.map { pad -> layout.padCenters[pad].y to pad }
-    val sorters = plan.lines.filter { it.isInFront == isInFront }.flatMap { it.sorters }.map { it.center.y to it }
-    return (pads + sorters).sortedBy { it.first }.map { it.second }
+    val sorters = tools.plan.lines.filter { it.isInFront == isInFront }.flatMap { it.sorters }.map { it.center.y to it }
+    for ((_, item) in (pads + sorters).sortedBy { it.first }) {
+        when (item) {
+            is Int -> drawOnePad(item)
+            is BeltSorter -> inLight(layout, view.light) { drawBeltSorter(tools, isInFront, item) }
+        }
+    }
 }

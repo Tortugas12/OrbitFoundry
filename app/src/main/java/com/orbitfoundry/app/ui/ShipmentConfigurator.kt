@@ -185,31 +185,6 @@ private fun RequestDialogBody(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SourcePlanetChips(
-    sources: List<BodyState>,
-    selected: BodyId,
-    onPick: (BodyId) -> Unit
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-            text = stringResource(R.string.request_source_planet),
-            style = MaterialTheme.typography.labelMedium,
-            color = LocalOrbitColors.current.onSurfaceMuted
-        )
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            for (body in sources) {
-                FilterChip(
-                    selected = body.id == selected,
-                    onClick = { onPick(body.id) },
-                    label = { Text(stringResource(worldNameRes(body.id))) }
-                )
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
 private fun PadPickerChips(
     source: BodyState,
     pads: List<Pad>,

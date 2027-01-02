@@ -213,11 +213,13 @@ private fun DrawScope.drawFactory(
         drawGround(layout, view, motion, tools)
         drawBelts(tools, isInFront = false)
     }
-    drawPadsAndSorters(behind, isInFront = false, layout, view, motion, tools)
+    drawSortedPadsAndSorters(behind, false, layout, view, tools) { drawPad(it, layout, view, motion, tools) }
     drawSilo(layout, view, motion, tools)
     inLight(layout, view.light) { drawBelts(tools, isInFront = true) }
     drawSiloGates(layout, view, motion, tools)
-    drawPadsAndSorters(layout.plots - behind.toSet(), isInFront = true, layout, view, motion, tools)
+    drawSortedPadsAndSorters(layout.plots - behind.toSet(), true, layout, view, tools) {
+        drawPad(it, layout, view, motion, tools)
+    }
 }
 
 private fun DrawScope.drawGround(
@@ -257,22 +259,6 @@ private fun DrawScope.drawMarks(
     val foot = Offset(area.center.x, area.bottom - area.height * SILO_FOOT)
     drawLevelPlate(area.bottomCenter, view.silo, tools.text, tools.tokens)
     drawVersionBadge(foot, area.width * SILO_BADGE, view.silo, seconds, tools.tokens)
-}
-
-private fun DrawScope.drawPadsAndSorters(
-    plots: List<DistrictPlot>,
-    isInFront: Boolean,
-    layout: SceneLayout,
-    view: SceneView,
-    motion: SceneMotion,
-    tools: SceneTools
-) {
-    for (item in sortedPadsAndSorters(plots, isInFront, layout, view, tools.plan)) {
-        when (item) {
-            is Int -> drawPad(item, layout, view, motion, tools)
-            is BeltSorter -> inLight(layout, view.light) { drawBeltSorter(tools, isInFront, item) }
-        }
-    }
 }
 
 private fun DrawScope.drawSilo(

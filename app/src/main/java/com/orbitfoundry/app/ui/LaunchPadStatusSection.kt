@@ -1,5 +1,6 @@
 package com.orbitfoundry.app.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,6 +15,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.orbitfoundry.app.R
+import com.orbitfoundry.app.viewmodel.GameTab
+import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.BodyState
 import com.orbitfoundry.sim.GameState
 import com.orbitfoundry.sim.MissionPlanner
@@ -111,3 +114,15 @@ internal fun LaunchPadStatusSection(
         }
     }
 }
+
+/** The factory tab shows the name of the world the player is currently on. */
+@StringRes
+internal fun tabNameRes(
+    tab: GameTab,
+    bodyId: BodyId
+): Int =
+    when (tab) {
+        GameTab.FACTORY -> worldNameRes(bodyId)
+        GameTab.SOLAR_SYSTEM -> R.string.tab_solar_system
+        GameTab.RESEARCH -> R.string.tab_research
+    }
