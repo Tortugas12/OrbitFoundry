@@ -161,22 +161,7 @@ private fun MissionCard(
             color = tokens.onSurface
         )
         LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
-        for ((res, target) in mission.manifest) {
-            val done = mission.delivered[res] ?: 0.0
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                ResourceIcon(res, size = 16.dp)
-                Text(
-                    text =
-                        "${stringResource(resourceNameRes(res))}: " +
-                            "${NumberFormatter.format(done, mode)} / ${NumberFormatter.format(target, mode)}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = tokens.onSurfaceMuted
-                )
-            }
-        }
+        MissionManifestRows(mission, mode)
         Text(
             text =
                 stringResource(
@@ -204,6 +189,30 @@ private fun MissionCard(
             ) {
                 Text(stringResource(R.string.missions_cancel), style = MaterialTheme.typography.labelMedium)
             }
+        }
+    }
+}
+
+@Composable
+private fun MissionManifestRows(
+    mission: PadShipment,
+    mode: NumberFormatMode
+) {
+    val tokens = LocalOrbitColors.current
+    for ((res, target) in mission.manifest) {
+        val done = mission.delivered[res] ?: 0.0
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ResourceIcon(res, size = 16.dp)
+            Text(
+                text =
+                    "${stringResource(resourceNameRes(res))}: " +
+                        "${NumberFormatter.format(done, mode)} / ${NumberFormatter.format(target, mode)}",
+                style = MaterialTheme.typography.labelSmall,
+                color = tokens.onSurfaceMuted
+            )
         }
     }
 }

@@ -102,7 +102,8 @@ object ShipmentActions {
         val pad = source.pads.getOrNull(padIndex)
         val shipment = Shipping.shipmentAt(state, bodyId, padIndex)
         val shipAway = MissionPlanner.activeShuttleFor(state, bodyId, padIndex) != null
-        if (pad == null || pad.activeType != ModuleType.LAUNCH_PAD || shipment == null || shipAway) {
+        val padReady = pad != null && pad.activeType == ModuleType.LAUNCH_PAD
+        if (!padReady || shipment == null || shipAway) {
             events.add(SimEmittedEvent.ActionRejected(RejectionReason.INVALID_PAD))
             return state
         }

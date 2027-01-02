@@ -25,7 +25,6 @@ import com.orbitfoundry.sim.GameTime
 import com.orbitfoundry.sim.GoodsFlows
 import com.orbitfoundry.sim.Ice
 import com.orbitfoundry.sim.Modernization
-import com.orbitfoundry.sim.ModuleType
 import com.orbitfoundry.sim.Nights
 import com.orbitfoundry.sim.NumberFormatter
 import com.orbitfoundry.sim.Overdrive
@@ -41,7 +40,6 @@ import com.orbitfoundry.ui.scene.BeltLight
 import com.orbitfoundry.ui.scene.BuildingPictures
 import com.orbitfoundry.ui.scene.BuildingView
 import com.orbitfoundry.ui.scene.Camp
-import com.orbitfoundry.ui.scene.CargoFlight
 import com.orbitfoundry.ui.scene.DayLight
 import com.orbitfoundry.ui.scene.DistrictView
 import com.orbitfoundry.ui.scene.EuropaLight
@@ -51,7 +49,6 @@ import com.orbitfoundry.ui.scene.ProjectSite
 import com.orbitfoundry.ui.scene.RockView
 import com.orbitfoundry.ui.scene.SceneLight
 import com.orbitfoundry.ui.scene.SceneView
-import com.orbitfoundry.ui.scene.ShipView
 import com.orbitfoundry.ui.scene.SignTemperature
 import com.orbitfoundry.ui.scene.rememberBuildingPictures
 import kotlin.math.ceil
@@ -295,68 +292,6 @@ private fun dustIn(
     val left = Weather.changesInSec(body, state)
     return (minOf(left, Weather.STORM_SEC - left) / GATHERING_SEC).coerceIn(0.0, 1.0).toFloat()
 }
-
-/** Parked/loading ships on Launch Pads, ships taking off, arriving outbound ships, and returning ships landing home. */
-internal fun shipsNear(
-    body: BodyState,
-    state: GameState
-): List<ShipView> {
-    val pads = body.pads.filter { it.activeType == ModuleType.LAUNCH_PAD }.map { it.index }
-    val awayPads = state.shuttles.filter { it.source == body.id }.mapNotNull { it.padIndex }.toSet()
-    val flying =
-        state.shuttles.mapIndexedNotNull { nth, shuttle ->
-            val isLeaving = !shuttle.isReturning && shuttle.source == body.id
-            val isReturningHome = shuttle.isReturning && shuttle.source == body.id
-            val isArrivingDest = !shuttle.isReturning && shuttle.target == body.id
-            if (!isLeaving && !isReturningHome && !isArrivingDest) return@mapIndexedNotNull null
-            val sec = if (isLeaving) shuttle.totalSec - shuttle.remainingSec else shuttle.remainingSec
-            if (sec > CargoFlight.SHOWN_SEC) return@mapIndexedNotNull null
-            val number = shuttle.id.substringAfterLast('_').toIntOrNull() ?: nth
-            val pad =
-                when {
-                    (isLeaving || isReturningHome) && shuttle.padIndex != null && shuttle.padIndex in pads ->
-                        shuttle.padIndex
-                    isArrivingDest -> pads.firstOrNull { it in awayPads } ?: pads.getOrNull(number % pads.size.coerceAtLeast(1))
-                    else -> null
-                }
-            val cargo = if (shuttle.isReturning) null else shuttle.primaryResource
-            ShipView(shuttle.id, cargo, shuttle.source, isLeaving, pad, sec.toFloat())
-        }
-    return dockedShips(body, state, pads, awayPads) + flying
-}
-
-private fun dockedShips(
-    body: BodyState,
-    state: GameState,
-    pads: List<Int>,
-    awayPads: Set<Int>
-): List<ShipView> =
-    pads.filter { it !in awayPads }.map { padIndex ->
-        val shipment = com.orbitfoundry.sim.Shipping.shipmentAt(state, body.id, padIndex)
-        val pad = body.pads[padIndex]
-        val progress =
-            if (shipment != null && !shipment.isCancelling && shipment.manifest.isNotEmpty()) {
-                val fuelNeeded = com.orbitfoundry.sim.Shipping.fuelFor(body, pad)
-                val totalTarget = (shipment.tripTargetTotal + fuelNeeded).coerceAtLeast(1.0)
-                ((shipment.loadedTotal + shipment.fuelLoaded) / totalTarget).toFloat().coerceIn(0f, 1f)
-            } else {
-                null
-            }
-        val primary =
-            shipment?.takeIf { !it.isCancelling }?.let { s ->
-                (s.tripTarget.ifEmpty { s.manifest }).maxByOrNull { it.value }?.key
-            }
-        ShipView(
-            id = "docked_${body.id.name}_$padIndex",
-            cargo = primary,
-            from = body.id,
-            isLeaving = false,
-            pad = padIndex,
-            sec = 0f,
-            isDocked = true,
-            loadProgress = progress
-        )
-    }
 
 /** On a world with nights it matters more how long the light lasts than what day it is on Earth. */
 @Composable

@@ -37,30 +37,32 @@ object MissionPlanner {
     private const val EPS = 1e-6
 
     private const val EARTH_MOON_SEC = 90.0
-    private const val INNER_MARS_SEC = 240.0
-    private const val INNER_BELT_SEC = 360.0
-    private const val INNER_EUROPA_SEC = 480.0
-    private const val OUTER_ADJACENT_SEC = 180.0
-    private const val MARS_EUROPA_SEC = 300.0
+    private const val INNER_MARS_SEC = 180.0
+    private const val INNER_BELT_SEC = 270.0
+    private const val INNER_EUROPA_SEC = 540.0
+    private const val MARS_BELT_SEC = 180.0
+    private const val BELT_EUROPA_SEC = 300.0
+    private const val MARS_EUROPA_SEC = 420.0
+
+    private val baseTimes: Map<Set<BodyId>, Double> =
+        mapOf(
+            setOf(BodyId.EARTH, BodyId.MOON) to EARTH_MOON_SEC,
+            setOf(BodyId.EARTH, BodyId.MARS) to INNER_MARS_SEC,
+            setOf(BodyId.MOON, BodyId.MARS) to INNER_MARS_SEC,
+            setOf(BodyId.EARTH, BodyId.BELT) to INNER_BELT_SEC,
+            setOf(BodyId.MOON, BodyId.BELT) to INNER_BELT_SEC,
+            setOf(BodyId.EARTH, BodyId.EUROPA) to INNER_EUROPA_SEC,
+            setOf(BodyId.MOON, BodyId.EUROPA) to INNER_EUROPA_SEC,
+            setOf(BodyId.MARS, BodyId.BELT) to MARS_BELT_SEC,
+            setOf(BodyId.BELT, BodyId.EUROPA) to BELT_EUROPA_SEC,
+            setOf(BodyId.MARS, BodyId.EUROPA) to MARS_EUROPA_SEC
+        )
 
     /** Base one-way flight time between two worlds before Launch Pad milestone & evolution speedups. */
     fun baseFlightSec(
         from: BodyId,
         to: BodyId
-    ): Double {
-        if (from == to) return MIN_FLIGHT_SEC
-        val pair = setOf(from, to)
-        return when {
-            pair == setOf(BodyId.EARTH, BodyId.MOON) -> EARTH_MOON_SEC
-            BodyId.MARS in pair && (BodyId.EARTH in pair || BodyId.MOON in pair) -> INNER_MARS_SEC
-            BodyId.BELT in pair && (BodyId.EARTH in pair || BodyId.MOON in pair) -> INNER_BELT_SEC
-            BodyId.EUROPA in pair && (BodyId.EARTH in pair || BodyId.MOON in pair) -> INNER_EUROPA_SEC
-            pair == setOf(BodyId.MARS, BodyId.BELT) -> OUTER_ADJACENT_SEC
-            pair == setOf(BodyId.BELT, BodyId.EUROPA) -> OUTER_ADJACENT_SEC
-            pair == setOf(BodyId.MARS, BodyId.EUROPA) -> MARS_EUROPA_SEC
-            else -> INNER_MARS_SEC
-        }
-    }
+    ): Double = if (from == to) MIN_FLIGHT_SEC else baseTimes[setOf(from, to)] ?: INNER_MARS_SEC
 
     /** Flight time multiplier from major Launch Pad milestones (levels 5, 10, 20) and speed evolutions. */
     fun speedMultiplier(pad: Pad): Double {
@@ -166,40 +168,53 @@ object MissionPlanner {
         val oneWay = flightTimeSec(shipment.bodyId, shipment.target, pad)
         val fullLoadSec = maxOf(capacity / cargoRate, fuelNeeded / fuelRate)
         val shuttle = activeShuttleFor(state, shipment.bodyId, shipment.padIndex)
-        if (shipment.isCancelling) {
-            return when {
-                shuttle == null -> 0.0
-                shuttle.isReturning -> shuttle.remainingSec
-                else -> shuttle.remainingSec + oneWay
+        if (shipment.isCancelling) return cancellingRemainingSec(shuttle, oneWay)
+        if (shuttle != null) {
+            return inFlightRemainingSec(shuttle, shipment, capacity, fullLoadSec, oneWay)
+        }
+        val curLoadRem = remainingLoadSec(state, body, pad, shipment)
+        val afterThisTrip =
+            (shipment.targetTotal - shipment.deliveredTotal - shipment.tripTargetTotal).coerceAtLeast(
+                0.0
+            )
+        return if (afterThisTrip <= EPS) {
+            curLoadRem + oneWay
+        } else {
+            curLoadRem + oneWay * 2.0 + tripsTime(afterThisTrip, capacity, fullLoadSec, oneWay)
+        }
+    }
+
+    private fun cancellingRemainingSec(
+        shuttle: ShuttleInFlight?,
+        oneWay: Double
+    ): Double =
+        when {
+            shuttle == null -> 0.0
+            shuttle.isReturning -> shuttle.remainingSec
+            else -> shuttle.remainingSec + oneWay
+        }
+
+    private fun inFlightRemainingSec(
+        shuttle: ShuttleInFlight,
+        shipment: PadShipment,
+        capacity: Double,
+        fullLoadSec: Double,
+        oneWay: Double
+    ): Double {
+        if (shuttle.isReturning) {
+            val rem = (shipment.targetTotal - shipment.deliveredTotal).coerceAtLeast(0.0)
+            return if (rem <= EPS) {
+                shuttle.remainingSec
+            } else {
+                shuttle.remainingSec + tripsTime(rem, capacity, fullLoadSec, oneWay)
             }
         }
-        val inFlightCargo = if (shuttle != null && !shuttle.isReturning) shuttle.totalCargo else 0.0
-        val afterCurrentCargo = (shipment.targetTotal - shipment.deliveredTotal - inFlightCargo).coerceAtLeast(0.0)
-        return when {
-            shuttle != null && !shuttle.isReturning -> {
-                val moreTrips = ceil(afterCurrentCargo / capacity).toInt()
-                if (moreTrips <= 0) {
-                    shuttle.remainingSec
-                } else {
-                    shuttle.remainingSec + oneWay + tripsTime(afterCurrentCargo, capacity, fullLoadSec, oneWay)
-                }
-            }
-            shuttle != null && shuttle.isReturning -> {
-                val rem = (shipment.targetTotal - shipment.deliveredTotal).coerceAtLeast(0.0)
-                if (rem <= EPS) shuttle.remainingSec else shuttle.remainingSec + tripsTime(rem, capacity, fullLoadSec, oneWay)
-            }
-            else -> {
-                val curLoadRem = remainingLoadSec(state, body, pad, shipment)
-                val afterThisTrip =
-                    (shipment.targetTotal - shipment.deliveredTotal - shipment.tripTargetTotal).coerceAtLeast(
-                        0.0
-                    )
-                if (afterThisTrip <= EPS) {
-                    curLoadRem + oneWay
-                } else {
-                    curLoadRem + oneWay * 2.0 + tripsTime(afterThisTrip, capacity, fullLoadSec, oneWay)
-                }
-            }
+        val afterCurrent = (shipment.targetTotal - shipment.deliveredTotal - shuttle.totalCargo).coerceAtLeast(0.0)
+        val moreTrips = ceil(afterCurrent / capacity).toInt()
+        return if (moreTrips <= 0) {
+            shuttle.remainingSec
+        } else {
+            shuttle.remainingSec + oneWay + tripsTime(afterCurrent, capacity, fullLoadSec, oneWay)
         }
     }
 

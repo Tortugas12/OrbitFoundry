@@ -222,8 +222,8 @@ class ShippingTest {
                 start,
                 SimInputEvent.ConfigureShipment(BodyId.EARTH, earthPad, BodyId.MOON, requested)
             ).state
-        // Load & launch trip 1
-        val launched = SimulationEngine.step(started, 65.0).state
+        // Load & launch trip 1 (quiet() has no power plant, so 0.25 soft-throttle takes ~240s to load)
+        val launched = SimulationEngine.step(started, 250.0).state
         assertEquals(1, launched.shuttles.size)
         assertFalse(launched.shuttles.single().isReturning)
         // While away, conveyors do not feed the empty pad.
@@ -257,7 +257,7 @@ class ShippingTest {
                     mapOf(ResourceType.ALLOYS to cap * 3.0)
                 )
             ).state
-        val launched = SimulationEngine.step(started, 65.0).state
+        val launched = SimulationEngine.step(started, 250.0).state
         val cancelled = TestStates.send(launched, SimInputEvent.ClearShipment(BodyId.EARTH, earthPad)).state
         assertTrue(checkNotNull(Shipping.shipmentAt(cancelled, BodyId.EARTH, earthPad)).isCancelling)
         val finished = OfflineCatchUpEngine.simulateOffline(cancelled, 600L).state

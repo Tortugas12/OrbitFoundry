@@ -20,10 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -52,100 +49,9 @@ import com.orbitfoundry.sim.Shipping
 import com.orbitfoundry.sim.SimInputEvent
 import com.orbitfoundry.ui.theme.LocalOrbitColors
 import kotlin.math.ceil
-import kotlin.math.floor
-import kotlin.math.roundToInt
 
-private const val TWO_SHIPS = 2.0
-private const val FIVE_SHIPS = 5.0
-private const val PERCENT_SCALE = 100
+private const val FIVE_SHIPS_MULT = 5.0
 private const val EPS = 1e-6
-
-/** Read-only Launch Pad status inside the building panel, with a button to open Supply Missions in Solar System. */
-@Composable
-internal fun LaunchPadStatusSection(
-    state: GameState,
-    body: BodyState,
-    pad: Pad,
-    onAction: (SimInputEvent) -> Unit,
-    onOpenMissions: () -> Unit
-) {
-    val tokens = LocalOrbitColors.current
-    val mode = state.settings.numberFormatMode
-    val fuelNeeded = Shipping.fuelFor(body, pad)
-    val rate = Shipping.cargoRatePerSec(body, pad, state)
-    val speedMult = MissionPlanner.speedMultiplier(pad)
-    val status = MissionPlanner.padShipStatus(state, body.id, pad.index)
-    val mission = Shipping.shipmentAt(state, body.id, pad.index)
-
-    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-            text = stringResource(R.string.note_launch_fuel, NumberFormatter.format(fuelNeeded, mode)),
-            style = MaterialTheme.typography.bodyMedium,
-            color = tokens.onSurfaceMuted
-        )
-        Text(
-            text = stringResource(R.string.shipment_loading_rate, NumberFormatter.format(rate, mode)),
-            style = MaterialTheme.typography.labelMedium,
-            color = tokens.onSurfaceMuted
-        )
-        val speedNote =
-            if (speedMult < 1.0 - EPS) {
-                val faster = NumberFormatter.formatPercent(1.0 - speedMult)
-                stringResource(R.string.pad_flight_speed, faster)
-            } else {
-                stringResource(R.string.pad_flight_speed_base)
-            }
-        Text(text = speedNote, style = MaterialTheme.typography.labelSmall, color = tokens.onSurfaceMuted)
-        Text(
-            text = shipStatusText(status),
-            style = MaterialTheme.typography.labelLarge,
-            color = if (mission != null) tokens.primaryAccent else tokens.onSurface
-        )
-        if (mission != null) {
-            val pct = ((mission.deliveredTotal / mission.targetTotal.coerceAtLeast(1.0)) * PERCENT_SCALE).roundToInt()
-            val eta = MissionPlanner.estimateMissionRemainingSec(state, mission)
-            Text(
-                text =
-                    stringResource(
-                        R.string.missions_percent_complete,
-                        pct,
-                        NumberFormatter.format(mission.deliveredTotal, mode),
-                        NumberFormatter.format(mission.targetTotal, mode)
-                    ),
-                style = MaterialTheme.typography.labelSmall,
-                color = tokens.onSurfaceMuted
-            )
-            LinearProgressIndicator(
-                progress = {
-                    (mission.deliveredTotal / mission.targetTotal.coerceAtLeast(1.0)).toFloat().coerceIn(
-                        0f,
-                        1f
-                    )
-                },
-                modifier = Modifier.fillMaxWidth()
-            )
-            Text(
-                text = stringResource(R.string.missions_overall_eta, NumberFormatter.formatDuration(eta.toLong())),
-                style = MaterialTheme.typography.labelSmall,
-                color = tokens.onSurfaceMuted
-            )
-            if (!mission.isCancelling) {
-                OutlinedButton(
-                    onClick = { onAction(SimInputEvent.ClearShipment(body.id, pad.index)) },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 38.dp).testTag(OrbitTestTags.SHIPMENT_CLEAR_BTN)
-                ) {
-                    Text(stringResource(R.string.missions_cancel), style = MaterialTheme.typography.labelMedium)
-                }
-            }
-        }
-        OutlinedButton(
-            onClick = onOpenMissions,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp).testTag(OrbitTestTags.SHIPPING_BTN)
-        ) {
-            Text(stringResource(R.string.missions_open_btn), style = MaterialTheme.typography.labelMedium)
-        }
-    }
-}
 
 /** Modal opened from PlanetPopup's "Request resources" button to start a multi-trip supply mission to [targetWorld]. */
 @Composable
@@ -387,7 +293,7 @@ private fun MissionAmountEditor(
         for (resource in source.silo.known) {
             val stock = source.stock(resource)
             val current = draft[resource] ?: 0.0
-            val sliderMax = maxOf(capacity * FIVE_SHIPS, stock, 1.0)
+            val sliderMax = maxOf(capacity * FIVE_SHIPS_MULT, stock, 1.0)
             ResourceRequestRow(
                 resource = resource,
                 stock = stock,
@@ -405,76 +311,5 @@ private fun MissionAmountEditor(
         ) {
             Text(stringResource(R.string.request_start_mission), style = MaterialTheme.typography.labelLarge)
         }
-    }
-}
-
-@Composable
-private fun ResourceRequestRow(
-    resource: ResourceType,
-    stock: Double,
-    selected: Double,
-    capacity: Double,
-    sliderMax: Double,
-    mode: NumberFormatMode,
-    onChange: (Double) -> Unit
-) {
-    val tokens = LocalOrbitColors.current
-    Column(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .background(tokens.surfaceElevated, RoundedCornerShape(10.dp))
-                .padding(horizontal = 10.dp, vertical = 6.dp)
-                .testTag(OrbitTestTags.shipmentResource(resource.name)),
-        verticalArrangement = Arrangement.spacedBy(2.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            ResourceIcon(resource, size = 18.dp)
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(resourceNameRes(resource)),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = tokens.onSurface
-                )
-                Text(
-                    text = stringResource(R.string.shipment_stock_avail, NumberFormatter.format(floor(stock), mode)),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = tokens.onSurfaceMuted
-                )
-            }
-            Text(
-                text = NumberFormatter.format(selected, mode),
-                style = MaterialTheme.typography.labelLarge,
-                color = if (selected > EPS) tokens.primaryAccent else tokens.onSurfaceMuted
-            )
-        }
-        Slider(
-            value = selected.toFloat().coerceIn(0f, sliderMax.toFloat()),
-            onValueChange = { onChange(it.toDouble()) },
-            valueRange = 0f..sliderMax.toFloat(),
-            modifier = Modifier.fillMaxWidth()
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            QuickFillButton(R.string.request_one_ship) { onChange(capacity) }
-            QuickFillButton(R.string.request_two_ships) { onChange(capacity * TWO_SHIPS) }
-            QuickFillButton(R.string.request_five_ships) { onChange(capacity * FIVE_SHIPS) }
-            if (stock >= Shipping.SMALLEST_LOAD) {
-                QuickFillButton(R.string.request_in_stock) { onChange(floor(stock)) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun QuickFillButton(
-    label: Int,
-    onClick: () -> Unit
-) {
-    TextButton(onClick = onClick, modifier = Modifier.heightIn(min = 32.dp)) {
-        Text(stringResource(label), style = MaterialTheme.typography.labelSmall)
     }
 }

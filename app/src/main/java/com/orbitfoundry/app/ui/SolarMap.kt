@@ -7,20 +7,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -42,10 +37,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -56,7 +49,6 @@ import com.orbitfoundry.app.R
 import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.DysonSphere
 import com.orbitfoundry.sim.GameState
-import com.orbitfoundry.sim.NumberFormatter
 import com.orbitfoundry.sim.ProjectId
 import com.orbitfoundry.sim.ShuttleInFlight
 import com.orbitfoundry.ui.canvas.ShipOnMap
@@ -81,7 +73,7 @@ private const val BUTTON_STEP = 1.7f
 private const val TOUCH_SIDE = 48f
 
 /** What the player has tapped to learn more about it. */
-private sealed interface SkyPick {
+internal sealed interface SkyPick {
     data class Ship(val id: String) : SkyPick
 
     /** Null is the world that nobody knows anything about. */
@@ -150,15 +142,7 @@ internal fun SolarMap(
     var requestTarget by remember { mutableStateOf<BodyId?>(null) }
     var showMissions by remember { mutableStateOf(false) }
     val ships = remember(state.shuttles) { state.shuttles.map { shipOnMap(it, state.simTimeSec) } }
-    val news =
-        SkyNews(
-            here = here,
-            landed = state.bodies.values.filter { it.unlocked && it.id != BodyId.EARTH }.map { it.id }.toSet(),
-            known = knownWorlds(state),
-            ships = ships,
-            pickedShip = (pick as? SkyPick.Ship)?.id,
-            sphere = DysonSphere.built(state)
-        )
+    val news = skyNews(state, here, ships, pick)
     val measurer = rememberTextMeasurer(cacheSize = 24)
     val style = MaterialTheme.typography.labelMedium
     val names = BodyId.entries.associateWith { stringResource(worldNameRes(it)) }
@@ -171,19 +155,14 @@ internal fun SolarMap(
         Canvas(modifier = Modifier.fillMaxSize().skyGestures(sky)) {
             scale(density, Offset.Zero) {
                 drawSolarSystem(art, sky.view, news, tokens, clock.seconds) { name, spot ->
-                    val text =
-                        measurer.measure(
-                            text =
-                                when (name) {
-                                    is SkyName.World -> names.getValue(name.world)
-                                    SkyName.Giant -> giant
-                                    SkyName.Sphere -> sphere
-                                    SkyName.Unknown -> unknown
-                                },
-                            style = style,
-                            softWrap = false,
-                            density = Density(1f, fontScale)
-                        )
+                    val label =
+                        when (name) {
+                            is SkyName.World -> names.getValue(name.world)
+                            SkyName.Giant -> giant
+                            SkyName.Sphere -> sphere
+                            SkyName.Unknown -> unknown
+                        }
+                    val text = measurer.measure(label, style, softWrap = false, density = Density(1f, fontScale))
                     val color = if (name is SkyName.World) tokens.onBackground else tokens.onSurfaceMuted
                     drawText(text, color, Offset(spot.x - text.size.width / 2f, spot.y))
                 }
@@ -223,34 +202,20 @@ internal fun SolarMap(
     }
 }
 
-@Composable
-private fun MissionsButton(
-    count: Int,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val tokens = LocalOrbitColors.current
-    val shape = RoundedCornerShape(12.dp)
-    val label =
-        if (count > 0) stringResource(R.string.missions_btn_count, count) else stringResource(R.string.missions_btn)
-    Box(
-        modifier =
-            modifier
-                .clip(shape)
-                .background(tokens.surfaceElevated)
-                .border(1.dp, tokens.ringLine, shape)
-                .clickable(role = Role.Button, onClick = onClick)
-                .padding(horizontal = 14.dp, vertical = 10.dp)
-                .testTag(OrbitTestTags.MISSIONS_BTN),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = if (count > 0) tokens.primaryAccent else tokens.onSurface
-        )
-    }
-}
+private fun skyNews(
+    state: GameState,
+    here: BodyId,
+    ships: List<ShipOnMap>,
+    pick: SkyPick?
+): SkyNews =
+    SkyNews(
+        here = here,
+        landed = state.bodies.values.filter { it.unlocked && it.id != BodyId.EARTH }.map { it.id }.toSet(),
+        known = knownWorlds(state),
+        ships = ships,
+        pickedShip = (pick as? SkyPick.Ship)?.id,
+        sphere = DysonSphere.built(state)
+    )
 
 @Composable
 private fun SolarTargets(
@@ -277,48 +242,6 @@ private fun SolarTargets(
                 onPick(SkyPick.Ship(ship.id))
             }
         }
-    }
-}
-
-@Composable
-private fun BoxScope.SolarOverlays(
-    pick: SkyPick?,
-    requestTarget: BodyId?,
-    showMissions: Boolean,
-    here: BodyId,
-    state: GameState,
-    onAction: (com.orbitfoundry.sim.SimInputEvent) -> Unit,
-    onViewHere: () -> Unit,
-    onTravel: (BodyId) -> Unit,
-    onRequestResources: (BodyId) -> Unit,
-    onClosePick: () -> Unit,
-    onCloseRequest: () -> Unit,
-    onCloseMissions: () -> Unit
-) {
-    when (pick) {
-        is SkyPick.World ->
-            PlanetPopup(
-                world = pick.world,
-                here = here,
-                state = state,
-                onAction = onAction,
-                onViewHere = onViewHere,
-                onTravel = onTravel,
-                onRequestResources = onRequestResources,
-                onClose = onClosePick
-            )
-        else -> PickCard(pick, state, onClosePick)
-    }
-    requestTarget?.let { target ->
-        RequestResourcesDialog(
-            targetWorld = target,
-            state = state,
-            onAction = onAction,
-            onClose = onCloseRequest
-        )
-    }
-    if (showMissions) {
-        MissionsDialog(state = state, onAction = onAction, onClose = onCloseMissions)
     }
 }
 
@@ -468,121 +391,3 @@ private fun shipName(shuttle: ShuttleInFlight): String =
         stringResource(worldInTextRes(shuttle.source)),
         stringResource(worldInTextRes(shuttle.target))
     )
-
-/** What is known about the ship or sphere that was tapped. A ship that has landed takes its card along. */
-@Composable
-private fun BoxScope.PickCard(
-    pick: SkyPick?,
-    state: GameState,
-    onClose: () -> Unit
-) {
-    val tokens = LocalOrbitColors.current
-    val ship = (pick as? SkyPick.Ship)?.let { chosen -> state.shuttles.firstOrNull { it.id == chosen.id } }
-    if (pick == null || (pick is SkyPick.Ship && ship == null)) return
-    val shape = RoundedCornerShape(14.dp)
-    Row(
-        modifier =
-            Modifier
-                .align(Alignment.BottomStart)
-                .padding(start = 10.dp, end = 10.dp, bottom = 68.dp)
-                .widthIn(max = 340.dp)
-                .background(tokens.surfaceElevated, shape)
-                .border(1.dp, tokens.ringLine, shape)
-                .padding(start = 12.dp, top = 8.dp, bottom = 8.dp)
-                .testTag(OrbitTestTags.SKY_CARD)
-                .semantics { liveRegion = LiveRegionMode.Polite },
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (ship != null) {
-            ResourceIcon(ship.primaryResource)
-            ShipFacts(ship, state, Modifier.weight(1f, fill = false))
-        } else {
-            Text(
-                text = sphereText(state),
-                style = MaterialTheme.typography.bodyMedium,
-                color = tokens.onSurface,
-                modifier = Modifier.weight(1f, fill = false)
-            )
-        }
-        TextButton(onClick = onClose) { Text(stringResource(R.string.action_close)) }
-    }
-}
-
-@Composable
-private fun sphereText(state: GameState): String {
-    val count = DysonSphere.built(state).size
-    val parts =
-        if (DysonSphere.isOn(state)) {
-            stringResource(R.string.sky_sphere_on)
-        } else {
-            stringResource(R.string.sky_sphere_parts, count, DysonSphere.parts.size)
-        }
-    if (count == 0) return parts
-    return parts + " " + stringResource(R.string.sky_sphere_power, spherePower(state))
-}
-
-@Composable
-private fun ShipFacts(
-    ship: ShuttleInFlight,
-    state: GameState,
-    modifier: Modifier = Modifier
-) {
-    val tokens = LocalOrbitColors.current
-    val mode = state.settings.numberFormatMode
-    if (ship.isReturning) {
-        Column(modifier = modifier) {
-            Text(
-                text = stringResource(R.string.sky_returning_to, stringResource(worldInTextRes(ship.source))),
-                style = MaterialTheme.typography.titleMedium,
-                color = tokens.onSurface
-            )
-            Text(
-                text =
-                    stringResource(
-                        R.string.sky_returning_in,
-                        NumberFormatter.formatDuration(ship.remainingSec.toLong())
-                    ),
-                style = MaterialTheme.typography.bodyMedium,
-                color = tokens.onSurfaceMuted
-            )
-        }
-        return
-    }
-    val cargo = ship.effectiveCargo
-    val headline =
-        if (cargo.size <= 1) {
-            "${NumberFormatter.format(ship.totalCargo, mode)} ${stringResource(resourceNameRes(ship.primaryResource))}"
-        } else {
-            stringResource(R.string.shipment_mixed_cargo, NumberFormatter.format(ship.totalCargo, mode), cargo.size)
-        }
-    val arrival =
-        if (ship.remainingSec > 0.0) {
-            stringResource(R.string.sky_lands_in, NumberFormatter.formatDuration(ship.remainingSec.toLong()))
-        } else {
-            stringResource(R.string.sky_waits)
-        }
-    Column(modifier = modifier) {
-        Text(text = headline, style = MaterialTheme.typography.titleMedium, color = tokens.onSurface)
-        if (cargo.size > 1) {
-            for ((resource, amount) in cargo.entries.sortedByDescending { it.value }) {
-                Text(
-                    text = "${NumberFormatter.format(amount, mode)} ${stringResource(resourceNameRes(resource))}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = tokens.onSurfaceMuted
-                )
-            }
-        }
-        Text(
-            text =
-                stringResource(
-                    R.string.sky_way,
-                    stringResource(worldInTextRes(ship.source)),
-                    stringResource(worldInTextRes(ship.target))
-                ),
-            style = MaterialTheme.typography.bodyMedium,
-            color = tokens.onSurface
-        )
-        Text(text = arrival, style = MaterialTheme.typography.bodyMedium, color = tokens.onSurfaceMuted)
-    }
-}
