@@ -30,8 +30,11 @@ if ./gradlew :app:installDebug -q && adb shell am start -W -n "$app.debug/$app.M
 timeout 30 adb exec-out screencap -p >"$out/screen.png" || true
 timeout 30 adb shell dumpsys window | grep mCurrentFocus || true
 
-if grep -E "FATAL EXCEPTION|ANR in |Application is not responding" "$out/logcat.txt"; then
-  echo "AUDIT FAILED: crash or freeze in the log."
+# Emulator system apps freeze now and then. They are listed, and only this app's crashes and freezes fail the run.
+grep -E "ANR in |FATAL EXCEPTION" "$out/logcat.txt" || true
+ours="${app//./\\.}"
+if grep -E "ANR in $ours|Process: $ours|>>> $ours" "$out/logcat.txt"; then
+  echo "AUDIT FAILED: this app crashed or froze."
   status=1
 fi
 if [ "$status" -ne 0 ]; then

@@ -13,6 +13,8 @@ check_gradle() {
   for optional in ktlintCheck verifyRoborazziDebug bundleRelease; do
     if grep -qE "(^|:)${optional}( |$)" <<<"$tasks"; then wanted+=("$optional"); fi
   done
+  # The simulation has a speed test (12 hours in under 50 ms), so it runs alone before the builds compete with it.
+  ./gradlew :core-sim:test --stacktrace
   ./gradlew "${wanted[@]}" --stacktrace
 }
 
