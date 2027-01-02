@@ -30,3 +30,9 @@ captures/
 *.iml
 .DS_Store
 Thumbs.db
+
+# Local secrets and tool caches
+.env
+keystore.properties
+.kotlin/
+__pycache__/

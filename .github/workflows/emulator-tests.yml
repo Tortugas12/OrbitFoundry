@@ -2,6 +2,11 @@ name: Emulator Tests
 
 on:
   workflow_dispatch:
+    inputs:
+      test_class:
+        description: "Only this test class (empty runs everything)"
+        required: false
+        default: ""
   pull_request:
     branches:
       - main
@@ -58,10 +63,12 @@ jobs:
         run: chmod +x gradlew
 
       # A slow emulator can show a "System UI isn't responding" dialog. It would hold window focus and swallow the
-      # key events the tests send, so error dialogs are turned off. Any ANR is still printed after the tests. Memory and the log are
-      # recorded while the tests run, because nothing can be asked of an emulator that has died.
+      # key events the tests send, so error dialogs are turned off. scripts/emulator.sh still fails on any ANR.
       - name: Run instrumented tests on ${{ matrix.profile }}
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          PROFILE: ${{ matrix.profile }}
+          TEST_CLASS: ${{ inputs.test_class }}
         with:
           api-level: 34
           target: google_apis
@@ -70,14 +77,9 @@ jobs:
           emulator-options: ${{ matrix.extra_options }} -skin ${{ matrix.resolution }}
           disable-animations: true
           script: |
-            mkdir -p test_artifacts/${{ matrix.profile }}
             adb shell wm density ${{ matrix.density }} || true
             adb shell settings put global hide_error_dialogs 1
-            adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS || true
-            adb logcat -c || true
-            (while sleep 5; do echo "$(date +%T) free MB $(free -m | awk '/^Mem/ {print $7}'), emulator KB $(ps -eo rss=,comm= | awk '/qemu/ {print $1}')"; done) > test_artifacts/${{ matrix.profile }}/memory.txt 2>&1 < /dev/null &
-            adb logcat > test_artifacts/${{ matrix.profile }}/logcat.txt 2>&1 < /dev/null &
-            status=0; ./gradlew connectedDebugAndroidTest --stacktrace || status=$?; D=test_artifacts/${{ matrix.profile }}; timeout 30 adb exec-out screencap -p > $D/screen.png; timeout 30 adb shell dumpsys window | grep mCurrentFocus; grep -E "ANR in|Application is not responding" $D/logcat.txt; if [ $status -ne 0 ]; then echo "--- memory"; tail -n 30 $D/memory.txt; echo "--- host"; sudo dmesg | tail -n 25; echo "--- app"; grep -E "TestRunner|AndroidRuntime|lowmemorykiller|OutOfMemory|libc +:|DEBUG +:" $D/logcat.txt | tail -n 80; echo "--- last lines"; tail -n 40 $D/logcat.txt; fi; exit $status
+            bash scripts/emulator.sh "$TEST_CLASS"
 
       - name: Capture logcat on failure
         if: always()
@@ -89,3 +91,14 @@ jobs:
             **/build/reports/androidTests/
           if-no-files-found: ignore
           retention-days: 7
+
+  emulator:
+    name: emulator
+    needs: instrumented
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report one result for branch protection
+        env:
+          TESTS: ${{ needs.instrumented.result }}
+        run: '[ "$TESTS" = success ]'

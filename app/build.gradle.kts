@@ -4,6 +4,10 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// VERSION is the one source of the app version, such as 1.4.2. The version code is then 10402.
+val appVersion = rootProject.file("VERSION").readText().trim()
+val appVersionCode = appVersion.split(".").fold(0) { code, part -> code * 100 + part.toInt() }
+
 android {
     namespace = "com.orbitfoundry.app"
     compileSdk = 35
@@ -12,8 +16,8 @@ android {
         applicationId = "com.orbitfoundry.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = appVersionCode
+        versionName = appVersion
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
