@@ -2,7 +2,7 @@
 
 Read this first. Keep it short and current: replace old content, do not pile it up.
 
-Last green commit: 14c87353f0f13d7ee9b1ffddde2c81cc09c06d25
+Last green commit: eec3f65c51e4f6c356a4c349966a35075663f2a3
 
 ## Current branch
 `UI-landing-pad-solar-polish` (VERSION `1.2.1`): Landing Pad moved above the Common Silo with real moving conveyor artwork, cargo ship progress bar moved above the rocket, unloading ships hidden from Solar System orbit with non-flashing orbital wait state, planet flags removed, and realistic pinned-axis spinning globes at 1:1 real-life rates.
