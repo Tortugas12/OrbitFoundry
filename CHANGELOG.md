@@ -8,7 +8,7 @@
 - Shrunk Solar System cargo ships to satellite scale, removed the dotted destination circle while keeping the dotted flight line, and smoothed Solar System flight animation to 60fps.
 - Restricted **Request resources** to idle Launch Pads only (busy pads show as **On mission**), and renamed cargo presets to `1 trip` / `2 trips` / `5 trips`.
 - Tightened the Top Bar **Power** card to fit its content and added vertical spacing so resource chip backgrounds never bleed into the top row.
-- Added shared agent rules, GitHub checks for them, and automatic releases when `VERSION` changes.
+- Added shared agent rules, GitHub checks for them, and releases from `release-` branches.
 - The app version now comes from `VERSION`.
 - Decluttered the top bar so it shows the current planet name, Solar System, and Research, with resources always on their own row so they never overlap on windowed desktop.
 - Added Solar System Planet Popups with full production stats, a **View planet** button for the current planet, **Travel here** for other unlocked planets, and **Request resources** to start multi-trip supply missions from any world with a Launch Pad.

@@ -21,3 +21,4 @@ Last green commit: a6a583178d8e6b0de26ab8ef91254af73c779ff8
 - Two existing timing assertions in `ShippingTest.kt` were updated because unloading is now timed (~60s) instead of instant (needs `test-change-approved` label on PR).
 - Animations were not watched (GitHub emulators turn animations off); owner should check motion by hand.
 - `:core-ui:lintDebug` has 3 pre-existing `ProduceStateDoesNotAssignValue` errors (tracked separately).
+- Only merging a `release-` branch publishes a release (`chore-release-on-version-change`).
