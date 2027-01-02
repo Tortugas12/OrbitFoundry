@@ -28,3 +28,8 @@ The repository is public, so releases are public too.
 - Protect `main`: require a pull request, an up-to-date branch, and the `verify`, `secrets`, `guard` and `emulator`
   checks. Without this nothing blocks a merge.
 - Create the labels `test-change-approved` and `guard-change-approved`. Only the owner adds them.
+
+## Test builds on pull requests
+
+The **Test APK** check uploads `test-apk-pr-<number>` (debug) and `signed-apk-pr-<number>` (signed release, installs
+over a published release). The signed one needs the release signing secrets.

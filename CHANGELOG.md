@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Pull requests now build a signed release app as well as a debug app to test with.
 - Added a built-in Landing Pad with its own unloading conveyor right beside each planet's Common Silo so visiting ships never sit on top of a planet's Launch Pads.
 - Made incoming cargo ships unload over time via the Landing Pad conveyor (~60s at normal power), with an `X / Y` progress bar on the ship, in the tappable Landing Pad panel, and in Missions.
 - Added mixed-cargo full-silo handling: ships unload what fits, then wait on the Landing Pad with an amber **Silo full** warning (naming the full resource) and a quick button to adjust Silo space; extra arriving ships wait in orbit (**Waiting to land**).

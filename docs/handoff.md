@@ -2,7 +2,7 @@
 
 Read this first. Keep it short and current: replace old content, do not pile it up.
 
-Last green commit: b62852f2a86bc208c7bfe1eb2e8318236f28108b
+Last green commit: 3fc7943bc1578ec916bfe7446f7529407989cb0f
 
 ## Current branch
 `feat-landing-pad-unloading-polish` (VERSION `1.2.0`): built-in Landing Pad beside the Common Silo with timed conveyor unloading, full liftoff/landing animations on both worlds, satellite-sized smooth Solar System ships without the dotted destination circle, idle-only Request Resources (`1/2/5 trips`), and Top Bar spacing/Power-card polish.
@@ -22,3 +22,4 @@ Last green commit: b62852f2a86bc208c7bfe1eb2e8318236f28108b
 - Animations were not watched (GitHub emulators turn animations off); owner should check motion by hand.
 - `:core-ui:lintDebug` has 3 pre-existing `ProduceStateDoesNotAssignValue` errors (tracked separately).
 - Only merging a `release-` branch publishes a release (`chore-release-on-version-change`).
+- Pull requests build a signed release APK and a debug APK (`chore-signed-test-apk`, PR #22).
