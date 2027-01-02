@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- Added shared agent rules, GitHub checks for them, and automatic releases when `VERSION` changes.
+- Added shared agent rules, GitHub checks for them, and releases from `release-` branches.
 - The app version now comes from `VERSION`.
 - Decluttered the top bar so it shows the current planet name, Solar System, and Research, with resources always on their own row so they never overlap on windowed desktop.
 - Added Solar System Planet Popups with full production stats, a **View planet** button for the current planet, **Travel here** for other unlocked planets, and **Request resources** to start multi-trip supply missions from any world with a Launch Pad.

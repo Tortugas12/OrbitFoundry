@@ -15,7 +15,7 @@ With JDK 21 and the Android SDK installed:
 | CI (`verify`, `secrets`) | Pushes to `main` and work branches | `scripts/check.sh`, and a scan for committed keys |
 | Emulator Tests (`emulator`) | Pull requests into `main`, or by hand | Phone, tablet and desktop emulators |
 | Rule guard (`guard`) | Pull requests into `main`, once it is on `main` | Branch name, version, documents, tests, protected files |
-| Release | Pushes to `main` | Signs, tags `v<VERSION>` and publishes when that version is new |
+| Release | A `release-` pull request is merged | Tags `v<VERSION>` and publishes a GitHub release |
 
 A push that only changes documentation, on top of a commit that passed, skips the long checks in `verify`.
 Emulators run with animations off, so they cannot judge motion.
