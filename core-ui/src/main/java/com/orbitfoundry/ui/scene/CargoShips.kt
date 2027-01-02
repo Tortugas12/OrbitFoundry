@@ -236,7 +236,7 @@ private fun DrawScope.drawLoadingBar(
     val width = frame.width * BAR_WIDTH_SHARE
     val height = (frame.height * BAR_HEIGHT_SHARE).coerceAtLeast(MIN_BAR_HEIGHT)
     val left = frame.center.x - width / 2f
-    val top = frame.bottom + frame.height * BAR_GAP_SHARE
+    val top = frame.top - frame.height * BAR_GAP_SHARE - height
     val corner = CornerRadius(height / 2f, height / 2f)
     drawRoundRect(trackColor, Offset(left, top), Size(width, height), corner)
     if (progress > 0f) {
@@ -251,12 +251,12 @@ private fun DrawScope.drawShipBadge(
     tools: SceneTools
 ) {
     val barHeight = (frame.height * BAR_HEIGHT_SHARE).coerceAtLeast(MIN_BAR_HEIGHT)
-    val barBottom = frame.bottom + frame.height * BAR_GAP_SHARE + barHeight
+    val barTop = frame.top - frame.height * BAR_GAP_SHARE - barHeight
     val measured = tools.text.measure(label)
     val pillW = measured.size.width + BADGE_PAD_X * 2f
     val pillH = measured.size.height + BADGE_PAD_Y * 2f
     val left = frame.center.x - pillW / 2f
-    val top = barBottom + 2f
+    val top = barTop - 2f - pillH
     val bg = if (isWarning) tools.tokens.warningAmber else tools.tokens.surfaceElevated
     val fg = if (isWarning) tools.tokens.background else tools.tokens.onSurface
     drawRoundRect(bg, Offset(left, top), Size(pillW, pillH), CornerRadius(pillH / 2f, pillH / 2f))

@@ -42,11 +42,14 @@ internal enum class JourneyPicture(
     EARTH_SHIP(R.drawable.ship_cargo_earth, Nozzle(0.92f, 0.30f)),
     MOON_SHIP(R.drawable.ship_cargo_moon, Nozzle(0.96f, 0.45f)),
     EARTH(R.drawable.planet_earth),
+    EARTH_MAP(R.drawable.planet_earth_map),
     MOON(R.drawable.planet_moon),
+    MOON_MAP(R.drawable.planet_moon_map),
     MARS_ROCKET(R.drawable.prj_mars_ship, Nozzle(0.985f, 0.42f)),
     MARS_LANDER(R.drawable.prj_mars_lander, Nozzle(0.90f, 0.14f)),
     MARS_SHIP(R.drawable.ship_cargo_mars, Nozzle(0.95f, 0.20f)),
     MARS(R.drawable.planet_mars),
+    MARS_MAP(R.drawable.planet_mars_map),
     WEATHER_MAST(R.drawable.prj_weather_mast),
     ROBOTS(R.drawable.bld_mars_robot_hub),
     BELT_ROCKET(R.drawable.prj_belt_ship, Nozzle(0.985f, 0.80f)),
@@ -60,7 +63,9 @@ internal enum class JourneyPicture(
     EUROPA_LANDER(R.drawable.prj_europa_lander, Nozzle(0.90f, 0.14f)),
     EUROPA_SHIP(R.drawable.ship_cargo_europa, Nozzle(0.96f, 0.22f)),
     EUROPA(R.drawable.planet_europa),
+    EUROPA_MAP(R.drawable.planet_europa_map),
     JUPITER(R.drawable.planet_jupiter),
+    JUPITER_MAP(R.drawable.planet_jupiter_map),
     SUBMARINE(R.drawable.prj_submarine),
     SUPERCONDUCTOR(R.drawable.bld_europa_superconductor),
     FOUNDATION_RING(R.drawable.dys_foundation_ring),
@@ -83,6 +88,15 @@ class JourneyArt internal constructor(private val pictures: Map<JourneyPicture, 
             BodyId.MARS -> of(JourneyPicture.MARS)
             BodyId.BELT -> of(JourneyPicture.BELT)
             BodyId.EUROPA -> of(JourneyPicture.EUROPA)
+        }
+
+    internal fun worldMap(world: BodyId): ImageBitmap? =
+        when (world) {
+            BodyId.EARTH -> of(JourneyPicture.EARTH_MAP)
+            BodyId.MOON -> of(JourneyPicture.MOON_MAP)
+            BodyId.MARS -> of(JourneyPicture.MARS_MAP)
+            BodyId.EUROPA -> of(JourneyPicture.EUROPA_MAP)
+            BodyId.BELT -> null
         }
 
     companion object {
