@@ -138,7 +138,7 @@ internal fun SolarMap(
     var pick by remember { mutableStateOf<SkyPick?>(null) }
     var requestTarget by remember { mutableStateOf<BodyId?>(null) }
     var showMissions by remember { mutableStateOf(false) }
-    val ships = remember(state.shuttles) { state.shuttles.map { shipOnMap(it, state.simTimeSec) } }
+    val ships = remember(state.shuttles) { shipsOnMap(state.shuttles, state.simTimeSec) }
     val news = skyNews(state, here, ships, pick)
     val measurer = rememberTextMeasurer(cacheSize = 24)
     val style = MaterialTheme.typography.labelMedium

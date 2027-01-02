@@ -2,25 +2,21 @@
 
 Read this first. Keep it short and current: replace old content, do not pile it up.
 
-Last green commit: 74550baa58266ca0f36a8bc00693de79a69446fc
+Last green commit: 14c87353f0f13d7ee9b1ffddde2c81cc09c06d25
 
 ## Current branch
-`feat-landing-pad-unloading-polish` (VERSION `1.2.0`): built-in Landing Pad beside the Common Silo with timed conveyor unloading, full liftoff/landing animations on both worlds, satellite-sized smooth Solar System ships without the dotted destination circle, idle-only Request Resources (`1/2/5 trips`), and Top Bar spacing/Power-card polish.
+`UI-landing-pad-solar-polish` (VERSION `1.2.1`): Landing Pad moved above the Common Silo with real moving conveyor artwork, cargo ship progress bar moved above the rocket, unloading ships hidden from Solar System orbit with non-flashing orbital wait state, planet flags removed, and realistic pinned-axis spinning globes at 1:1 real-life rates.
 
 ## Done
-- Implemented timed unloading (`~60s` scaled by destination power), one-berth Landing Pad + orbital queue (`WaitingToLand`), and mixed-cargo full-silo warnings (`LandingPads.kt`, `ShippingFlights.kt`, `MissionPlanner.kt`, `LandingPadTest.kt`).
-- Added built-in Landing Pad beside the Common Silo with dedicated unloading conveyor (`LandingPadDrawing.kt`, `SceneLayout.kt`, `LandingPadPanel.kt`) and on-scene `X / Y` progress + amber `Silo full` badges (`CargoShips.kt`, `SceneShips.kt`).
-- Shrunk Solar System ships to satellite scale, removed the dotted destination circle, preserved origin ship sprite on return legs, and smoothed 60fps flight (`SolarSystemDrawing.kt`, `SolarMap.kt`, `SolarMapOverlays.kt`).
-- Restricted Request Resources to idle Launch Pads only (`1/2/5 trips`) and polished Top Bar spacing & Power card width (`TopHudBar.kt`, `ShipmentConfigurator.kt`, `RequestResourcesControls.kt`).
-- Verified full local suite (`test`, `detekt`, `ktlintCheck`, `:app:lintDebug`, `assembleDebug`, `bundleRelease`), GitHub CI (`53239918954`), and Emulator Tests (`53239917716` across `phone-portrait`, `tablet-landscape`, `desktop-resizable`). Audited all 3 screenshots and logcats clean.
+- Moved `SceneLayout.landingPad` directly above the Common Silo on all screen sizes (reserving vertical strip above the Silo in `SceneArranger.kt` for portrait and `acrossRows`) and replaced the plain line in `LandingPadDrawing.kt` with `BeltDrawing.kt`'s `drawPart` moving conveyor artwork.
+- Moved cargo ship loading/unloading progress bars and badges above the rocket in `CargoShips.kt` so Launch Pad level pills never block them.
+- Filtered `isUnloading` ships out of `shipsOnMap` (`SolarMapOverlays.kt`) and added `isWaiting` to `ShipOnMap` (`SolarSystemDrawing.kt`) to prevent flashing dotted flight lines for orbital-queued ships.
+- Removed planet flags on the Solar System map and added seamless 2:1 spinning globe textures for Earth, Moon, Mars, Europa, and Jupiter (plus 2D tumbling for Belt) in `WorldDrawing.kt` and `JourneyArt.kt`, recorded in `docs/decisions/0002-spinning-globe-textures.md`.
+- Added unit tests in `LandingPadAndSpinTest.kt` and verified full local suite, GitHub CI (`53251505186`), and Emulator Tests (`53251506072` across `phone-portrait`, `tablet-landscape`, `desktop-resizable`). Audited all 3 screenshots and logcats clean.
 
 ## Next step
-- Ready for pull request when the owner asks (add `test-change-approved` label for the 2 updated unloading-time assertions in `ShippingTest.kt`).
+- Ready for pull request when the owner asks (zero existing tests modified; no approval labels needed).
 
 ## Known problems and what was not tested
-- Two existing timing assertions in `ShippingTest.kt` were updated because unloading is now timed (~60s) instead of instant (needs `test-change-approved` label on PR).
-- Animations were not watched (GitHub emulators turn animations off); owner should check motion by hand.
+- Animations (moving Landing Pad conveyor, smooth 60fps ship flight, and slow 1:1 real-time planet spin) cannot be watched on GitHub's headless emulators because system animations are disabled there; owner should check motion by hand.
 - `:core-ui:lintDebug` has 3 pre-existing `ProduceStateDoesNotAssignValue` errors (tracked separately).
-- Only merging a `release-` branch publishes a release (`chore-release-on-version-change`).
-- Pull requests build a signed release APK and a debug APK (`chore-signed-test-apk`, PR #22).
-- Emulator tests skip pull requests that do not touch the app (`chore-skip-emulators`).

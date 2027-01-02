@@ -18,10 +18,9 @@ internal object SceneArranger {
     /** How flat the ground looks: a square on it is this much lower than it is wide. */
     const val GROUND_SLOPE = 0.62f
 
-    /** The side of the silo's picture in radii. */
+    /** The side of the silo's picture in radii, and the strip above it for the Landing Pad. */
     private const val SILO = 3.2f
-
-    /** The picture starts with some empty air, which may lie over whatever is behind the silo. */
+    private const val LANDING = 1.6f
     private const val SILO_AIR = 0.2f
 
     /** The strip for a main belt in radii. */
@@ -174,9 +173,9 @@ internal object SceneArranger {
         val most = (behind + inFront).maxOf { padsOf(it) }
         val byWidth = land.width / (most * PAD_SPACING + BAND)
         val byHeight =
-            (land.height - count * (SIGN_HEIGHT + GAP)) / (count * (ROW_HEIGHT + BAND) + SILO - SILO_AIR)
+            (land.height - count * (SIGN_HEIGHT + GAP)) / (count * (ROW_HEIGHT + BAND) + SILO - SILO_AIR + LANDING)
         return Arrangement(min(byWidth, byHeight)) { radius ->
-            val siloHeight = (SILO - SILO_AIR) * radius
+            val siloHeight = (SILO - SILO_AIR + LANDING) * radius
             val height = (land.height - siloHeight - count * GAP) / count
             val lane = BAND * radius
             var top = land.top
@@ -189,7 +188,7 @@ internal object SceneArranger {
                 sites += Site(id, area, isBehind = true, isRight = !isOuter, lane = edge, signEndsHere = false)
                 top += height + GAP
             }
-            val silo = siloAt(land.center.x, top, radius)
+            val silo = siloAt(land.center.x, top + LANDING * radius, radius)
             top += siloHeight
             inFront.forEachIndexed { nth, id ->
                 val isOuter = nth > 0
@@ -212,9 +211,9 @@ internal object SceneArranger {
         val byWidth =
             rows.minOf { row -> (land.width - GAP * (row.size - 1)) / (row.sumOf { padsOf(it) } * PAD_SPACING) }
         val byHeight =
-            (land.height - 2f * (SIGN_HEIGHT + GAP)) / (2f * (ROW_HEIGHT + BAND) + SILO - SILO_AIR)
+            (land.height - 2f * (SIGN_HEIGHT + GAP)) / (2f * (ROW_HEIGHT + BAND) + SILO - SILO_AIR + LANDING)
         return Arrangement(min(byWidth, byHeight)) { radius ->
-            val siloHeight = (SILO - SILO_AIR) * radius
+            val siloHeight = (SILO - SILO_AIR + LANDING) * radius
             val needed = SIGN_HEIGHT + (ROW_HEIGHT + BAND) * radius
             val spare = (land.height - 2f * (needed + GAP) - siloHeight).coerceAtLeast(0f)
             // What is left over goes to the rows and to the silo.
@@ -223,7 +222,7 @@ internal object SceneArranger {
             val sites =
                 rowOf(around.behind, land.copy(bottom = land.top + height), isBehind = true) +
                     rowOf(around.inFront, land.copy(top = land.bottom - height), isBehind = false)
-            siloAt(land.center.x, land.top + height + GAP + quarter, radius) to sites
+            siloAt(land.center.x, land.top + height + GAP + quarter + LANDING * radius, radius) to sites
         }
     }
 
