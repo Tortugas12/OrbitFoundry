@@ -436,7 +436,7 @@
   <string name="landing_pad_subtitle">Incoming cargo ships land here and unload into the Common Silo.</string>
   <string name="landing_pad_clear">Landing Pad clear — ready for incoming cargo ships.</string>
   <string name="landing_pad_ship_from">Ship from %1$s</string>
-  <string name="landing_pad_unloading_progress">Unloaded: %1$s / %2$s</string>
+  <string name="landing_pad_unloading_progress">Cargo left: %1$s / %2$s</string>
   <string name="landing_pad_silo_full_warn">Silo full for %1$s. Free up space or adjust your Silo split so this ship can finish unloading.</string>
   <string name="landing_pad_open_silo">Adjust Silo space</string>
   <string name="landing_pad_waiting_title">Waiting in orbit to land</string>

@@ -186,7 +186,7 @@ fun DrawScope.drawSceneLife(
     if (motion.launch != null && journey != null) drawLaunch(journey, motion.launch, layout, motion.clock.seconds)
     if (view.camp != null && journey != null) drawCamp(journey, view.camp, layout.site, view.light.tint)
     drawFactory(layout, view, motion, tools)
-    drawCargoShips(layout, view.world, tools, motion.clock.seconds)
+    drawCargoShips(layout, view.world, view.light, tools, motion.clock.seconds)
     drawBuildersAtWork(layout, motion.growth, tools.art)
     if (view.light.haze > 0f) drawStorm(layout, view.light, motion.clock.seconds)
     if (!view.showsMarks) return

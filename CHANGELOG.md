@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Changed the unloading progress bar on arriving cargo ships and in the Landing Pad panel to start full and drain down to empty (`Cargo left: X / Y`) as resources unload.
+- Applied planet day/night lighting to the built-in Landing Pad and cargo ships so they darken naturally during night on the Moon like the rest of the factory (while engine flames and progress badges stay bright).
 - Fixed a freeze when traveling between worlds (such as Belt to Earth) where a repeat voyage could stall on a black screen with a non-responsive Skip button.
 - Widened Europa's orbit around Jupiter so Europa never clips Jupiter, and drew all Solar System planet and moon labels on top so Earth and Jupiter never cover Moon or Europa labels.
 - Fixed four layout issues across small phones and large text: compacted side-by-side district temperature signs on narrow screens so they never overlap, stacked the Power card's made/needed lines so "MW needed" never clips, wrapped the 5-option Silo loss warning buttons cleanly so "Always" and "Never" never split mid-word, and spaced Settings switch labels so "Show messages from the crew" never touches its switch.

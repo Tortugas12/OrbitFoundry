@@ -56,10 +56,10 @@ private fun unloadingShipView(
     siloFullText: String
 ): ShipView {
     val total = shuttle.unloadTotal.coerceAtLeast(1.0)
-    val unloaded = (total - shuttle.totalCargo).coerceIn(0.0, total)
-    val progress = (unloaded / total).toFloat().coerceIn(0f, 1f)
+    val remaining = shuttle.totalCargo.coerceIn(0.0, total)
+    val progress = (remaining / total).toFloat().coerceIn(0f, 1f)
     val blocked = LandingPads.blockedResources(body, shuttle).isNotEmpty()
-    val label = "${NumberFormatter.format(unloaded, mode)} / ${NumberFormatter.format(total, mode)}"
+    val label = "${NumberFormatter.format(remaining, mode)} / ${NumberFormatter.format(total, mode)}"
     return ShipView(
         id = shuttle.id,
         cargo = shuttle.primaryResource,
