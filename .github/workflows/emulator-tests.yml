@@ -30,6 +30,8 @@ jobs:
           app=true
           skip='^(docs|scripts/guard)/|\.md$|^(VERSION|LICENSE|\.gitignore|\.gitleaksignore)$'
           skip="$skip|^\.github/workflows/(ci|release|guard|test-apk)\.yml$"
+          # Tests that run without an emulator (src/test, src/testDebug) are not the app. src/androidTest still runs.
+          skip="$skip|^[^/]+/src/test[A-Za-z]*/"
           if [ "$GITHUB_EVENT_NAME" = pull_request ] && files="$(git diff --name-only --no-renames HEAD^1 HEAD)"; then
             grep -qvE "$skip" <<<"$files" || app=false
           fi

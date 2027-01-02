@@ -39,3 +39,4 @@ Pull requests that only change docs, rules or other workflows skip the emulators
 ## Screen pictures
 
 Unit tests draw every screen on five window sizes. See `docs/ui-review.md`.
+Changes only to tests that run without an emulator (`src/test`, `src/testDebug`) skip them too.
