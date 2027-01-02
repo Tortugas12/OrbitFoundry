@@ -3,11 +3,14 @@ name: Release
 on:
   workflow_dispatch:
   push:
-    tags:
-      - "v*"
+    branches: [main]
 
 permissions:
   contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   build-signed-release:
@@ -18,20 +21,41 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Release when VERSION has no tag yet. The push that first adds VERSION releases nothing.
+      - name: Is this version new?
+        id: version
+        run: |
+          tag="v$(tr -d '[:space:]' < VERSION)"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          new=true
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then new=false; fi
+          if [ "$GITHUB_EVENT_NAME" = push ] && ! git cat-file -e HEAD^1:VERSION 2>/dev/null; then new=false; fi
+          echo "new=$new" >> "$GITHUB_OUTPUT"
 
       - name: Set up JDK 21
+        if: steps.version.outputs.new == 'true'
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "21"
 
       - name: Setup Gradle
+        if: steps.version.outputs.new == 'true'
         uses: gradle/actions/setup-gradle@v4
 
       - name: Make Gradle wrapper executable
+        if: steps.version.outputs.new == 'true'
         run: chmod +x gradlew
 
+      - name: Run all checks
+        if: steps.version.outputs.new == 'true'
+        run: bash scripts/check.sh
+
       - name: Verify required release signing secrets exist
+        if: steps.version.outputs.new == 'true'
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -46,6 +70,7 @@ jobs:
           done
 
       - name: Decode signing keystore outside repository
+        if: steps.version.outputs.new == 'true'
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -56,6 +81,7 @@ jobs:
           echo "Release keystore verified successfully."
 
       - name: Build signed release AAB and APK
+        if: steps.version.outputs.new == 'true'
         env:
           RELEASE_KEYSTORE_PATH: ${{ runner.temp }}/orbit-foundry-release.jks
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -65,14 +91,14 @@ jobs:
           ./gradlew :app:bundleRelease :app:assembleRelease --stacktrace
 
       - name: Clean up temporary keystore
-        if: always()
+        if: always() && steps.version.outputs.new == 'true'
         run: rm -f "$RUNNER_TEMP/orbit-foundry-release.jks"
 
-      - name: Upload signed release artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: orbit-foundry-release-${{ github.ref_name }}
-          path: |
-            app/build/outputs/bundle/release/*.aab
-            app/build/outputs/apk/release/*.apk
-          retention-days: 30
+      - name: Tag and publish the release
+        if: steps.version.outputs.new == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          gh release create "$TAG" app/build/outputs/bundle/release/*.aab app/build/outputs/apk/release/*.apk \
+            --target "$GITHUB_SHA" --title "$TAG" --generate-notes
