@@ -86,8 +86,8 @@ private fun DockedVisitorCard(
 ) {
     val tokens = LocalOrbitColors.current
     val total = shuttle.unloadTotal.coerceAtLeast(1.0)
-    val unloaded = (total - shuttle.totalCargo).coerceIn(0.0, total)
-    val fraction = (unloaded / total).toFloat().coerceIn(0f, 1f)
+    val remaining = shuttle.totalCargo.coerceIn(0.0, total)
+    val fraction = (remaining / total).toFloat().coerceIn(0f, 1f)
     val blocked = LandingPads.blockedResources(body, shuttle)
 
     Column(
@@ -107,7 +107,7 @@ private fun DockedVisitorCard(
             text =
                 stringResource(
                     R.string.landing_pad_unloading_progress,
-                    NumberFormatter.format(unloaded, mode),
+                    NumberFormatter.format(remaining, mode),
                     NumberFormatter.format(total, mode)
                 ),
             style = MaterialTheme.typography.labelLarge,

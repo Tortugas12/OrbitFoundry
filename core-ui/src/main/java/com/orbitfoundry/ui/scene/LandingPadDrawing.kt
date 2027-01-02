@@ -42,16 +42,16 @@ internal fun DrawScope.drawLandingPadAndBelt(
             }
             drawLandingBeltCargo(start, end, view, seconds, layout.padRadius, art)
         }
+        val sprite = art?.landingPad
+        if (sprite != null) {
+            drawPicture(sprite, padRect, 1f)
+        } else {
+            drawLandingFallback(padRect.center, layout.padRadius * FALLBACK_PAD_SHARE, tools.tokens)
+        }
     }
 
     if (view.isLandingPadSelected) {
         drawLandingRing(padRect.center, padRect.width * PAD_RING_SHARE, marksOnGround(view.light, tools.tokens))
-    }
-    val sprite = art?.landingPad
-    if (sprite != null) {
-        drawPicture(sprite, padRect, 1f)
-    } else {
-        drawLandingFallback(padRect.center, layout.padRadius * FALLBACK_PAD_SHARE, tools.tokens)
     }
 }
 

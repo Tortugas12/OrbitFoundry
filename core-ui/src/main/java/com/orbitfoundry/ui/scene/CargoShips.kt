@@ -162,6 +162,7 @@ internal fun shipPlace(
 internal fun DrawScope.drawCargoShips(
     layout: SceneLayout,
     world: BodyId,
+    light: SceneLight,
     tools: SceneTools,
     seconds: Float
 ) {
@@ -192,11 +193,13 @@ internal fun DrawScope.drawCargoShips(
             }
             drawJets(art, look.pieces, frame, flame, seconds)
         }
-        for (piece in look.pieces) drawPiece(art, piece, frame, strength)
-        val side = frame.height * CARGO_SIZE
-        ship.cargo?.let { res ->
-            tools.art?.cargo?.get(res)?.let {
-                drawPicture(it, frame.spot(look.hatch.x, look.hatch.y), Size(side, side), strength)
+        inLight(layout, light) {
+            for (piece in look.pieces) drawPiece(art, piece, frame, strength)
+            val side = frame.height * CARGO_SIZE
+            ship.cargo?.let { res ->
+                tools.art?.cargo?.get(res)?.let {
+                    drawPicture(it, frame.spot(look.hatch.x, look.hatch.y), Size(side, side), strength)
+                }
             }
         }
         ship.loadProgress?.let { progress -> drawShipProgress(frame, ship, progress, tools) }
