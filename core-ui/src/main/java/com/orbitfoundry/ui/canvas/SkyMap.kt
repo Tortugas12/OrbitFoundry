@@ -68,6 +68,13 @@ object SkyMap {
         sec: Double
     ): Offset = planet(world, sec) + (moons[world]?.place(sec) ?: Offset.Zero)
 
+    /** Solar Construction Station orbit right beside the Sun (well inside Earth's orbit). */
+    fun stationPlace(sec: Double): Offset = polar(STATION_REACH, STATION_START + (sec * STATION_SPEED).toFloat())
+
+    const val STATION_REACH = 0.34f
+    private const val STATION_START = -0.55f
+    private const val STATION_SPEED = 0.004
+
     internal fun areNeighbors(
         one: BodyId,
         other: BodyId
@@ -87,18 +94,30 @@ class SkyFlight(
     val from: BodyId,
     val to: BodyId,
     private val launchSec: Double,
-    private val arrivalSec: Double
+    private val arrivalSec: Double,
+    val fromStation: Boolean = false,
+    val toStation: Boolean = false
 ) {
     /** A short hop goes around the planet that both belong to. */
-    private val isHop = SkyMap.areNeighbors(from, to)
+    private val isHop = !fromStation && !toStation && SkyMap.areNeighbors(from, to)
     private val startReach: Float
     private val endReach: Float
     private val startAngle: Float
     private val sweep: Float
 
     init {
-        val start = if (isHop) SkyMap.aroundPlanet(from, launchSec) else SkyMap.place(from, launchSec)
-        val end = if (isHop) SkyMap.aroundPlanet(to, arrivalSec) else SkyMap.place(to, arrivalSec)
+        val start =
+            when {
+                fromStation -> SkyMap.stationPlace(launchSec)
+                isHop -> SkyMap.aroundPlanet(from, launchSec)
+                else -> SkyMap.place(from, launchSec)
+            }
+        val end =
+            when {
+                toStation -> SkyMap.stationPlace(arrivalSec)
+                isHop -> SkyMap.aroundPlanet(to, arrivalSec)
+                else -> SkyMap.place(to, arrivalSec)
+            }
         startReach = start.getDistance()
         endReach = end.getDistance()
         when {

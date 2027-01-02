@@ -47,10 +47,11 @@ object SimulationEngine {
             val produced = flown.copy(bodies = BodyProductionStep.advanceBodies(flown, deltaSec, pace))
             val (moved, cargoEvents) = Shipping.advance(produced, deltaSec)
             events.addAll(cargoEvents)
+            val built = DysonStation.advance(moved, deltaSec, events)
             current =
-                moved.copy(
-                    simTimeSec = moved.simTimeSec + deltaSec,
-                    totalTicksSimulated = moved.totalTicksSimulated + 1L
+                built.copy(
+                    simTimeSec = built.simTimeSec + deltaSec,
+                    totalTicksSimulated = built.totalTicksSimulated + 1L
                 )
         }
         val settled = StoragePlanner.prepareUpgrades(Landing.settle(current, events))

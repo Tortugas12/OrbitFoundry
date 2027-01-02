@@ -74,9 +74,8 @@ class OrbitViewModel(
         if (current.initialized) {
             val pausedEpoch = pausedAtEpochSec
             pausedAtEpochSec = null
-            if (pausedEpoch != null) {
-                applyOfflineCatchUp(pausedEpoch)
-            }
+            if (pausedEpoch != null) applyOfflineCatchUp(pausedEpoch)
+            navigation.playPendingDysonIfReady(_uiState.value)
         }
         if (tickerJob?.isActive == true) return
         tickerJob =
@@ -103,7 +102,6 @@ class OrbitViewModel(
         tickerJob = null
         val now = clockProvider.nowEpochSeconds()
         pausedAtEpochSec = now
-        // Until the save is loaded or a cloud conflict is answered, do not overwrite local storage.
         if (!_uiState.value.initialized || _uiState.value.activeOverlay == ActiveOverlay.CLOUD_CONFLICT) return
         val snapshot = _uiState.value.gameState.copy(lastSavedEpochSec = now)
         _uiState.update { it.copy(gameState = snapshot) }
@@ -127,8 +125,10 @@ class OrbitViewModel(
             )
         }
         if (launched != null) navigation.watchLaunch(launched.projectId)
-        // The settings make way for what a code has done. After a mistyped one they stay open.
-        if (SimEmittedEvent.CodeWorked in result.emittedEvents) dismissOverlay()
+        if (SimEmittedEvent.CodeWorked in result.emittedEvents) {
+            dismissOverlay()
+            if (event is SimInputEvent.EnterCode) navigation.afterCodeWorked(event.text)
+        }
         navigation.flyToNewWorld(result.emittedEvents)
         if (_uiState.value.activeOverlay != ActiveOverlay.CLOUD_CONFLICT) {
             persist(result.state.copy(lastSavedEpochSec = clockProvider.nowEpochSeconds()))
@@ -305,7 +305,6 @@ class OrbitViewModel(
         val hasProgress =
             offline.summary.simulatedSeconds >= MIN_OFFLINE_CARD_SEC && offline.summary.resourceDeltas.isNotEmpty()
         val updatedState = offline.state.copy(lastSavedEpochSec = clockProvider.nowEpochSeconds())
-        // A question or notice about the save stays in front; the summary follows after it.
         val showCard = hasProgress && _uiState.value.activeOverlay !in saveOverlays
         if (showCard) {
             savedStateHandle[KEY_OVERLAY] = ActiveOverlay.OFFLINE_SUMMARY.name
@@ -319,6 +318,7 @@ class OrbitViewModel(
         }
         val reached = updatedState.bodies.values.firstOrNull { it.unlocked && !before.body(it.id).unlocked }
         if (reached != null) navigation.flyToNewWorld(listOf(SimEmittedEvent.WorldReached(reached.id)))
+        navigation.playPendingDysonIfReady(_uiState.value)
     }
 
     companion object {

@@ -18,6 +18,8 @@ object WorldActions {
             is SimInputEvent.ChooseEvolution -> Evolutions.choose(state, event, events)
             is SimInputEvent.DeliverToProject -> Projects.deliver(state, event.projectId, events)
             is SimInputEvent.LaunchProject -> Projects.launch(state, event.projectId, events)
+            is SimInputEvent.StartDysonPartBuild -> DysonStation.startBuild(state, event.part, events)
+            is SimInputEvent.DeployDysonPart -> DysonStation.deployPart(state, event.part, events)
             is SiloInputEvent -> SiloActions.processEvent(state, event, events)
             SimInputEvent.CatchSupplyShuttle -> SupplyShuttles.catch(state, events)
             else -> state

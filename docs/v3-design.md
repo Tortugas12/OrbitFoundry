@@ -216,24 +216,20 @@ brings machines that are useful on the older ones.
 
 ### The Dyson Sphere
 
-`DysonSphere.kt`. Six projects, and every world builds the one that is made of its own material.
+`DysonSphere.kt` and `DysonStation.kt`. After Superconduction on Europa, Earth unlocks the starter **Solar Construction Station** mission (`DYSON_STATION_DEPLOY`). Launching it deploys an orbital construction yard beside the Sun. All six parts require materials from all five worlds shipped by cargo rocket to the Station's docking berths and Vault, build one at a time over real time (counting down offline), and activate their empire-wide perks only after each part's deployment cinematic finishes (auto-playing on open if a part finished while away).
 
-| Part | Built on | Made of | After |
+| Part | Build Time | After | Empire-Wide Perk |
 |---|---|---|---|
-| Foundation ring | Belt | Titanium | Superconductors |
-| Power collector | Moon | Helium-3 | Foundation ring |
-| Mirror sail | Mars | Silica | Foundation ring |
-| Cooling ring | Europa | Cryo-Ice | Foundation ring |
-| Control station | Earth | Components, Hulls, Fuel | All three of the above |
-| Sphere core | Earth | Something from every world | Control station |
+| Foundation ring | 30 min | Solar Construction Station | +25% Mining & Extraction |
+| Power collector | 45 min | Foundation ring | +35% Power Generation |
+| Mirror sail | 1 hour | Foundation ring | +25% Smelting & Crafting |
+| Cooling ring | 1 hour 15 min | Foundation ring | -25% Building Power Demand |
+| Control station | 2 hours | All three of the above | +40% Cargo Ship Speed & Capacity |
+| Sphere core | 3 hours | Control station | Dyson Overdrive: +100% Power & +25% All Output |
 
-- Each part gives every world a tenth more power from all its power buildings, 60% in the end.
-- A part takes shape above the lander, because it is far too big for the ground, and then flies to the Sun in a film.
-- On the map the parts stand around the Sun. A tap on them tells how many there are and what they give.
-- With the core the sphere is switched on. It runs too well, and for a moment the sky is full of other stars. That is
-  where the accident will lead to the next universe.
-- Ships bring what a project waits for before anything else the player hasn't put first. Otherwise upgrades everywhere
-  would use up the Hulls.
+- All six layers assemble concentrically around the Sun in a cohesive dark obsidian-titanium, gold, and cyan megastructure (no sudden shape swap on part 6).
+- On the Solar System map, the Solar Construction Station orbits beside the Sun; tapping it lets you **Travel to Station** (dock there) or **Request resources** from any of the five worlds.
+- Completing the Sphere Core triggers an interactive **Ignite Dyson Sphere** 3-act finale (Triumph → Overload Surge → Alien Rift cliffhanger foreshadowing Heavy, Dim, and Fever worlds), replayable anytime from the Station.
 
 ### Ideas and projects
 
@@ -256,7 +252,8 @@ takes shape on the horizon. Ideas that haven't come yet are silhouettes with a c
 | Europa landing | Recycling | Europa and Ice Drills |
 | Submarine | A drill that stood in the cold | Drills that freeze later |
 | Superconductors | The first Cryo-Ice | Superconductors |
-| The six parts of the Dyson Sphere | See above | A tenth more power on every world each |
+| Solar Construction Station | Superconductors | Orbital Dyson Station beside the Sun |
+| The six parts of the Dyson Sphere | Built at the Solar Construction Station | Six unique empire-wide perks (see above) |
 
 Ideas follow from what the player has, so they can come late but can't be missed. They may come while the player is
 away. Deliveries, launches and choices are always the player's.
@@ -380,8 +377,10 @@ Factories leave enough stock in place to afford the next level of whatever makes
 | `RECLAIMERS` | The same, and Reclaimers can be built |
 | `EUROPA` | The crew lands on Europa |
 | `SUPERCONDUCTORS` | The same, and Superconductors can be built |
-| `DYSON` | Europa is built up as well, and the Dyson Sphere can be begun |
-| `SPHERE` | Five parts are at the Sun, and the last one is ready to switch the sphere on |
+| `DYSON` | Europa is built up as well, and the Solar Construction Station can be deployed |
+| `STATION` | Solar Construction Station is deployed with all five worlds ready to ship |
+| `RING`, `COLLECTOR`, `SAIL`, `COOLING`, `CONTROL`, `CORE` | Prepares that Dyson Sphere part ready to deploy at the Station (bonus turns on after the cinematic) |
+| `SPHERE` | Five parts are at the Sun, and the Sphere Core is ready to install and ignite |
 | `LEVEL 1` to `LEVEL 25` | Every building and silo is at this level |
 | `FILL` | Every silo is full |
 | `HOUR` | One hour goes by at full speed |

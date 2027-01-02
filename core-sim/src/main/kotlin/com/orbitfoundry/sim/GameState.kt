@@ -71,7 +71,9 @@ data class PadShipment(
     val fuelLoaded: Double = 0.0,
     val isPaused: Boolean = false,
     /** True when cancelled mid-flight; completes and clears once the ship returns home. */
-    val isCancelling: Boolean = false
+    val isCancelling: Boolean = false,
+    /** True when this mission ships materials to the Solar Construction Station instead of a planet. */
+    val toDysonStation: Boolean = false
 ) {
     val targetTotal: Double
         get() = manifest.values.sum()
@@ -113,7 +115,9 @@ data class ShuttleInFlight(
     val departedAtSec: Double = 0.0,
     /** Legacy single-resource fields kept optional for backwards-compatible v3 save decoding. */
     val resource: ResourceType? = null,
-    val amount: Double = 0.0
+    val amount: Double = 0.0,
+    /** True when bound for or unloading at the Solar Construction Station. */
+    val toDysonStation: Boolean = false
 ) {
     val effectiveCargo: Map<ResourceType, Double>
         get() =
@@ -184,6 +188,7 @@ data class GameState(
     val overdrive: OverdriveState = OverdriveState(),
     val supply: SupplyState = SupplyState(),
     val journey: JourneyState = JourneyState(),
+    val dysonStation: DysonStationState = DysonStationState(),
     val crew: CrewLog = CrewLog(),
     val achievements: AchievementFlags = AchievementFlags()
 ) {

@@ -106,54 +106,75 @@ class SceneNavigation internal constructor(
     fun travelTo(world: BodyId) {
         val state = uiState.value
         selectTab(GameTab.FACTORY)
-        if (!state.isFilm && world != state.selectedBody && state.gameState.body(world).unlocked) {
-            startVoyage(Voyage(state.selectedBody, world, isFirst = false))
+        if (state.atDysonStation && state.gameState.body(world).unlocked) {
+            savedStateHandle[KEY_BODY] = world.name
+            uiState.update { it.watching(world).copy(isZoomedIn = false) }
+            return
         }
+        if (!state.isFilm && world != state.selectedBody && state.gameState.body(world).unlocked) {
+            val voyage = Voyage(state.selectedBody, world, isFirst = false)
+            uiState.update { it.copy(voyage = voyage, atDysonStation = false, launch = null, movingFromPad = null) }
+            soundPlayer.play(SoundCue.OVERDRIVE, state.gameState.settings.sfxMuted)
+        }
+    }
+
+    /** Docks the player at the Solar Construction Station orbiting near the Sun. */
+    fun travelToStation() {
+        val state = uiState.value
+        if (!state.gameState.dysonStation.deployed) return
+        selectTab(GameTab.FACTORY)
+        uiState.update { it.copy(atDysonStation = true, movingFromPad = null) }
+        soundPlayer.play(SoundCue.ZOOM, state.gameState.settings.sfxMuted)
     }
 
     /** The launch that leads to a new world goes on until the crew stands on it. */
     internal fun flyToNewWorld(events: List<SimEmittedEvent>) {
         val reached = events.filterIsInstance<SimEmittedEvent.WorldReached>().lastOrNull() ?: return
-        startVoyage(Voyage(uiState.value.selectedBody, reached.bodyId, isFirst = true))
-    }
-
-    private fun startVoyage(voyage: Voyage) {
         selectTab(GameTab.FACTORY)
-        uiState.update { it.copy(voyage = voyage, launch = null, movingFromPad = null) }
-        playCue(SoundCue.OVERDRIVE)
+        val voyage = Voyage(uiState.value.selectedBody, reached.bodyId, isFirst = true)
+        uiState.update { it.copy(voyage = voyage, atDysonStation = false, launch = null, movingFromPad = null) }
+        soundPlayer.play(SoundCue.OVERDRIVE, uiState.value.gameState.settings.sfxMuted)
     }
 
     fun touchedDown() {
         val isFirst = uiState.value.voyage?.isFirst == true
-        playCue(if (isFirst) SoundCue.UPGRADE else SoundCue.BUILD)
+        soundPlayer.play(if (isFirst) SoundCue.UPGRADE else SoundCue.BUILD, uiState.value.gameState.settings.sfxMuted)
         hapticsPlayer.perform(HapticCue.MILESTONE, uiState.value.gameState.settings.hapticsMuted)
     }
 
     fun finishVoyage() {
         val voyage = uiState.value.voyage ?: return
         savedStateHandle[KEY_BODY] = voyage.to.name
-        uiState.update { it.copy(voyage = null, selectedBody = voyage.to, isZoomedIn = false) }
+        uiState.update { it.copy(voyage = null, selectedBody = voyage.to, atDysonStation = false, isZoomedIn = false) }
     }
 
-    private fun playCue(cue: SoundCue) = soundPlayer.play(cue, uiState.value.gameState.settings.sfxMuted)
+    /** Opens the assembly / ignition cinematic for a Dyson Sphere part (including Replay Finale). */
+    fun startDysonCinematic(part: ProjectId) {
+        if (part !in DysonSphere.parts) return
+        selectTab(GameTab.FACTORY)
+        uiState.update { it.copy(assembly = part, launch = null, movingFromPad = null) }
+    }
 
     fun finishAssembly() {
+        val part = uiState.value.assembly
         uiState.update { it.copy(assembly = null) }
+        if (part != null && part in DysonSphere.parts && !uiState.value.gameState.journey.isDone(part)) {
+            dispatch(SimInputEvent.DeployDysonPart(part))
+        }
     }
 
-    /** The whole planet, with nothing in front of the horizon. Parts of the Dyson Sphere have a film of their own. */
     internal fun watchLaunch(project: ProjectId) {
         selectTab(GameTab.FACTORY)
-        if (project in DysonSphere.parts) {
-            uiState.update { it.copy(assembly = project, launch = null, movingFromPad = null) }
-            return
+        when (project) {
+            in DysonSphere.parts -> uiState.update { it.copy(assembly = project, launch = null, movingFromPad = null) }
+            ProjectId.DYSON_STATION_DEPLOY -> travelToStation()
+            else -> showOverview()
         }
-        showOverview()
     }
 
     fun showOverview() {
         val state = uiState.value
-        if (state.isZoomedIn) playCue(SoundCue.ZOOM)
+        if (state.isZoomedIn) soundPlayer.play(SoundCue.ZOOM, state.gameState.settings.sfxMuted)
         uiState.update { it.copy(overviewRequests = it.overviewRequests + 1) }
     }
 
@@ -179,4 +200,16 @@ class SceneNavigation internal constructor(
                     handle.get<String>(KEY_DISTRICT)?.let { name -> DistrictId.entries.firstOrNull { it.name == name } }
             )
     }
+}
+
+private val dysonStationCodes = setOf("STATION", "RING", "COLLECTOR", "SAIL", "COOLING", "CONTROL", "CORE")
+
+internal fun SceneNavigation.afterCodeWorked(code: String) {
+    val clean = code.filterNot { it.isWhitespace() }.uppercase()
+    if (clean in dysonStationCodes) travelToStation()
+}
+
+internal fun SceneNavigation.playPendingDysonIfReady(state: OrbitUiState) {
+    val ready = state.gameState.dysonStation.readyToDeploy ?: return
+    if (state.assembly == null && !state.isFilm) startDysonCinematic(ready)
 }

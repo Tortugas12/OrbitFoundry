@@ -74,12 +74,15 @@ internal enum class JourneyPicture(
     COOLING_RING(R.drawable.dys_cooling_ring),
     STATION(R.drawable.dys_control_station),
     CORE(R.drawable.dys_core),
-    SPHERE(R.drawable.dys_sphere)
+    SPHERE(R.drawable.dys_sphere),
+    CONSTRUCTION_STATION(R.drawable.dys_construction_station)
 }
 
 /** The pictures of rockets, landers, cargo ships, projects and worlds. */
 class JourneyArt internal constructor(private val pictures: Map<JourneyPicture, ImageBitmap>) {
     internal fun of(picture: JourneyPicture): ImageBitmap = pictures.getValue(picture)
+
+    fun constructionStation(): ImageBitmap = of(JourneyPicture.CONSTRUCTION_STATION)
 
     fun world(world: BodyId): ImageBitmap =
         when (world) {

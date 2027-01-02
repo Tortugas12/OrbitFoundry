@@ -12,13 +12,17 @@ object Shipping {
         padIndex: Int
     ): PadShipment? = state.shipping.shipments.firstOrNull { it.bodyId == bodyId && it.padIndex == padIndex }
 
-    /** What one ship from this pad carries. Weak gravity lets it lift more. */
+    /** What one ship from this pad carries. Weak gravity and the Dyson Control Station boost payload. */
     fun cargoOf(
         body: BodyState,
-        pad: Pad
+        pad: Pad,
+        state: GameState? = null
     ): Double {
         val def = Evolutions.workingDef(pad) ?: return 0.0
-        val boost = DistrictLinks.outputMultiplier(body, pad.index) * Catalog.bodyDef(body.id).payloadMultiplier
+        val boost =
+            DistrictLinks.outputMultiplier(body, pad.index) *
+                Catalog.bodyDef(body.id).payloadMultiplier *
+                (state?.let { DysonSphere.shippingCapacityFactor(it) } ?: 1.0)
         return def.cargo * Catalog.outputScale(pad.level, body.id) * boost
     }
 
@@ -39,7 +43,7 @@ object Shipping {
         state: GameState
     ): Double {
         val throttle = padThrottle(body, pad, state)
-        return (cargoOf(body, pad) / launchSecOf(pad)) * throttle
+        return (cargoOf(body, pad, state) / launchSecOf(pad)) * throttle
     }
 
     /** Launch fuel units per second conveyors can load onto this Launch Pad's docked ship. */
@@ -59,7 +63,7 @@ object Shipping {
         state: GameState
     ): Map<ResourceType, Double> {
         val shipment = activeLoadingShipment(body, pad, state) ?: return emptyMap()
-        val trip = currentTripOf(shipment, cargoOf(body, pad))
+        val trip = currentTripOf(shipment, cargoOf(body, pad, state))
         if (trip.isEmpty()) return emptyMap()
         return computeLoadRates(body, pad, state, shipment, trip)
     }
@@ -135,7 +139,7 @@ object Shipping {
         events: MutableList<SimEmittedEvent>
     ): GameState {
         val body = state.body(initial.bodyId)
-        val capacity = cargoOf(body, pad)
+        val capacity = cargoOf(body, pad, state)
         val trip = currentTripOf(initial, capacity)
         if (trip.isEmpty()) {
             return state.copy(

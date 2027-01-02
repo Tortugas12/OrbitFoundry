@@ -68,13 +68,17 @@ internal fun MissionsButton(
 internal fun BoxScope.SolarOverlays(
     pick: SkyPick?,
     requestTarget: BodyId?,
+    requestStation: Boolean,
     showMissions: Boolean,
     here: BodyId,
+    atStation: Boolean,
     state: GameState,
     onAction: (SimInputEvent) -> Unit,
     onViewHere: () -> Unit,
     onTravel: (BodyId) -> Unit,
+    onTravelToStation: () -> Unit,
     onRequestResources: (BodyId) -> Unit,
+    onRequestStation: () -> Unit,
     onClosePick: () -> Unit,
     onCloseRequest: () -> Unit,
     onCloseMissions: () -> Unit
@@ -91,15 +95,33 @@ internal fun BoxScope.SolarOverlays(
                 onRequestResources = onRequestResources,
                 onClose = onClosePick
             )
+        SkyPick.Station ->
+            SolarStationPopup(
+                state = state,
+                atStation = atStation,
+                onTravelToStation = onTravelToStation,
+                onRequestResources = onRequestStation,
+                onClose = onClosePick
+            )
         else -> PickCard(pick, state, onClosePick)
     }
-    requestTarget?.let { target ->
+    if (requestStation) {
         RequestResourcesDialog(
-            targetWorld = target,
+            targetWorld = BodyId.EARTH,
             state = state,
             onAction = onAction,
-            onClose = onCloseRequest
+            onClose = onCloseRequest,
+            toDysonStation = true
         )
+    } else {
+        requestTarget?.let { target ->
+            RequestResourcesDialog(
+                targetWorld = target,
+                state = state,
+                onAction = onAction,
+                onClose = onCloseRequest
+            )
+        }
     }
     if (showMissions) {
         MissionsDialog(state = state, onAction = onAction, onClose = onCloseMissions)
@@ -210,13 +232,14 @@ private fun ShipFacts(
                 )
             }
         }
+        val dest =
+            if (ship.toDysonStation) {
+                stringResource(R.string.dyson_station_title)
+            } else {
+                stringResource(worldInTextRes(ship.target))
+            }
         Text(
-            text =
-                stringResource(
-                    R.string.sky_way,
-                    stringResource(worldInTextRes(ship.source)),
-                    stringResource(worldInTextRes(ship.target))
-                ),
+            text = stringResource(R.string.sky_way, stringResource(worldInTextRes(ship.source)), dest),
             style = MaterialTheme.typography.bodyMedium,
             color = tokens.onSurface
         )
@@ -242,7 +265,15 @@ internal fun shipOnMap(
             shuttle.departedAtSec > 0.0 -> shuttle.departedAtSec + shuttle.totalSec
             else -> nowSec + shuttle.remainingSec
         }
-    val flight = com.orbitfoundry.ui.canvas.SkyFlight(from, to, arrival - shuttle.totalSec, arrival)
+    val flight =
+        com.orbitfoundry.ui.canvas.SkyFlight(
+            from = from,
+            to = to,
+            launchSec = arrival - shuttle.totalSec,
+            arrivalSec = arrival,
+            fromStation = shuttle.toDysonStation && shuttle.isReturning,
+            toStation = shuttle.toDysonStation && !shuttle.isReturning
+        )
     val color = com.orbitfoundry.ui.theme.resourceColor(shuttle.primaryResource)
     return com.orbitfoundry.ui.canvas.ShipOnMap(
         shuttle.id,

@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- Reworked the Dyson Sphere into a dedicated **Solar Construction Station** orbiting near the Sun (deployed from Earth after Europa's Superconduction): ship materials from all five worlds by cargo rocket to the Station's docking berths, construct one part at a time over real time (30 min – 3 hours, offline-capable), and unlock six unique empire-wide perks (+25% Mining, +35% Power, +25% Crafting, -25% Power Demand, +40% Cargo Ship Speed & Capacity, and Dyson Overdrive +100% Power & +25% All Output) that activate only after each part's deployment cinematic finishes (auto-playing on open if a build finished while away).
+- Replaced all Dyson Sphere art with a cohesive dark obsidian-titanium, glowing gold, and electric cyan layered megastructure that builds around the Sun piece by piece without swapping designs on the final part.
+- Upgraded the Dyson Sphere completion into an interactive **Ignite Dyson Sphere** 3-act finale (Triumph, Overload Surge, and Alien Rift cliffhanger) with a **Replay Ignition Finale** button at the Station, plus step-by-step cheat codes (`STATION`, `RING`, `COLLECTOR`, `SAIL`, `COOLING`, `CONTROL`, `CORE`).
 - Fixed a freeze when traveling between worlds (such as Belt to Earth) where a repeat voyage could stall on a black screen with a non-responsive Skip button.
 - Widened Europa's orbit around Jupiter so Europa never clips Jupiter, and drew all Solar System planet and moon labels on top so Earth and Jupiter never cover Moon or Europa labels.
 - Fixed four layout issues across small phones and large text: compacted side-by-side district temperature signs on narrow screens so they never overlap, stacked the Power card's made/needed lines so "MW needed" never clips, wrapped the 5-option Silo loss warning buttons cleanly so "Always" and "Never" never split mid-word, and spaced Settings switch labels so "Show messages from the crew" never touches its switch.

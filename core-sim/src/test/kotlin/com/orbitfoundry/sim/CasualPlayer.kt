@@ -89,9 +89,11 @@ class CasualPlayer(
     private fun act() {
         if (state.supply.flight != null) send(SimInputEvent.CatchSupplyShuttle)
         for (id in ProjectId.entries) {
+            if (id in DysonSphere.parts) continue
             if (Projects.isReadyToLaunch(state, id)) send(SimInputEvent.LaunchProject(id))
             if (Projects.nextDelivery(state, id) != null) send(SimInputEvent.DeliverToProject(id))
         }
+        CasualDysonHelper.actOnStation(state, ::send)
         for (world in BodyId.entries.filter { state.body(it).unlocked }) {
             Districts.nextToOpen(state.body(world))?.let { send(SimInputEvent.OpenDistrict(it.id)) }
             choose(world)
@@ -126,6 +128,7 @@ class CasualPlayer(
         claimed: MutableSet<Pair<BodyId, ResourceType>>
     ) {
         val existing = Shipping.shipmentAt(state, body.id, pad.index)
+        if (existing?.toDysonStation == true) return
         val desired = pickShipment(body, others, ownSaved, cap, claimed)
         if (desired == null) {
             if (existing != null) send(SimInputEvent.ClearShipment(body.id, pad.index))
@@ -397,52 +400,10 @@ class CasualPlayer(
         private const val WIDE_LIMIT = 0.75
         private const val WIDE_LEVEL_LIMIT = 6
 
-        private val marsWishlist =
-            listOf(
-                ModuleType.ORE_EXTRACTOR,
-                ModuleType.SILICA_SIFTER,
-                ModuleType.ALLOY_SMELTER,
-                ModuleType.LAUNCH_PAD,
-                ModuleType.COMPONENT_FAB,
-                ModuleType.FUEL_REFINERY
-            )
-
-        private val beltWishlist =
-            listOf(
-                ModuleType.ORE_EXTRACTOR,
-                ModuleType.TITANIUM_MINER,
-                ModuleType.ALLOY_SMELTER,
-                ModuleType.LAUNCH_PAD,
-                ModuleType.COMPONENT_FAB
-            )
-
-        private val europaWishlist =
-            listOf(
-                ModuleType.ORE_EXTRACTOR,
-                ModuleType.ICE_DRILL,
-                ModuleType.ALLOY_SMELTER,
-                ModuleType.LAUNCH_PAD,
-                ModuleType.COMPONENT_FAB
-            )
-
-        private val moonWishlist =
-            listOf(
-                ModuleType.ORE_EXTRACTOR,
-                ModuleType.HELIUM3_HARVESTER,
-                ModuleType.ALLOY_SMELTER,
-                ModuleType.LAUNCH_PAD
-            )
-
-        private val wishlist =
-            listOf(
-                ModuleType.ORE_EXTRACTOR,
-                ModuleType.ALLOY_SMELTER,
-                ModuleType.COMPONENT_FAB,
-                ModuleType.HULL_SHIPYARD,
-                ModuleType.ORE_EXTRACTOR,
-                ModuleType.FUEL_REFINERY,
-                ModuleType.ALLOY_SMELTER,
-                ModuleType.COMPONENT_FAB
-            )
+        private val marsWishlist = CasualDysonHelper.marsWishlist
+        private val beltWishlist = CasualDysonHelper.beltWishlist
+        private val europaWishlist = CasualDysonHelper.europaWishlist
+        private val moonWishlist = CasualDysonHelper.moonWishlist
+        private val wishlist = CasualDysonHelper.earthWishlist
     }
 }

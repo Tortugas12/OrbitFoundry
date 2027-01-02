@@ -184,7 +184,9 @@ object ThrottleCalculator {
             produced =
                 def.powerProduced * made * source * Overdrive.outputFactor(state, district) *
                     DysonSphere.powerFactor(state),
-            demand = def.powerDemand * used * DistrictLinks.powerMultiplier(body, pad.index),
+            demand =
+                def.powerDemand * used * DistrictLinks.powerMultiplier(body, pad.index) *
+                    DysonSphere.powerDemandFactor(state),
             heat = def.heatGenerated * used * Overdrive.heatFactor(state, district),
             cooling = cooling,
             shared = cooling * (def.sharedCooling + (district?.let { Districts.def(it).windShare } ?: 0.0)),

@@ -21,7 +21,8 @@ sealed interface SimInputEvent {
         val bodyId: BodyId,
         val padIndex: Int,
         val target: BodyId,
-        val manifest: Map<ResourceType, Double>
+        val manifest: Map<ResourceType, Double>,
+        val toDysonStation: Boolean = false
     ) : SimInputEvent
 
     data class ClearShipment(val bodyId: BodyId, val padIndex: Int) : SimInputEvent
@@ -42,6 +43,10 @@ sealed interface SimInputEvent {
     data class DeliverToProject(val projectId: ProjectId) : SimInputEvent
 
     data class LaunchProject(val projectId: ProjectId) : SimInputEvent
+
+    data class StartDysonPartBuild(val part: ProjectId) : SimInputEvent
+
+    data class DeployDysonPart(val part: ProjectId) : SimInputEvent
 
     data object CatchSupplyShuttle : SimInputEvent
 
@@ -121,6 +126,8 @@ sealed interface SimEmittedEvent {
     data class ProjectLaunched(val projectId: ProjectId, val reachedGoal: Boolean) : SimEmittedEvent
 
     data class ProjectDone(val projectId: ProjectId) : SimEmittedEvent
+
+    data class DysonBuildCompleted(val part: ProjectId) : SimEmittedEvent
 
     data class CrewSpoke(val line: CrewLine) : SimEmittedEvent
 

@@ -123,6 +123,7 @@ internal object ProjectArt {
             ProjectId.EUROPA_LANDING to europaLander,
             ProjectId.SUBMARINE to listOf(ArtPiece(JourneyPicture.SUBMARINE, height = 0.66f, bottom = 0.90f)),
             ProjectId.SUPERCONDUCTION to listOf(ArtPiece(JourneyPicture.SUPERCONDUCTOR, height = 1f)),
+            ProjectId.DYSON_STATION_DEPLOY to listOf(ArtPiece(JourneyPicture.CONSTRUCTION_STATION, height = 0.94f)),
             ProjectId.DYSON_RING to listOf(ArtPiece(JourneyPicture.FOUNDATION_RING, height = 0.77f, bottom = 0.88f)),
             ProjectId.DYSON_COLLECTOR to listOf(ArtPiece(JourneyPicture.COLLECTOR, height = 0.96f)),
             ProjectId.DYSON_SAIL to listOf(ArtPiece(JourneyPicture.SAIL, height = 0.96f)),

@@ -23,10 +23,13 @@ internal fun advanceShippingFlights(
     if (state.shuttles.isEmpty()) return state
     var current = state
     val remaining = mutableListOf<ShuttleInFlight>()
-    val occupiedBerths = state.shuttles.filter { it.isUnloading }.map { it.target }.toMutableSet()
+    val occupiedBerths = state.shuttles.filter { it.isUnloading && !it.toDysonStation }.map { it.target }.toMutableSet()
+    var stationBerths = state.shuttles.count { it.isUnloading && it.toDysonStation }
     for (shuttle in state.shuttles) {
         if (shuttle.isUnloading) {
-            current = advanceUnloading(current, shuttle, deltaSec, events, remaining, occupiedBerths)
+            val (next, freedStation) = advanceUnloading(current, shuttle, deltaSec, events, remaining, occupiedBerths)
+            current = next
+            if (freedStation) stationBerths = (stationBerths - 1).coerceAtLeast(0)
             continue
         }
         val unloadSec = (deltaSec - shuttle.remainingSec).coerceAtLeast(0.0)
@@ -36,7 +39,10 @@ internal fun advanceShippingFlights(
         } else if (moved.isReturning) {
             current = finishReturn(current, moved, remaining)
         } else {
-            current = tryDockOrWait(current, moved, unloadSec, events, remaining, occupiedBerths)
+            val (next, deltaBerths) =
+                tryDockOrWait(current, moved, unloadSec, events, remaining, occupiedBerths, stationBerths)
+            current = next
+            stationBerths += deltaBerths
         }
     }
     return current.copy(shuttles = remaining)
@@ -67,21 +73,18 @@ internal fun activePadFor(
     shipment: PadShipment
 ): Pad? {
     val body = state.bodies[shipment.bodyId]
-    val target = state.bodies[shipment.target]
+    val targetReady =
+        if (shipment.toDysonStation) {
+            state.dysonStation.deployed
+        } else {
+            state.bodies[shipment.target]?.unlocked == true
+        }
     val pad = body?.pads?.getOrNull(shipment.padIndex)
     val shipAway = MissionPlanner.activeShuttleFor(state, shipment.bodyId, shipment.padIndex) != null
     val ready =
-        !shipAway &&
-            body != null &&
-            target != null &&
-            pad != null &&
-            body.unlocked &&
-            target.unlocked &&
-            pad.activeType == ModuleType.LAUNCH_PAD &&
-            !shipment.isPaused &&
-            !shipment.isCancelling &&
-            shipment.manifest.isNotEmpty() &&
-            !Weather.isStorm(body, state)
+        !shipAway && body != null && targetReady && pad != null && body.unlocked &&
+            pad.activeType == ModuleType.LAUNCH_PAD && !shipment.isPaused &&
+            !shipment.isCancelling && shipment.manifest.isNotEmpty() && !Weather.isStorm(body, state)
     return if (ready) pad else null
 }
 
@@ -138,7 +141,8 @@ internal fun spawnShuttle(
     shipment: PadShipment,
     events: MutableList<SimEmittedEvent>
 ): Pair<GameState, PadShipment> {
-    val flightSec = MissionPlanner.flightTimeSec(shipment.bodyId, shipment.target, pad)
+    val flightSec =
+        MissionPlanner.flightTimeSec(shipment.bodyId, shipment.target, pad, state, shipment.toDysonStation)
     val cargoMap = shipment.loaded.filterValues { it > SHIPPING_EPS }
     val shuttle =
         ShuttleInFlight(
@@ -150,7 +154,8 @@ internal fun spawnShuttle(
             remainingSec = flightSec,
             padIndex = shipment.padIndex,
             initialCargoTotal = cargoMap.values.sum(),
-            departedAtSec = state.simTimeSec
+            departedAtSec = state.simTimeSec,
+            toDysonStation = shipment.toDysonStation
         )
     events.add(SimEmittedEvent.ShuttleLaunched(shuttle))
     val reset = shipment.copy(tripTarget = emptyMap(), loaded = emptyMap(), fuelLoaded = 0.0)
@@ -172,21 +177,27 @@ private fun tryDockOrWait(
     deltaSec: Double,
     events: MutableList<SimEmittedEvent>,
     remaining: MutableList<ShuttleInFlight>,
-    occupiedBerths: MutableSet<BodyId>
-): GameState {
+    occupiedBerths: MutableSet<BodyId>,
+    stationBerths: Int
+): Pair<GameState, Int> {
+    if (moved.toDysonStation) {
+        if (stationBerths >= DysonStation.MAX_DOCKING_BERTHS) {
+            remaining += moved
+            return state to 0
+        }
+        val docked = moved.copy(isUnloading = true, remainingSec = 0.0, initialCargoTotal = moved.unloadTotal)
+        val (next, freed) = advanceUnloading(state, docked, deltaSec, events, remaining, occupiedBerths)
+        return next to (if (freed) 0 else 1)
+    }
     val target = state.body(moved.target)
     if (Weather.isStorm(target, state) || moved.target in occupiedBerths) {
         remaining += moved
-        return state
+        return state to 0
     }
     occupiedBerths += moved.target
-    val docked =
-        moved.copy(
-            isUnloading = true,
-            remainingSec = 0.0,
-            initialCargoTotal = moved.unloadTotal
-        )
-    return advanceUnloading(state, docked, deltaSec, events, remaining, occupiedBerths)
+    val docked = moved.copy(isUnloading = true, remainingSec = 0.0, initialCargoTotal = moved.unloadTotal)
+    val (next, _) = advanceUnloading(state, docked, deltaSec, events, remaining, occupiedBerths)
+    return next to 0
 }
 
 private fun advanceUnloading(
@@ -196,38 +207,41 @@ private fun advanceUnloading(
     events: MutableList<SimEmittedEvent>,
     remaining: MutableList<ShuttleInFlight>,
     occupiedBerths: MutableSet<BodyId>
-): GameState {
-    val target = state.body(shuttle.target)
-    val maxUnload = unloadRatePerSec(target, shuttle, state) * deltaSec
-    val (updatedBody, deliveredNow, leftover) = unloadTimed(target, shuttle.effectiveCargo, maxUnload)
-    var current = state.withBody(updatedBody)
+): Pair<GameState, Boolean> {
+    val (afterCargo, deliveredNow, leftover) =
+        if (shuttle.toDysonStation) {
+            val maxUnload = DysonStation.unloadRatePerSec(shuttle, state) * deltaSec
+            val (ns, del, left) = DysonStation.unloadToVault(state.dysonStation, shuttle.effectiveCargo, maxUnload)
+            Triple(state.copy(dysonStation = ns), del, left)
+        } else {
+            val target = state.body(shuttle.target)
+            val maxUnload = unloadRatePerSec(target, shuttle, state) * deltaSec
+            val (nb, del, left) = unloadTimed(target, shuttle.effectiveCargo, maxUnload)
+            Triple(state.withBody(nb), del, left)
+        }
+    var current = afterCargo
     val padIndex = shuttle.padIndex
     if (padIndex != null && deliveredNow.isNotEmpty()) {
-        val mission = Shipping.shipmentAt(current, shuttle.source, padIndex)
-        if (mission != null) {
-            val updatedMission = mission.copy(delivered = ActionProcessor.addMaps(mission.delivered, deliveredNow))
-            current = current.copy(shipping = ShipmentActions.replaceShipment(current.shipping, updatedMission))
+        Shipping.shipmentAt(current, shuttle.source, padIndex)?.let { mission ->
+            val updated = mission.copy(delivered = ActionProcessor.addMaps(mission.delivered, deliveredNow))
+            current = current.copy(shipping = ShipmentActions.replaceShipment(current.shipping, updated))
         }
     }
     if (leftover.isEmpty()) {
-        occupiedBerths.remove(shuttle.target)
+        if (!shuttle.toDysonStation) occupiedBerths.remove(shuttle.target)
         events.add(SimEmittedEvent.ShuttleDelivered(shuttle))
         if (padIndex != null) {
             remaining +=
                 shuttle.copy(
-                    cargo = emptyMap(),
-                    remainingSec = shuttle.totalSec,
-                    isReturning = true,
-                    isUnloading = false,
-                    departedAtSec = current.simTimeSec,
-                    resource = shuttle.primaryResource,
-                    amount = 0.0
+                    cargo = emptyMap(), remainingSec = shuttle.totalSec, isReturning = true,
+                    isUnloading = false, departedAtSec = current.simTimeSec,
+                    resource = shuttle.primaryResource, amount = 0.0
                 )
         }
-    } else {
-        remaining += shuttle.copy(cargo = leftover, isUnloading = true, resource = null, amount = 0.0)
+        return current to shuttle.toDysonStation
     }
-    return current
+    remaining += shuttle.copy(cargo = leftover, isUnloading = true, resource = null, amount = 0.0)
+    return current to false
 }
 
 private fun finishReturn(
@@ -247,15 +261,15 @@ private fun finishReturn(
         if (mission.isCancelling || pad == null || pad.activeType != ModuleType.LAUNCH_PAD) {
             emptyMap()
         } else {
-            MissionPlanner.nextTripTarget(mission.manifest, mission.delivered, Shipping.cargoOf(home, pad))
+            MissionPlanner.nextTripTarget(mission.manifest, mission.delivered, Shipping.cargoOf(home, pad, state))
         }
-    val updatedShipping =
+    val updated =
         if (nextTrip.isEmpty()) {
             ShipmentActions.removeShipment(state.shipping, moved.source, padIndex)
         } else {
             ShipmentActions.replaceShipment(state.shipping, mission.copy(tripTarget = nextTrip))
         }
-    return state.copy(shipping = updatedShipping)
+    return state.copy(shipping = updated)
 }
 
 private fun unloadTimed(
@@ -268,12 +282,11 @@ private fun unloadTimed(
     val leftover = mutableMapOf<ResourceType, Double>()
     val available =
         cargo.entries.mapNotNull { (res, amount) ->
-            val room = (CommonSilo.spaceFor(target.silo, res) - (stock[res] ?: 0.0)).coerceAtLeast(0.0)
-            val canMove = min(room, amount)
+            val canMove = min((CommonSilo.spaceFor(target.silo, res) - (stock[res] ?: 0.0)).coerceAtLeast(0.0), amount)
             if (canMove > SHIPPING_EPS) res to canMove else null
         }
-    val totalCanMove = available.sumOf { it.second }
-    val scale = if (totalCanMove > maxUnload && totalCanMove > SHIPPING_EPS) maxUnload / totalCanMove else 1.0
+    val total = available.sumOf { it.second }
+    val scale = if (total > maxUnload && total > SHIPPING_EPS) maxUnload / total else 1.0
     val moveByRes = available.associate { (res, canMove) -> res to canMove * scale }
     for ((resource, amount) in cargo) {
         if (amount <= SHIPPING_EPS) continue
@@ -282,8 +295,7 @@ private fun unloadTimed(
             stock[resource] = (stock[resource] ?: 0.0) + unloaded
             delivered[resource] = unloaded
         }
-        val remain = amount - unloaded
-        if (remain > SHIPPING_EPS) leftover[resource] = remain
+        if (amount - unloaded > SHIPPING_EPS) leftover[resource] = amount - unloaded
     }
     return Triple(target.copy(stockpiles = stock), delivered, leftover)
 }

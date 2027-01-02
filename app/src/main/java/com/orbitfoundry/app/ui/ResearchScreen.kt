@@ -89,7 +89,22 @@ internal fun ResearchScreen(
                     Text(stringResource(R.string.action_crew_log), style = MaterialTheme.typography.labelMedium)
                 }
             }
-            for (row in researchOrder(state.journey).chunked(columns)) {
+            if (state.dysonStation.deployed) {
+                Text(
+                    text = stringResource(R.string.dyson_station_research_banner),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = tokens.primaryAccent,
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .background(tokens.surface, RoundedCornerShape(14.dp))
+                            .border(1.dp, tokens.primaryAccent.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+                            .padding(12.dp)
+                )
+            }
+            val visibleProjects =
+                researchOrder(state.journey).filterNot { it in DysonSphere.parts }
+            for (row in visibleProjects.chunked(columns)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     for (id in row) ProjectCard(state, id, onAction, Modifier.weight(1f))
                     repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }

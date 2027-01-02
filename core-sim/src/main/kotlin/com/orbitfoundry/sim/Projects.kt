@@ -21,6 +21,7 @@ enum class ProjectId {
     EUROPA_LANDING,
     SUBMARINE,
     SUPERCONDUCTION,
+    DYSON_STATION_DEPLOY,
     DYSON_RING,
     DYSON_COLLECTOR,
     DYSON_SAIL,
@@ -329,15 +330,14 @@ object Projects {
             ProjectId.PROSPECTOR -> Deposits.hasSeenOldRock(state.body(BodyId.BELT))
             ProjectId.SUBMARINE -> Ice.hasSeenFrost(state.body(BodyId.EUROPA), state)
             ProjectId.ROBOTICS, ProjectId.RECYCLING, ProjectId.SUPERCONDUCTION -> hasFind(state, id)
-            ProjectId.TEST_ROCKET, ProjectId.SATELLITE,
-            ProjectId.MARS_LANDING, ProjectId.BELT_LANDING, ProjectId.EUROPA_LANDING,
-            ProjectId.DYSON_RING, ProjectId.DYSON_COLLECTOR, ProjectId.DYSON_SAIL,
-            ProjectId.DYSON_COOLING, ProjectId.DYSON_STATION, ProjectId.DYSON_CORE ->
+            ProjectId.TEST_ROCKET, ProjectId.SATELLITE, ProjectId.MARS_LANDING, ProjectId.BELT_LANDING,
+            ProjectId.EUROPA_LANDING, ProjectId.DYSON_STATION_DEPLOY, ProjectId.DYSON_RING,
+            ProjectId.DYSON_COLLECTOR, ProjectId.DYSON_SAIL, ProjectId.DYSON_COOLING,
+            ProjectId.DYSON_STATION, ProjectId.DYSON_CORE ->
                 after.isNotEmpty() && after.all { state.journey.isDone(it) }
         }
     }
 
-    /** The first bit of something new is enough to think about what it is good for. */
     private fun hasFind(
         state: GameState,
         id: ProjectId
@@ -346,7 +346,6 @@ object Projects {
         return state.body(world).stock(resource) >= 1.0
     }
 
-    /** Heat or spare power make the crew think about drilling. A level 5 extractor does so in any case. */
     private fun hasDrillingSpark(
         state: GameState,
         earth: BodyState
@@ -385,7 +384,6 @@ object Projects {
         return withProject(built, id, project.copy(delivered = count, isDone = isDone))
     }
 
-    /** Costs nothing, however it ends. */
     fun launch(
         state: GameState,
         id: ProjectId,
@@ -400,9 +398,10 @@ object Projects {
         val fallsShort = id == ProjectId.TEST_ROCKET && project.shortFlights == 0 && roll < SHORT_FLIGHT_CHANCE
         events.add(SimEmittedEvent.ProjectLaunched(id, reachedGoal = !fallsShort))
         if (!fallsShort) events.add(SimEmittedEvent.ProjectDone(id))
-        val flown =
-            if (fallsShort) project.copy(shortFlights = project.shortFlights + 1) else project.copy(isDone = true)
-        return withProject(state.copy(rngState = nextRng), id, flown)
+        val flown = project.copy(shortFlights = project.shortFlights + if (fallsShort) 1 else 0, isDone = !fallsShort)
+        val deployed = state.dysonStation.deployed || (id == ProjectId.DYSON_STATION_DEPLOY && !fallsShort)
+        val next = state.copy(rngState = nextRng, dysonStation = state.dysonStation.copy(deployed = deployed))
+        return withProject(next, id, flown)
     }
 
     private fun withProject(

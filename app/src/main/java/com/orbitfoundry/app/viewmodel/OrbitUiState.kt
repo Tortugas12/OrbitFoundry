@@ -120,6 +120,8 @@ data class OrbitUiState(
     val voyage: Voyage? = null,
     /** The part of the Dyson Sphere that is being flown to the Sun. */
     val assembly: ProjectId? = null,
+    /** True when the player is docked at the Solar Construction Station orbiting the Sun. */
+    val atDysonStation: Boolean = false,
     /** Said just now and not shown yet, oldest first. */
     val crewLines: List<CrewLine> = emptyList(),
     val initialized: Boolean = false
@@ -138,6 +140,7 @@ data class OrbitUiState(
     fun watching(world: BodyId): OrbitUiState =
         copy(
             selectedBody = world,
+            atDysonStation = false,
             selectedPad = null,
             selectedDistrict = null,
             isSiloSelected = false,

@@ -2,20 +2,11 @@ package com.orbitfoundry.app.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTransformGestures
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -27,7 +18,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -35,22 +25,16 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.orbitfoundry.app.R
 import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.DysonSphere
 import com.orbitfoundry.sim.GameState
 import com.orbitfoundry.sim.ProjectId
-import com.orbitfoundry.sim.ShuttleInFlight
 import com.orbitfoundry.ui.canvas.ShipOnMap
 import com.orbitfoundry.ui.canvas.SkyCamera
 import com.orbitfoundry.ui.canvas.SkyName
@@ -62,26 +46,22 @@ import com.orbitfoundry.ui.scene.rememberJourneyArt
 import com.orbitfoundry.ui.theme.LocalOrbitColors
 import kotlin.math.abs
 import kotlin.math.pow
-import kotlin.math.roundToInt
 
 private const val MAX_DRIFT_SEC = 3.0
 private const val WHEEL_STEP = 1.18f
-private const val BUTTON_STEP = 1.7f
-private const val TOUCH_SIDE = 48f
 
-/** What the player has tapped to learn more about it. */
 internal sealed interface SkyPick {
     data class Ship(val id: String) : SkyPick
 
-    /** Null is the world that nobody knows anything about. */
     data class World(val world: BodyId?) : SkyPick
 
     data object Sphere : SkyPick
+
+    data object Station : SkyPick
 }
 
-/** The camera, and a clock that runs smoothly between two steps of the game. */
 @Stable
-private class SkyState(
+internal class SkyState(
     private val here: BodyId,
     startSec: Double
 ) {
@@ -89,12 +69,8 @@ private class SkyState(
         private set
     private var moved by mutableStateOf<SkyCamera?>(null)
     var window by mutableStateOf(Size(1f, 1f))
-
-    val camera: SkyCamera
-        get() = moved?.copy(window = window) ?: SkyCamera.startingAt(here, window, sec)
-
-    val view: SkyView
-        get() = SkyView(camera, sec)
+    val camera: SkyCamera get() = moved?.copy(window = window) ?: SkyCamera.startingAt(here, window, sec)
+    val view: SkyView get() = SkyView(camera, sec)
 
     fun advance(
         passed: Float,
@@ -120,7 +96,6 @@ private class SkyState(
     }
 }
 
-/** The Solar System from above. Worlds open a detail popup; ships show what they carry. */
 @Composable
 internal fun SolarMap(
     state: GameState,
@@ -128,7 +103,9 @@ internal fun SolarMap(
     onAction: (com.orbitfoundry.sim.SimInputEvent) -> Unit,
     onTravel: (BodyId) -> Unit,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    atDysonStation: Boolean = false,
+    onTravelToStation: () -> Unit = {}
 ) {
     val tokens = LocalOrbitColors.current
     val sky = remember { SkyState(here, state.simTimeSec) }
@@ -137,35 +114,16 @@ internal fun SolarMap(
     val art by rememberJourneyArt()
     var pick by remember { mutableStateOf<SkyPick?>(null) }
     var requestTarget by remember { mutableStateOf<BodyId?>(null) }
+    var requestStation by remember { mutableStateOf(false) }
     var showMissions by remember { mutableStateOf(false) }
     val ships = remember(state.shuttles) { shipsOnMap(state.shuttles, state.simTimeSec) }
-    val news = skyNews(state, here, ships, pick)
-    val measurer = rememberTextMeasurer(cacheSize = 24)
-    val style = MaterialTheme.typography.labelMedium
-    val names = BodyId.entries.associateWith { stringResource(worldNameRes(it)) }
-    val unknown = stringResource(R.string.world_unknown)
-    val giant = stringResource(R.string.world_jupiter)
+    val news = skyNews(state, here, ships, pick, atDysonStation)
     val sphere = stringResource(R.string.sky_sphere)
+    val stationLabel = stringResource(R.string.dyson_station_short)
     BoxWithConstraints(modifier = modifier.clipToBounds().background(tokens.background)) {
-        val fontScale = LocalDensity.current.fontScale
         sky.window = Size(maxWidth.value, maxHeight.value)
-        Canvas(modifier = Modifier.fillMaxSize().skyGestures(sky)) {
-            scale(density, Offset.Zero) {
-                drawSolarSystem(art, sky.view, news, tokens, clock.seconds) { name, spot ->
-                    val label =
-                        when (name) {
-                            is SkyName.World -> names.getValue(name.world)
-                            SkyName.Giant -> giant
-                            SkyName.Sphere -> sphere
-                            SkyName.Unknown -> unknown
-                        }
-                    val text = measurer.measure(label, style, softWrap = false, density = Density(1f, fontScale))
-                    val color = if (name is SkyName.World) tokens.onBackground else tokens.onSurfaceMuted
-                    drawText(text, color, Offset(spot.x - text.size.width / 2f, spot.y))
-                }
-            }
-        }
-        SolarTargets(sky, state, here, news.known, ships, sphere) { pick = it }
+        SolarMapCanvas(art, sky, news, clock.seconds, sphere, stationLabel)
+        SolarTargets(sky, state, here, news.known, ships, sphere, stationLabel) { pick = it }
         MapTitle(onBack, Modifier.align(Alignment.TopStart))
         MissionsButton(
             count = state.shipping.shipments.size,
@@ -174,11 +132,8 @@ internal fun SolarMap(
         )
         ZoomButtons(sky, Modifier.align(Alignment.BottomEnd).padding(10.dp))
         SolarOverlays(
-            pick = pick,
-            requestTarget = requestTarget,
-            showMissions = showMissions,
-            here = here,
-            state = state,
+            pick = pick, requestTarget = requestTarget, requestStation = requestStation,
+            showMissions = showMissions, here = here, atStation = atDysonStation, state = state,
             onAction = onAction,
             onViewHere = {
                 pick = null
@@ -188,12 +143,22 @@ internal fun SolarMap(
                 pick = null
                 onTravel(destination)
             },
+            onTravelToStation = onTravelToStation,
             onRequestResources = { destination ->
                 pick = null
+                requestStation = false
                 requestTarget = destination
             },
+            onRequestStation = {
+                pick = null
+                requestTarget = null
+                requestStation = true
+            },
             onClosePick = { pick = null },
-            onCloseRequest = { requestTarget = null },
+            onCloseRequest = {
+                requestTarget = null
+                requestStation = false
+            },
             onCloseMissions = { showMissions = false }
         )
     }
@@ -203,7 +168,8 @@ private fun skyNews(
     state: GameState,
     here: BodyId,
     ships: List<ShipOnMap>,
-    pick: SkyPick?
+    pick: SkyPick?,
+    atStation: Boolean
 ): SkyNews =
     SkyNews(
         here = here,
@@ -211,8 +177,50 @@ private fun skyNews(
         known = knownWorlds(state),
         ships = ships,
         pickedShip = (pick as? SkyPick.Ship)?.id,
-        sphere = DysonSphere.built(state)
+        sphere = DysonSphere.built(state),
+        stationDeployed = state.dysonStation.deployed,
+        isConstructing = state.dysonStation.activeBuild != null,
+        atStation = atStation
     )
+
+@Composable
+private fun SolarMapCanvas(
+    art: com.orbitfoundry.ui.scene.JourneyArt?,
+    sky: SkyState,
+    news: SkyNews,
+    seconds: Float,
+    sphere: String,
+    stationLabel: String
+) {
+    val tokens = LocalOrbitColors.current
+    val measurer = rememberTextMeasurer(cacheSize = 24)
+    val style = MaterialTheme.typography.labelMedium
+    val names = BodyId.entries.associateWith { stringResource(worldNameRes(it)) }
+    val unknown = stringResource(R.string.world_unknown)
+    val giant = stringResource(R.string.world_jupiter)
+    val fontScale = LocalDensity.current.fontScale
+    Canvas(modifier = Modifier.fillMaxSize().skyGestures(sky)) {
+        scale(density, Offset.Zero) {
+            drawSolarSystem(art, sky.view, news, tokens, seconds) { name, spot ->
+                val label =
+                    when (name) {
+                        is SkyName.World -> names.getValue(name.world)
+                        SkyName.Giant -> giant
+                        SkyName.Sphere -> sphere
+                        SkyName.Station -> stationLabel
+                        SkyName.Unknown -> unknown
+                    }
+                val text = measurer.measure(label, style, softWrap = false, density = Density(1f, fontScale))
+                val bright = name is SkyName.World || name == SkyName.Station
+                drawText(
+                    text,
+                    if (bright) tokens.onBackground else tokens.onSurfaceMuted,
+                    Offset(spot.x - text.size.width / 2f, spot.y)
+                )
+            }
+        }
+    }
+}
 
 @Composable
 private fun SolarTargets(
@@ -222,9 +230,15 @@ private fun SolarTargets(
     known: Set<BodyId>,
     ships: List<ShipOnMap>,
     sphere: String,
+    stationLabel: String,
     onPick: (SkyPick) -> Unit
 ) {
-    if (state.journey.isKnown(ProjectId.DYSON_RING)) {
+    if (state.dysonStation.deployed) {
+        SkyTarget(stationLabel, OrbitTestTags.skyTarget("station"), sky, { it.station to it.stationRadius }) {
+            onPick(SkyPick.Station)
+        }
+        SkyTarget(sphere, OrbitTestTags.skyTarget("sphere"), sky, { it.sun to 0f }) { onPick(SkyPick.Station) }
+    } else if (state.journey.isKnown(ProjectId.DYSON_RING)) {
         SkyTarget(sphere, OrbitTestTags.skyTarget("sphere"), sky, { it.sun to 0f }) { onPick(SkyPick.Sphere) }
     }
     for (world in BodyId.entries) {
@@ -267,113 +281,3 @@ private fun Modifier.skyGestures(sky: SkyState): Modifier =
                 }
             }
         }
-
-@Composable
-private fun WorldTarget(
-    sky: SkyState,
-    state: GameState,
-    world: BodyId,
-    here: BodyId,
-    isKnown: Boolean,
-    onClick: () -> Unit
-) {
-    val name = stringResource(worldInTextRes(world))
-    val text =
-        when {
-            !isKnown -> stringResource(R.string.world_unknown)
-            world == here -> stringResource(R.string.sky_here, name)
-            state.body(world).unlocked -> stringResource(R.string.action_travel, name)
-            else -> name
-        }
-    SkyTarget(text, OrbitTestTags.travelButton(world), sky, { it.center(world) to it.radius(world, isKnown) }, onClick)
-}
-
-/** An invisible button over something on the map. It moves along, and can be reached with the keyboard. */
-@Composable
-private fun SkyTarget(
-    text: String,
-    tag: String,
-    sky: SkyState,
-    place: (SkyView) -> Pair<Offset, Float>,
-    onClick: () -> Unit
-) {
-    val side = TOUCH_SIDE.dp
-    Box(
-        modifier =
-            Modifier
-                .offset {
-                    val (center, _) = place(sky.view)
-                    val corner = center - Offset(TOUCH_SIDE / 2f, TOUCH_SIDE / 2f)
-                    IntOffset((corner.x * density).roundToInt(), (corner.y * density).roundToInt())
-                }.size(side)
-                .clip(CircleShape)
-                .testTag(tag)
-                .clickable(role = Role.Button, onClick = onClick)
-                .semantics { contentDescription = text }
-    )
-}
-
-@Composable
-private fun MapTitle(
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier.padding(6.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        BackButton(onBack)
-        Text(
-            text = stringResource(R.string.solar_title),
-            style = MaterialTheme.typography.titleLarge,
-            color = LocalOrbitColors.current.onBackground
-        )
-    }
-}
-
-@Composable
-private fun ZoomButtons(
-    sky: SkyState,
-    modifier: Modifier = Modifier
-) {
-    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        ZoomButton(R.string.sky_zoom_all_sign, R.string.sky_zoom_all, "all") { sky.showAll() }
-        ZoomButton(R.string.sky_zoom_out_sign, R.string.sky_zoom_out, "out") { sky.zoom(1f / BUTTON_STEP) }
-        ZoomButton(R.string.sky_zoom_in_sign, R.string.sky_zoom_in, "in") { sky.zoom(BUTTON_STEP) }
-    }
-}
-
-@Composable
-private fun ZoomButton(
-    sign: Int,
-    label: Int,
-    tag: String,
-    onClick: () -> Unit
-) {
-    val tokens = LocalOrbitColors.current
-    val text = stringResource(label)
-    Box(
-        modifier =
-            Modifier
-                .size(TOUCH_SIDE.dp)
-                .clip(CircleShape)
-                .background(tokens.surfaceElevated)
-                .border(1.dp, tokens.ringLine, CircleShape)
-                .testTag(OrbitTestTags.skyTarget("zoom_$tag"))
-                .clickable(role = Role.Button, onClick = onClick)
-                .semantics { contentDescription = text },
-        contentAlignment = Alignment.Center
-    ) {
-        Text(stringResource(sign), style = MaterialTheme.typography.titleLarge, color = tokens.onSurface)
-    }
-}
-
-@Composable
-private fun shipName(shuttle: ShuttleInFlight): String =
-    stringResource(
-        R.string.sky_ship,
-        stringResource(resourceNameRes(shuttle.primaryResource)),
-        stringResource(worldInTextRes(shuttle.source)),
-        stringResource(worldInTextRes(shuttle.target))
-    )

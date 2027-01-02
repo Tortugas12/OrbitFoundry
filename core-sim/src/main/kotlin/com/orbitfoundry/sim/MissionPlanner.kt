@@ -86,11 +86,14 @@ object MissionPlanner {
     fun flightTimeSec(
         from: BodyId,
         to: BodyId,
-        pad: Pad? = null
+        pad: Pad? = null,
+        state: GameState? = null,
+        toDysonStation: Boolean = false
     ): Double {
-        val base = baseFlightSec(from, to)
-        val factor = pad?.let { speedMultiplier(it) } ?: 1.0
-        return (base * factor).coerceAtLeast(MIN_FLIGHT_SEC)
+        val base = if (toDysonStation) DysonStation.baseFlightSecFrom(from) else baseFlightSec(from, to)
+        val padFactor = pad?.let { speedMultiplier(it) } ?: 1.0
+        val dysonSpeed = state?.let { DysonSphere.shippingSpeedFactor(it) } ?: 1.0
+        return (base * padFactor / dysonSpeed).coerceAtLeast(MIN_FLIGHT_SEC)
     }
 
     /** Sizes the next single ship load from remaining requested mission supplies, capped to [capacity]. */
@@ -116,17 +119,18 @@ object MissionPlanner {
         sourceId: BodyId,
         padIndex: Int,
         targetId: BodyId,
-        requested: Map<ResourceType, Double>
+        requested: Map<ResourceType, Double>,
+        toDysonStation: Boolean = false
     ): Double {
         val total = requested.values.sum()
         if (total <= EPS) return 0.0
         val body = state.body(sourceId)
         val pad = body.pads.getOrNull(padIndex) ?: return 0.0
-        val capacity = Shipping.cargoOf(body, pad).coerceAtLeast(1.0)
+        val capacity = Shipping.cargoOf(body, pad, state).coerceAtLeast(1.0)
         val cargoRate = Shipping.cargoRatePerSec(body, pad, state).coerceAtLeast(EPS)
         val fuelRate = Shipping.fuelRatePerSec(body, pad, state).coerceAtLeast(EPS)
         val fuelNeeded = Shipping.fuelFor(body, pad)
-        val oneWay = flightTimeSec(sourceId, targetId, pad)
+        val oneWay = flightTimeSec(sourceId, targetId, pad, state, toDysonStation)
         val trips = ceil(total / capacity).toInt().coerceAtLeast(1)
         val fullLoadSec = maxOf(capacity / cargoRate, fuelNeeded / fuelRate)
         val lastLoad = total - (trips - 1) * capacity
@@ -165,11 +169,11 @@ object MissionPlanner {
     ): Double {
         val body = state.body(shipment.bodyId)
         val pad = body.pads.getOrNull(shipment.padIndex) ?: return 0.0
-        val capacity = Shipping.cargoOf(body, pad).coerceAtLeast(1.0)
+        val capacity = Shipping.cargoOf(body, pad, state).coerceAtLeast(1.0)
         val cargoRate = Shipping.cargoRatePerSec(body, pad, state).coerceAtLeast(EPS)
         val fuelRate = Shipping.fuelRatePerSec(body, pad, state).coerceAtLeast(EPS)
         val fuelNeeded = Shipping.fuelFor(body, pad)
-        val oneWay = flightTimeSec(shipment.bodyId, shipment.target, pad)
+        val oneWay = flightTimeSec(shipment.bodyId, shipment.target, pad, state, shipment.toDysonStation)
         val fullLoadSec = maxOf(capacity / cargoRate, fuelNeeded / fuelRate)
         val shuttle = activeShuttleFor(state, shipment.bodyId, shipment.padIndex)
         if (shipment.isCancelling) return cancellingRemainingSec(shuttle, oneWay)
@@ -235,18 +239,21 @@ object MissionPlanner {
         when {
             shuttle.isReturning -> PadShipStatus.Returning(shuttle.remainingSec)
             shuttle.isUnloading -> {
-                val target = state.body(shuttle.target)
                 val total = shuttle.unloadTotal.coerceAtLeast(1.0)
                 val unloaded = (total - shuttle.totalCargo).coerceIn(0.0, total)
-                val rate = unloadRatePerSec(target, shuttle, state).coerceAtLeast(EPS)
-                val remSec = shuttle.totalCargo / rate
-                PadShipStatus.Unloading(
-                    target = shuttle.target,
-                    unloaded = unloaded,
-                    total = total,
-                    remainingSec = remSec,
-                    blockedResources = LandingPads.blockedResources(target, shuttle)
-                )
+                val rate =
+                    if (shuttle.toDysonStation) {
+                        DysonStation.unloadRatePerSec(shuttle, state).coerceAtLeast(EPS)
+                    } else {
+                        unloadRatePerSec(state.body(shuttle.target), shuttle, state).coerceAtLeast(EPS)
+                    }
+                val blocked =
+                    if (shuttle.toDysonStation) {
+                        emptyList()
+                    } else {
+                        LandingPads.blockedResources(state.body(shuttle.target), shuttle)
+                    }
+                PadShipStatus.Unloading(shuttle.target, unloaded, total, shuttle.totalCargo / rate, blocked)
             }
             shuttle.remainingSec > EPS -> PadShipStatus.Traveling(shuttle.target, shuttle.remainingSec)
             else -> PadShipStatus.WaitingToLand(shuttle.target)

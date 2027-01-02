@@ -134,7 +134,9 @@ object BodyProductionStep {
         val weather = Weather.workFactor(pad.activeType, body, state)
         val cold = Ice.workFactor(pad.activeType, budget.districts[district])
         val nature = weather * cold * Deposits.workFactor(pad.activeType, body, pad.index)
-        return Catalog.outputScale(pad.level, body.id) * throttle * nature * Overdrive.outputFactor(state, district)
+        val dyson = DysonSphere.productionFactor(state, pad.activeType)
+        val scale = Catalog.outputScale(pad.level, body.id) * throttle * nature
+        return scale * Overdrive.outputFactor(state, district) * dyson
     }
 
     /** What one building could do in this tick. */

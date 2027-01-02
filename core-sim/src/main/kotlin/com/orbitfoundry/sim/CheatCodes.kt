@@ -56,8 +56,15 @@ object CheatCodes {
             "RECLAIMERS" to CheatWorlds::withReclaimers,
             "EUROPA" to CheatWorlds::onEuropa,
             "SUPERCONDUCTORS" to CheatWorlds::withSuperconductors,
-            "DYSON" to CheatWorlds::readyForSphere,
-            "SPHERE" to CheatWorlds::readyToSwitchOn,
+            "DYSON" to DysonCheats::withStation,
+            "STATION" to DysonCheats::withStation,
+            "RING" to { DysonCheats.readyForPart(it, ProjectId.DYSON_RING) },
+            "COLLECTOR" to { DysonCheats.readyForPart(it, ProjectId.DYSON_COLLECTOR) },
+            "SAIL" to { DysonCheats.readyForPart(it, ProjectId.DYSON_SAIL) },
+            "COOLING" to { DysonCheats.readyForPart(it, ProjectId.DYSON_COOLING) },
+            "CONTROL" to { DysonCheats.readyForPart(it, ProjectId.DYSON_STATION) },
+            "CORE" to { DysonCheats.readyForPart(it, ProjectId.DYSON_CORE) },
+            "SPHERE" to { DysonCheats.readyForPart(it, ProjectId.DYSON_CORE) },
             "FILL" to { CheatLevels.onWorlds(it, CheatLevels::filled) }
         )
 

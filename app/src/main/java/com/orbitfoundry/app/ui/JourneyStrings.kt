@@ -141,52 +141,43 @@ private val projectTexts: Map<ProjectId, ProjectText> =
             ),
         ProjectId.SUPERCONDUCTION to
             ProjectText(
-                R.string.project_superconduction,
-                R.string.project_superconduction_desc,
-                R.string.project_superconduction_reward,
-                R.string.project_superconduction_clue
+                R.string.project_superconduction, R.string.project_superconduction_desc,
+                R.string.project_superconduction_reward, R.string.project_superconduction_clue
+            ),
+        ProjectId.DYSON_STATION_DEPLOY to
+            ProjectText(
+                R.string.project_dyson_station_deploy, R.string.project_dyson_station_deploy_desc,
+                R.string.project_dyson_station_deploy_reward, R.string.project_dyson_station_deploy_clue
             ),
         ProjectId.DYSON_RING to
             ProjectText(
-                R.string.project_dyson_ring,
-                R.string.project_dyson_ring_desc,
-                R.string.project_dyson_ring_reward,
-                R.string.project_dyson_ring_clue
+                R.string.project_dyson_ring, R.string.project_dyson_ring_desc,
+                R.string.dyson_perk_ring, R.string.project_dyson_ring_clue
             ),
         ProjectId.DYSON_COLLECTOR to
             ProjectText(
-                R.string.project_dyson_collector,
-                R.string.project_dyson_collector_desc,
-                R.string.project_dyson_collector_reward,
-                R.string.project_dyson_collector_clue
+                R.string.project_dyson_collector, R.string.project_dyson_collector_desc,
+                R.string.dyson_perk_collector, R.string.project_dyson_collector_clue
             ),
         ProjectId.DYSON_SAIL to
             ProjectText(
-                R.string.project_dyson_sail,
-                R.string.project_dyson_sail_desc,
-                R.string.project_dyson_sail_reward,
-                R.string.project_dyson_sail_clue
+                R.string.project_dyson_sail, R.string.project_dyson_sail_desc,
+                R.string.dyson_perk_sail, R.string.project_dyson_sail_clue
             ),
         ProjectId.DYSON_COOLING to
             ProjectText(
-                R.string.project_dyson_cooling,
-                R.string.project_dyson_cooling_desc,
-                R.string.project_dyson_cooling_reward,
-                R.string.project_dyson_cooling_clue
+                R.string.project_dyson_cooling, R.string.project_dyson_cooling_desc,
+                R.string.dyson_perk_cooling, R.string.project_dyson_cooling_clue
             ),
         ProjectId.DYSON_STATION to
             ProjectText(
-                R.string.project_dyson_station,
-                R.string.project_dyson_station_desc,
-                R.string.project_dyson_station_reward,
-                R.string.project_dyson_station_clue
+                R.string.project_dyson_station, R.string.project_dyson_station_desc,
+                R.string.dyson_perk_station, R.string.project_dyson_station_clue
             ),
         ProjectId.DYSON_CORE to
             ProjectText(
-                R.string.project_dyson_core,
-                R.string.project_dyson_core_desc,
-                R.string.project_dyson_core_reward,
-                R.string.project_dyson_core_clue
+                R.string.project_dyson_core, R.string.project_dyson_core_desc,
+                R.string.dyson_perk_core, R.string.project_dyson_core_clue
             )
     )
 

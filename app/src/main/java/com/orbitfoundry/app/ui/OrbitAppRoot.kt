@@ -177,27 +177,13 @@ private fun AdaptiveGameScaffold(
                         onOpenSilo = { openSilo(viewModel) },
                         tabs = { tabs(Modifier) }
                     )
-                    val area = Modifier.weight(1f).fillMaxWidth()
-                    when (uiState.tab) {
-                        GameTab.FACTORY -> GameArea(uiState, viewModel, scale, stage, area)
-                        GameTab.SOLAR_SYSTEM ->
-                            SolarSystemScreen(
-                                state = uiState.gameState,
-                                here = uiState.selectedBody,
-                                onAction = viewModel::dispatch,
-                                onTravel = viewModel.navigation::travelTo,
-                                onBack = { stepBack(viewModel) },
-                                modifier = area
-                            )
-                        GameTab.RESEARCH ->
-                            ResearchScreen(
-                                state = uiState.gameState,
-                                onAction = viewModel::dispatch,
-                                onOpenCrewLog = { viewModel.openOverlay(ActiveOverlay.CREW_LOG) },
-                                onBack = { stepBack(viewModel) },
-                                modifier = area
-                            )
-                    }
+                    MainTabContent(
+                        uiState = uiState,
+                        viewModel = viewModel,
+                        onStepBack = { stepBack(viewModel) },
+                        onGameArea = { area -> GameArea(uiState, viewModel, scale, stage, area) },
+                        modifier = Modifier.weight(1f).fillMaxWidth()
+                    )
                     if (isNarrow) tabs(Modifier.fillMaxWidth())
                 }
             }
@@ -220,12 +206,12 @@ private fun Films(
     val isWaiting = uiState.activeOverlay != ActiveOverlay.NONE
     uiState.voyage?.let { voyage ->
         VoyageScreen(
-            uiState = uiState,
-            voyage = voyage,
-            displayScale = scale,
-            isWaiting = isWaiting,
-            onTouchdown = viewModel.navigation::touchedDown,
-            onDone = viewModel.navigation::finishVoyage
+            uiState,
+            voyage,
+            scale,
+            isWaiting,
+            viewModel.navigation::touchedDown,
+            viewModel.navigation::finishVoyage
         )
     }
     uiState.assembly?.let { part ->

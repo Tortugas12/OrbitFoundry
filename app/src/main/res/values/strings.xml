@@ -830,4 +830,58 @@
   <string name="msg_launch_reached">It worked!</string>
   <string name="msg_launch_short">It fell short. The next one will get there.</string>
   <string name="msg_supply_capped">The silo was too full for all of it. Split its space differently or upgrade it.</string>
+
+  <!-- Solar Construction Station & Dyson Sphere Rework -->
+  <string name="project_dyson_station_deploy">Solar Construction Station</string>
+  <string name="project_dyson_station_deploy_desc">An orbital construction yard anchored near the Sun with cargo docking berths for all five worlds.</string>
+  <string name="project_dyson_station_deploy_reward">Deploys the Solar Construction Station so you can ship materials and assemble the Dyson Sphere.</string>
+  <string name="project_dyson_station_deploy_clue">Ready after Superconduction on Europa.</string>
+
+  <string name="dyson_station_title">Solar Construction Station</string>
+  <string name="dyson_station_short">Solar Station</string>
+  <string name="dyson_station_subtitle">Orbital Dyson Assembly Yard</string>
+  <string name="dyson_station_travel">Travel to Station</string>
+  <string name="dyson_station_view">View Station</string>
+  <string name="dyson_station_vault">Station Material Vault</string>
+  <string name="dyson_station_docking">Cargo Docking Berths (%1$d/%2$d)</string>
+  <string name="dyson_station_docking_idle">All berths clear — request cargo ships from your worlds.</string>
+  <string name="dyson_station_inbound">%1$d inbound</string>
+  <string name="dyson_station_parts_progress">%1$d of %2$d parts deployed</string>
+  <string name="dyson_station_begin_build">Begin Construction (%1$s)</string>
+  <string name="dyson_station_building">Constructing: %1$s</string>
+  <string name="dyson_station_remaining">%1$s remaining</string>
+  <string name="dyson_station_deploy_btn">Deploy to Sun</string>
+  <string name="dyson_station_install_core_btn">Install Core &amp; Ignite</string>
+  <string name="dyson_station_replay_finale">Replay Ignition Finale</string>
+  <string name="dyson_station_request_short">Request</string>
+  <string name="dyson_station_status_installed">Installed</string>
+  <string name="dyson_station_status_building">Building</string>
+  <string name="dyson_station_status_ready">Ready to Deploy</string>
+  <string name="dyson_station_status_locked">Locked</string>
+  <string name="dyson_station_research_banner">Dyson Sphere construction has moved to solar orbit. Open the Solar System map to dock at the Solar Construction Station and ship materials from all five worlds.</string>
+
+  <string name="dyson_perk_ring" formatted="false">+25% Mining &amp; Extraction on every world</string>
+  <string name="dyson_perk_collector" formatted="false">+35% Power Generation on every world</string>
+  <string name="dyson_perk_sail" formatted="false">+25% Smelting &amp; Crafting on every world</string>
+  <string name="dyson_perk_cooling" formatted="false">-25% Power Demand on every world</string>
+  <string name="dyson_perk_station" formatted="false">+40% Cargo Ship Speed &amp; Capacity</string>
+  <string name="dyson_perk_core" formatted="false">Dyson Overdrive: +100% Power &amp; +25% All Output</string>
+
+  <!-- 3-Act Ignition Finale & Act I Cliffhanger -->
+  <string name="finale_ignite_btn">Ignite Dyson Sphere</string>
+  <string name="finale_ignite_prompt">All six layers are locked around the Sun. Ready for full ignition.</string>
+  <string name="finale_telemetry_nominal">SOLAR OUTPUT: %1$d%% — NOMINAL</string>
+  <string name="finale_telemetry_overload">SOLAR OUTPUT: %1$d%% — OVERLOAD</string>
+  <string name="finale_telemetry_lost">SOLAR LOCK: LOST</string>
+  <string name="finale_act1_dot">Dot: Every ring is green! The whole solar system is lighting up!</string>
+  <string name="finale_act1_ellis" formatted="false">Ellis: Output at 100% nominal across all five worlds. We actually built it.</string>
+  <string name="finale_act2_ellis" formatted="false">Ellis: Wait—the power curve isn\'t leveling off. 380%... 700%...</string>
+  <string name="finale_act2_dot">Dot: Cut the collectors! I can\'t—the rings are accelerating on their own!</string>
+  <string name="finale_act3_dot">Dot: Where\'s the Sun? Not a single star matches our charts...</string>
+  <string name="finale_anomaly_gravity">GRAVITY: ANOMALOUS</string>
+  <string name="finale_anomaly_flux">SOLAR FLUX: DIM</string>
+  <string name="finale_anomaly_thermal">THERMAL: CRITICAL</string>
+  <string name="finale_unknown_signal">UNKNOWN SIGNAL DETECTED</string>
+  <string name="finale_act1_badge">END OF ACT I</string>
+  <string name="finale_cliffhanger_body">The Dyson Sphere ran—and for one blinding second it ran far too well. When the flash cleared, the Sun was gone, the stars were wrong, and an unknown signal began pulsing from the dark. Your home worlds remain safe and supercharged while we chart what comes next.</string>
 </resources>

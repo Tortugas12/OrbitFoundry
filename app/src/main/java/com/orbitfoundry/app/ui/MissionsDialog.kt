@@ -138,12 +138,18 @@ private fun MissionCard(
                 .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
+        val destLabel =
+            if (mission.toDysonStation) {
+                stringResource(R.string.dyson_station_title)
+            } else {
+                stringResource(worldNameRes(mission.target))
+            }
         Text(
             text =
                 stringResource(
                     R.string.missions_route,
                     stringResource(worldNameRes(mission.bodyId)),
-                    stringResource(worldNameRes(mission.target)),
+                    destLabel,
                     mission.padIndex + 1
                 ),
             style = MaterialTheme.typography.titleMedium,

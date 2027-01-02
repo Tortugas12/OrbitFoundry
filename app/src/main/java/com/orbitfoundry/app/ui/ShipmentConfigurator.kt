@@ -56,15 +56,18 @@ internal fun RequestResourcesDialog(
     targetWorld: BodyId,
     state: GameState,
     onAction: (SimInputEvent) -> Unit,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    toDysonStation: Boolean = false
 ) {
     val tokens = LocalOrbitColors.current
     val mode = state.settings.numberFormatMode
     val sources =
         state.bodies.values
-            .filter { it.unlocked && it.id != targetWorld }
+            .filter { it.unlocked && (toDysonStation || it.id != targetWorld) }
             .filter { b -> b.pads.any { it.activeType == ModuleType.LAUNCH_PAD } }
-    var selectedSourceId by remember(targetWorld, sources.size) { mutableStateOf(sources.firstOrNull()?.id) }
+    var selectedSourceId by remember(targetWorld, toDysonStation, sources.size) {
+        mutableStateOf(sources.firstOrNull()?.id)
+    }
     val sourceBody = sources.firstOrNull { it.id == selectedSourceId } ?: sources.firstOrNull()
     val pads = sourceBody?.pads?.filter { it.activeType == ModuleType.LAUNCH_PAD }.orEmpty()
     var selectedPadIndex by remember(sourceBody?.id, pads.size, state.shipping.shipments.size) {
@@ -101,21 +104,7 @@ internal fun RequestResourcesDialog(
                     .testTag(OrbitTestTags.SHIPMENT_DIALOG),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = stringResource(R.string.request_title, stringResource(worldInTextRes(targetWorld))),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = tokens.onSurface,
-                    modifier = Modifier.semantics { heading() }
-                )
-                TextButton(onClick = onClose, modifier = Modifier.testTag(OrbitTestTags.OVERLAY_CLOSE_BTN)) {
-                    Text(stringResource(R.string.action_close))
-                }
-            }
+            RequestDialogHeader(targetWorld, toDysonStation, onClose)
             RequestDialogBody(
                 sources = sources,
                 sourceBody = sourceBody,
@@ -124,12 +113,43 @@ internal fun RequestResourcesDialog(
                 onSelectSource = { selectedSourceId = it },
                 onSelectPad = { selectedPadIndex = it },
                 targetWorld = targetWorld,
+                toDysonStation = toDysonStation,
                 state = state,
                 mode = mode,
                 onAction = onAction,
                 onClose = onClose,
                 modifier = Modifier.weight(1f, fill = false)
             )
+        }
+    }
+}
+
+@Composable
+private fun RequestDialogHeader(
+    targetWorld: BodyId,
+    toDysonStation: Boolean,
+    onClose: () -> Unit
+) {
+    val tokens = LocalOrbitColors.current
+    val destName =
+        if (toDysonStation) {
+            stringResource(R.string.dyson_station_title)
+        } else {
+            stringResource(worldInTextRes(targetWorld))
+        }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = stringResource(R.string.request_title, destName),
+            style = MaterialTheme.typography.titleLarge,
+            color = tokens.onSurface,
+            modifier = Modifier.semantics { heading() }
+        )
+        TextButton(onClick = onClose, modifier = Modifier.testTag(OrbitTestTags.OVERLAY_CLOSE_BTN)) {
+            Text(stringResource(R.string.action_close))
         }
     }
 }
@@ -151,6 +171,7 @@ private fun RequestDialogBody(
     onSelectSource: (BodyId) -> Unit,
     onSelectPad: (Int) -> Unit,
     targetWorld: BodyId,
+    toDysonStation: Boolean,
     state: GameState,
     mode: NumberFormatMode,
     onAction: (SimInputEvent) -> Unit,
@@ -185,10 +206,19 @@ private fun RequestDialogBody(
                 source = sourceBody,
                 pad = activePad,
                 targetWorld = targetWorld,
-                capacity = Shipping.cargoOf(sourceBody, activePad),
+                toDysonStation = toDysonStation,
+                capacity = Shipping.cargoOf(sourceBody, activePad, state),
                 mode = mode,
                 onStart = { manifest ->
-                    onAction(SimInputEvent.ConfigureShipment(sourceBody.id, activePad.index, targetWorld, manifest))
+                    onAction(
+                        SimInputEvent.ConfigureShipment(
+                            sourceBody.id,
+                            activePad.index,
+                            targetWorld,
+                            manifest,
+                            toDysonStation
+                        )
+                    )
                     onClose()
                 }
             )
@@ -202,16 +232,19 @@ private fun MissionAmountEditor(
     source: BodyState,
     pad: Pad,
     targetWorld: BodyId,
+    toDysonStation: Boolean,
     capacity: Double,
     mode: NumberFormatMode,
     onStart: (Map<ResourceType, Double>) -> Unit
 ) {
     val tokens = LocalOrbitColors.current
-    var draft by remember(source.id, pad.index, targetWorld) { mutableStateOf<Map<ResourceType, Double>>(emptyMap()) }
+    var draft by remember(source.id, pad.index, targetWorld, toDysonStation) {
+        mutableStateOf<Map<ResourceType, Double>>(emptyMap())
+    }
     val total = draft.values.sum()
     val trips = if (total > EPS) ceil(total / capacity.coerceAtLeast(1.0)).toInt().coerceAtLeast(1) else 0
-    val estSec = MissionPlanner.estimateNewMissionSec(state, source.id, pad.index, targetWorld, draft)
-    val oneWaySec = MissionPlanner.flightTimeSec(source.id, targetWorld, pad)
+    val estSec = MissionPlanner.estimateNewMissionSec(state, source.id, pad.index, targetWorld, draft, toDysonStation)
+    val oneWaySec = MissionPlanner.flightTimeSec(source.id, targetWorld, pad, state, toDysonStation)
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(

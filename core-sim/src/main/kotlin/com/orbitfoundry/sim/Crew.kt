@@ -195,7 +195,8 @@ object Crew {
             CrewLine.SUBMARINE_DONE -> journey.isDone(ProjectId.SUBMARINE)
             CrewLine.SUPERCONDUCTION_IDEA -> journey.isKnown(ProjectId.SUPERCONDUCTION)
             CrewLine.SUPERCONDUCTION_DONE -> journey.isDone(ProjectId.SUPERCONDUCTION)
-            CrewLine.SPHERE_IDEA -> journey.isKnown(ProjectId.DYSON_RING)
+            CrewLine.SPHERE_IDEA ->
+                journey.isKnown(ProjectId.DYSON_STATION_DEPLOY) || journey.isKnown(ProjectId.DYSON_RING)
             CrewLine.SPHERE_CORE_IDEA -> journey.isKnown(ProjectId.DYSON_CORE)
             else -> atTheSun[line]?.let { journey.isDone(it) } == true
         }

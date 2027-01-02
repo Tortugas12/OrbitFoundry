@@ -82,6 +82,10 @@ object OrbitTestTags {
     const val SHIPMENT_PAUSE_BTN = "shipment_pause_btn"
     const val SHIPMENT_LAUNCH_NOW_BTN = "shipment_launch_now_btn"
     const val SHIPMENT_CLEAR_BTN = "shipment_clear_btn"
+    const val DYSON_STATION_SCREEN = "dyson_station_screen"
+    const val DYSON_IGNITE_BTN = "dyson_ignite_btn"
+    const val DYSON_DEPLOY_BTN = "dyson_deploy_btn"
+    const val DYSON_REPLAY_BTN = "dyson_replay_btn"
 
     fun tab(tab: GameTab): String = "tab_${tab.name}"
 

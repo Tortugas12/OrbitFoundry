@@ -61,21 +61,18 @@ class ShipOnMap(
     val isWaiting: Boolean = false
 )
 
-/** What the crew knows about the sky, and what flies there. */
 class SkyNews(
     val here: BodyId,
-    /** Worlds where the crew has landed. */
     val landed: Set<BodyId>,
-    /** Somebody has had the idea to go there. Earth and the Moon can be seen from home. */
     val known: Set<BodyId>,
     val ships: List<ShipOnMap>,
-    /** The ship whose way is shown more clearly. */
     val pickedShip: String? = null,
-    /** What is there of the Dyson Sphere. */
-    val sphere: Set<ProjectId> = emptySet()
+    val sphere: Set<ProjectId> = emptySet(),
+    val stationDeployed: Boolean = false,
+    val isConstructing: Boolean = false,
+    val atStation: Boolean = false
 )
 
-/** Where things are on screen right now, in dp. Fingers and screen readers need to know as well. */
 class SkyView(
     val camera: SkyCamera,
     val sec: Double
@@ -85,9 +82,10 @@ class SkyView(
     val sun: Offset = camera.toScreen(Offset.Zero, sec)
     internal val sunRadius: Float = short * SUN_SIZE * camera.growth
     internal val sphereReach: Float = sunRadius * SUN_INSIDE * SPHERE_TALL
+    val station: Offset = camera.toScreen(SkyMap.stationPlace(sec), sec)
+    val stationRadius: Float = short * 0.030f * camera.growth
     val shipSide: Float = (short * SHIP_SIZE * camera.growth).coerceIn(SMALLEST_SHIP, LARGEST_SHIP)
 
-    /** The giant planet that Europa goes around. Nobody can land there. */
     val giant: Offset = camera.toScreen(SkyMap.planet(BodyId.EUROPA, sec), sec)
     val giantRadius: Float = short * GIANT_SIZE * camera.growth
 
@@ -98,10 +96,13 @@ class SkyView(
         isKnown: Boolean = true
     ): Float = short * (if (isKnown) worldSizes.getValue(world) else UNKNOWN_SIZE) * camera.growth
 
-    /** A ship that waits for room stays beside its goal. */
     fun ship(flight: SkyFlight): Offset {
         val flown = flight.flown(sec)
         if (flown < 1f) return camera.toScreen(flight.at(flown, sec), sec)
+        if (flight.toStation) {
+            val aside = stationRadius + shipSide / 2f
+            return station + Offset(aside, -aside / 2f)
+        }
         val aside = radius(flight.to) + shipSide / 2f
         return center(flight.to) + Offset(aside, -aside / 2f)
     }
@@ -112,7 +113,6 @@ class SkyView(
     }
 }
 
-/** What is written below something on the map. */
 sealed interface SkyName {
     data class World(val world: BodyId) : SkyName
 
@@ -120,11 +120,11 @@ sealed interface SkyName {
 
     data object Sphere : SkyName
 
-    /** Nobody knows yet what this is. */
+    data object Station : SkyName
+
     data object Unknown : SkyName
 }
 
-/** Everything in dp. [label] is asked to write below each world. */
 fun DrawScope.drawSolarSystem(
     art: JourneyArt?,
     view: SkyView,
@@ -136,8 +136,8 @@ fun DrawScope.drawSolarSystem(
     drawFarStars(view, tokens)
     for (world in BodyId.entries) drawOrbit(world, view, news, tokens)
     drawSunAndSphere(art, view, news, seconds)
+    drawSolarStationOnMap(art, view, news, tokens, seconds)
     for (ship in news.ships) drawWay(ship, view, isPicked = ship.id == news.pickedShip)
-    // What is nearer to the viewer lies over what is behind it.
     val worlds = BodyId.entries.sortedBy { view.center(it).y }
     val (behind, inFront) = worlds.partition { view.center(it).y < view.giant.y }
     for (world in behind) drawWorldOnMap(art, world, view, news, tokens, seconds)
@@ -160,16 +160,14 @@ private fun DrawScope.drawAllLabels(
     label: DrawScope.(SkyName, Offset) -> Unit
 ) {
     if (news.sphere.isNotEmpty()) label(SkyName.Sphere, view.sun + Offset(0f, view.sphereReach + LABEL_GAP))
-    if (BodyId.EUROPA in news.known) {
-        label(SkyName.Giant, view.giant + Offset(0f, view.giantRadius + LABEL_GAP))
+    if (news.stationDeployed) {
+        label(SkyName.Station, view.station + Offset(0f, view.stationRadius * LABEL_BELOW + LABEL_GAP))
     }
+    if (BodyId.EUROPA in news.known) label(SkyName.Giant, view.giant + Offset(0f, view.giantRadius + LABEL_GAP))
     for (world in BodyId.entries) {
-        val center = view.center(world)
-        if (world !in news.known) {
-            label(SkyName.Unknown, center + Offset(0f, view.radius(world, isKnown = false) + LABEL_GAP))
-        } else {
-            label(SkyName.World(world), center + Offset(0f, view.radius(world) * LABEL_BELOW + LABEL_GAP))
-        }
+        val known = world in news.known
+        val dy = if (known) view.radius(world) * LABEL_BELOW else view.radius(world, isKnown = false)
+        label(if (known) SkyName.World(world) else SkyName.Unknown, view.center(world) + Offset(0f, dy + LABEL_GAP))
     }
 }
 
@@ -200,21 +198,23 @@ private fun DrawScope.drawKnownWorld(
     val center = view.center(world)
     val radius = view.radius(world)
     drawWorld(art, world, center, radius, view.sun, view.sec)
-    if (world == news.here) drawCircle(tokens.primaryAccent, radius * HERE_RING, center, style = Stroke(PATH_LINE))
+    if (world == news.here && !news.atStation) {
+        drawCircle(tokens.primaryAccent, radius * HERE_RING, center, style = Stroke(PATH_LINE))
+    }
 }
 
-/** Once something is built around it, the Sun makes room for that. */
 private fun DrawScope.drawSunAndSphere(
     art: JourneyArt?,
     view: SkyView,
     news: SkyNews,
     seconds: Float
 ) {
-    if (art == null || news.sphere.isEmpty()) {
+    if (art == null || (news.sphere.isEmpty() && !news.isConstructing)) {
         drawSun(view.sun, view.sunRadius)
     } else {
         val radius = view.sunRadius * SUN_INSIDE
-        drawSphere(art, SphereState(news.sphere), view.sun, radius, seconds) { drawSun(view.sun, radius) }
+        val sphere = SphereState(news.sphere, isConstructing = news.isConstructing)
+        drawSphere(art, sphere, view.sun, radius, seconds) { drawSun(view.sun, radius) }
     }
 }
 

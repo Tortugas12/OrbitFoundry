@@ -28,7 +28,9 @@ internal fun SolarSystemScreen(
     onAction: (SimInputEvent) -> Unit,
     onTravel: (BodyId) -> Unit,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    atDysonStation: Boolean = false,
+    onTravelToStation: () -> Unit = {}
 ) {
     val tokens = LocalOrbitColors.current
     Box(modifier = modifier.background(tokens.background).testTag(OrbitTestTags.SOLAR_SYSTEM_SCREEN)) {
@@ -38,6 +40,8 @@ internal fun SolarSystemScreen(
             onAction = onAction,
             onTravel = onTravel,
             onBack = onBack,
+            atDysonStation = atDysonStation,
+            onTravelToStation = onTravelToStation,
             modifier = Modifier.fillMaxSize()
         )
     }

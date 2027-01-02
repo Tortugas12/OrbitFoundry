@@ -14,7 +14,7 @@ object ShipmentActions {
         val source = state.body(event.bodyId)
         val pad = source.pads.getOrNull(event.padIndex)
         val target = state.bodies[event.target]
-        val rejection = validationError(source, pad, target, event.manifest)
+        val rejection = validationError(state, source, pad, target, event.toDysonStation, event.manifest)
         if (rejection != null) {
             events.add(SimEmittedEvent.ActionRejected(rejection))
             return state
@@ -26,10 +26,11 @@ object ShipmentActions {
         val validPad = checkNotNull(pad)
         val cleaned = event.manifest.filterValues { it > EPS }
         if (cleaned.isEmpty()) return clear(state, event.bodyId, event.padIndex)
-        val capacity = Shipping.cargoOf(source, validPad)
+        val capacity = Shipping.cargoOf(source, validPad, state)
         val firstTrip = MissionPlanner.nextTripTarget(cleaned, emptyMap(), capacity)
         val previous = Shipping.shipmentAt(state, event.bodyId, event.padIndex)
-        val (keptLoaded, keptFuel, refunded) = reconcileLoaded(previous, event.target, firstTrip)
+        val (keptLoaded, keptFuel, refunded) =
+            reconcileLoaded(previous, event.target, event.toDysonStation, firstTrip)
         val updatedBody =
             if (refunded.isEmpty()) {
                 source
@@ -47,7 +48,8 @@ object ShipmentActions {
                 loaded = keptLoaded,
                 fuelLoaded = keptFuel,
                 isPaused = false,
-                isCancelling = false
+                isCancelling = false,
+                toDysonStation = event.toDysonStation
             )
         return state
             .withBody(updatedBody)
@@ -219,15 +221,19 @@ object ShipmentActions {
     }
 
     private fun validationError(
+        state: GameState,
         source: BodyState,
         pad: Pad?,
         target: BodyState?,
+        toDysonStation: Boolean,
         manifest: Map<ResourceType, Double>
     ): RejectionReason? =
         when {
             !source.unlocked -> RejectionReason.BODY_LOCKED
             pad == null || pad.activeType != ModuleType.LAUNCH_PAD -> RejectionReason.INVALID_PAD
-            target == null || !target.unlocked || target.id == source.id -> RejectionReason.BODY_LOCKED
+            toDysonStation && !state.dysonStation.deployed -> RejectionReason.BODY_LOCKED
+            !toDysonStation && (target == null || !target.unlocked || target.id == source.id) ->
+                RejectionReason.BODY_LOCKED
             manifest.values.any { !it.isFinite() || it < 0.0 } -> RejectionReason.INVALID_SPLIT
             else -> null
         }
@@ -235,25 +241,21 @@ object ShipmentActions {
     private fun reconcileLoaded(
         previous: PadShipment?,
         newTarget: BodyId,
+        newToStation: Boolean,
         newTripTarget: Map<ResourceType, Double>
     ): Triple<Map<ResourceType, Double>, Double, Map<ResourceType, Double>> {
         if (previous == null) return Triple(emptyMap(), 0.0, emptyMap())
+        val sameRoute = previous.toDysonStation == newToStation && (newToStation || previous.target == newTarget)
+        if (!sameRoute) return Triple(emptyMap(), 0.0, refundOf(previous))
         val kept = mutableMapOf<ResourceType, Double>()
         val refunded = mutableMapOf<ResourceType, Double>()
         for ((resource, amount) in previous.loaded) {
             if (amount <= EPS) continue
-            val targetAmount = if (previous.target == newTarget) newTripTarget[resource] ?: 0.0 else 0.0
-            val keep = min(amount, targetAmount)
-            val giveBack = amount - keep
+            val keep = min(amount, newTripTarget[resource] ?: 0.0)
             if (keep > EPS) kept[resource] = keep
-            if (giveBack > EPS) refunded[resource] = (refunded[resource] ?: 0.0) + giveBack
+            if (amount - keep > EPS) refunded[resource] = (refunded[resource] ?: 0.0) + (amount - keep)
         }
-        val keptFuel = if (previous.target == newTarget) previous.fuelLoaded else 0.0
-        val fuelBack = previous.fuelLoaded - keptFuel
-        if (fuelBack > EPS) {
-            refunded[ResourceType.FUEL] = (refunded[ResourceType.FUEL] ?: 0.0) + fuelBack
-        }
-        return Triple(kept, keptFuel, refunded)
+        return Triple(kept, previous.fuelLoaded, refunded)
     }
 
     private fun refundOf(shipment: PadShipment): Map<ResourceType, Double> {

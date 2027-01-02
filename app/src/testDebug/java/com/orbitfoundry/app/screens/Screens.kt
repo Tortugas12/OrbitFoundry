@@ -22,7 +22,9 @@ val screens =
         Screen("06-solar-system", code = "EUROPA") { it.navigation.selectTab(GameTab.SOLAR_SYSTEM) },
         Screen("07-research", code = "EUROPA") { it.navigation.selectTab(GameTab.RESEARCH) },
         Screen("08-settings", code = "EUROPA") { it.openOverlay(ActiveOverlay.SETTINGS) },
-        Screen("09-crew-log", code = "EUROPA") { it.openOverlay(ActiveOverlay.CREW_LOG) }
+        Screen("09-crew-log", code = "EUROPA") { it.openOverlay(ActiveOverlay.CREW_LOG) },
+        Screen("10-dyson-station", code = "STATION") { it.navigation.travelToStation() },
+        Screen("11-dyson-assembly", code = "SAIL")
     )
 
 /** A window to draw in. [qualifiers] is an Android resource qualifier string. */
