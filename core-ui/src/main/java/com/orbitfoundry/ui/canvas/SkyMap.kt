@@ -39,14 +39,14 @@ object SkyMap {
             BodyId.MOON to home,
             BodyId.MARS to Orbit(reach = 1.70f, turnSec = 5_400.0, start = 5.40f),
             BodyId.BELT to Orbit(reach = 2.34f, turnSec = 7_800.0, start = 2.50f),
-            BodyId.EUROPA to Orbit(reach = 3.10f, turnSec = 11_000.0, start = 0.90f)
+            BodyId.EUROPA to Orbit(reach = 3.35f, turnSec = 11_000.0, start = 0.90f)
         )
 
     /** Worlds that go around another one. */
     private val moons =
         mapOf(
-            BodyId.MOON to Orbit(reach = 0.48f, turnSec = 840.0, start = 3.90f),
-            BodyId.EUROPA to Orbit(reach = 0.58f, turnSec = 1_100.0, start = 2.20f)
+            BodyId.MOON to Orbit(reach = 0.50f, turnSec = 840.0, start = 3.90f),
+            BodyId.EUROPA to Orbit(reach = 0.88f, turnSec = 1_100.0, start = 2.20f)
         )
 
     /** From the Sun to the farthest place any world gets to. */

@@ -6,7 +6,6 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -15,14 +14,9 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -55,26 +49,17 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbitfoundry.app.R
 import com.orbitfoundry.app.viewmodel.OrbitUiState
 import com.orbitfoundry.app.viewmodel.Voyage
 import com.orbitfoundry.sim.BodyId
-import com.orbitfoundry.sim.BodyState
-import com.orbitfoundry.sim.GameClock
 import com.orbitfoundry.sim.GameState
-import com.orbitfoundry.sim.JourneyState
 import com.orbitfoundry.sim.ModuleType
-import com.orbitfoundry.sim.NumberFormatter
-import com.orbitfoundry.sim.Projects
 import com.orbitfoundry.ui.canvas.rememberSceneClock
 import com.orbitfoundry.ui.scene.BuildingPictures
 import com.orbitfoundry.ui.scene.LunarLight
@@ -89,16 +74,12 @@ import com.orbitfoundry.ui.scene.drawCrossing
 import com.orbitfoundry.ui.scene.drawFireworks
 import com.orbitfoundry.ui.scene.drawFlag
 import com.orbitfoundry.ui.scene.rememberJourneyArt
-import com.orbitfoundry.ui.theme.LocalOrbitColors
-import kotlin.math.floor
 
 private const val MS_PER_SEC = 1_000f
 private const val FLAG_SEC = 2.2f
 private const val VEIL_MS = 450
 private const val FIRST_LIGHT = 0.06f
 private const val FIRST_MORNING = 9.5f
-private const val LOW_WINDOW = 480f
-private const val LOW_CARD_SHARE = 0.48f
 private val captionColor = Color(0xFFF1F5F9)
 private val captionBack = Color(0x99070B1F)
 
@@ -128,26 +109,43 @@ internal fun VoyageScreen(
 ) {
     val projector = remember(voyage) { Projector(voyage, Animatable(0f)) }
     var isSkipped by remember(voyage) { mutableStateOf(false) }
+    var hasTouchedDown by remember(voyage) { mutableStateOf(false) }
     val latestTouchdown by rememberUpdatedState(onTouchdown)
     val latestDone by rememberUpdatedState(onDone)
     val stage by remember(projector) { derivedStateOf { projector.moment.stage } }
     val focus = remember { FocusRequester() }
+    val skipNow = {
+        if (!voyage.isFirst && !isWaiting) {
+            if (!hasTouchedDown) {
+                hasTouchedDown = true
+                latestTouchdown()
+            }
+            latestDone()
+        } else {
+            isSkipped = true
+        }
+    }
     // Decoded while the ship is on its way, so that the other world is there when it arrives.
     val pictures = listOf(voyage.from, voyage.to).associateWith { rememberPictures(uiState.gameState.body(it)) }
     LaunchedEffect(projector, isWaiting, isSkipped) {
         val end = projector.film.seconds
-        if (isWaiting || projector.time.value >= end) return@LaunchedEffect
-        if (isSkipped) {
-            projector.time.snapTo(end)
-        } else {
-            val left = ((end - projector.time.value) * MS_PER_SEC).toInt()
-            projector.time.animateTo(end, tween(left, easing = LinearEasing))
+        if (isWaiting) return@LaunchedEffect
+        if (projector.time.value < end) {
+            if (isSkipped) {
+                projector.time.snapTo(end)
+            } else {
+                val left = ((end - projector.time.value) * MS_PER_SEC).toInt().coerceAtLeast(1)
+                projector.time.animateTo(end, tween(left, easing = LinearEasing))
+            }
         }
-        latestTouchdown()
+        if (!hasTouchedDown) {
+            hasTouchedDown = true
+            latestTouchdown()
+        }
         if (!voyage.isFirst) latestDone()
     }
     LaunchedEffect(voyage) { focus.requestFocus() }
-    BackHandler { isSkipped = true }
+    BackHandler { skipNow() }
     val from = stringResource(worldInTextRes(voyage.from))
     val to = stringResource(worldInTextRes(voyage.to))
     val description = stringResource(R.string.voyage_description, from, to)
@@ -159,9 +157,9 @@ internal fun VoyageScreen(
                 .background(Color.Black)
                 .testTag(OrbitTestTags.VOYAGE)
                 .focusRequester(focus)
-                .skipOnKey(isEnabled = stage != VoyageStage.ARRIVED) { isSkipped = true }
+                .skipOnKey(isEnabled = stage != VoyageStage.ARRIVED || !voyage.isFirst) { skipNow() }
                 .focusable()
-                .pointerInput(voyage) { detectTapGestures { isSkipped = true } }
+                .pointerInput(voyage) { detectTapGestures { skipNow() } }
                 .semantics { contentDescription = description }
     ) {
         if (stage == VoyageStage.SPACE) {
@@ -175,7 +173,7 @@ internal fun VoyageScreen(
             if (stage == VoyageStage.ARRIVED && voyage.isFirst) {
                 Arrival(uiState.gameState, voyage.to, onDone)
             } else {
-                Captions(projector, to) { isSkipped = true }
+                Captions(projector, to) { skipNow() }
             }
         }
     }
@@ -336,101 +334,4 @@ private fun Captions(
             )
         }
     }
-}
-
-private fun JourneyState.launches(): Int =
-    projects.filterKeys { Projects.def(it).hasLaunch }.values.sumOf { it.shortFlights + if (it.isDone) 1 else 0 }
-
-@Composable
-private fun Arrival(
-    state: GameState,
-    world: BodyId,
-    onStart: () -> Unit
-) {
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        // In a low window the card stands beside the lander instead of in front of it.
-        val isLow = maxHeight.value < LOW_WINDOW && maxWidth > maxHeight
-        val place = if (isLow) Alignment.CenterEnd else Alignment.BottomCenter
-        val width = if (isLow) maxWidth * LOW_CARD_SHARE else 492.dp
-        ArrivalCard(state, world, onStart, Modifier.align(place).widthIn(max = width))
-    }
-}
-
-/** What it took to get here, and what the crew has brought along. */
-@Composable
-private fun ArrivalCard(
-    state: GameState,
-    world: BodyId,
-    onStart: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val tokens = LocalOrbitColors.current
-    val shape = RoundedCornerShape(20.dp)
-    val name = stringResource(worldInTextRes(world))
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
-    Column(
-        modifier =
-            modifier
-                .padding(16.dp)
-                .background(tokens.surface.copy(alpha = 0.94f), shape)
-                .border(2.dp, tokens.warningAmber, shape)
-                .verticalScroll(rememberScrollState())
-                .padding(20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Text(
-            text = stringResource(R.string.arrival_title, name),
-            style = MaterialTheme.typography.headlineMedium,
-            color = tokens.onSurface,
-            textAlign = TextAlign.Center,
-            modifier =
-                Modifier.semantics {
-                    heading()
-                    liveRegion = LiveRegionMode.Polite
-                }
-        )
-        ArrivalText(stringResource(R.string.arrival_text))
-        ArrivalText(journeyStats(state))
-        ArrivalText(cargoText(state, state.body(world)))
-        Button(
-            onClick = onStart,
-            shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = tokens.warningAmber, contentColor = tokens.onWarm),
-            modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag(OrbitTestTags.ARRIVAL_BTN)
-        ) {
-            Text(stringResource(R.string.arrival_start), style = MaterialTheme.typography.titleMedium)
-        }
-    }
-}
-
-@Composable
-internal fun journeyStats(state: GameState): String {
-    val buildings = state.bodies.values.flatMap { it.pads }.filter { it.activeType != null }
-    val day = GameClock.of(state.simTimeSec).day
-    return stringResource(R.string.arrival_stats, day, buildings.sumOf { it.level }, state.journey.launches())
-}
-
-@Composable
-internal fun ArrivalText(text: String) =
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = LocalOrbitColors.current.onSurface,
-        textAlign = TextAlign.Center
-    )
-
-@Composable
-private fun cargoText(
-    state: GameState,
-    body: BodyState
-): String {
-    val mode = state.settings.numberFormatMode
-    val goods =
-        body.stockpiles.filterValues { it >= 1.0 }.map { (resource, amount) ->
-            "${NumberFormatter.format(floor(amount), mode)} ${stringResource(resourceNameRes(resource))}"
-        }
-    val list = goods.joinToString(stringResource(R.string.list_separator))
-    return stringResource(R.string.arrival_cargo, list, stringResource(moduleNameRes(ModuleType.SOLAR_ARRAY)))
 }

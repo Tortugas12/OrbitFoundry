@@ -9,20 +9,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.orbitfoundry.app.R
 import com.orbitfoundry.platform.gpgs.GamesSignInState
@@ -67,41 +63,6 @@ internal fun SettingsPanel(
         BackupSection(onExportJson = onExportJson, onImportJson = onImportJson)
         CloudSyncSection(signInState = signInState, onCloudSync = onCloudSync)
         CodeSection(onEnterCode)
-    }
-}
-
-/** One row of choices, of which exactly one is picked. */
-@Composable
-private fun <T> ChoiceSection(
-    title: String,
-    options: List<T>,
-    selected: T,
-    nameOf: @Composable (T) -> String,
-    tagOf: (T) -> String,
-    onPick: (T) -> Unit
-) {
-    val tokens = LocalOrbitColors.current
-    val shape = RoundedCornerShape(8.dp)
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(text = title, style = MaterialTheme.typography.titleMedium, color = tokens.onSurface)
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (option in options) {
-                val isSelected = option == selected
-                Text(
-                    text = nameOf(option),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (isSelected) tokens.background else tokens.onSurface,
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .testTag(tagOf(option))
-                            .background(if (isSelected) tokens.primaryAccent else tokens.surfaceElevated, shape)
-                            .border(1.dp, if (isSelected) tokens.primaryAccent else tokens.border, shape)
-                            .selectable(selected = isSelected, role = Role.RadioButton) { onPick(option) }
-                            .padding(horizontal = 8.dp, vertical = 10.dp)
-                )
-            }
-        }
     }
 }
 
@@ -169,36 +130,16 @@ private fun AudioHapticsSection(
             style = MaterialTheme.typography.titleMedium,
             color = tokens.onSurface
         )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = stringResource(R.string.settings_sfx_mute),
-                style = MaterialTheme.typography.bodyMedium,
-                color = tokens.onSurface
-            )
-            Switch(
-                checked = settings.sfxMuted,
-                onCheckedChange = { onUpdateSettings(settings.copy(sfxMuted = it)) }
-            )
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = stringResource(R.string.settings_haptics_mute),
-                style = MaterialTheme.typography.bodyMedium,
-                color = tokens.onSurface
-            )
-            Switch(
-                checked = settings.hapticsMuted,
-                onCheckedChange = { onUpdateSettings(settings.copy(hapticsMuted = it)) }
-            )
-        }
+        SwitchRow(
+            label = stringResource(R.string.settings_sfx_mute),
+            checked = settings.sfxMuted,
+            onCheckedChange = { onUpdateSettings(settings.copy(sfxMuted = it)) }
+        )
+        SwitchRow(
+            label = stringResource(R.string.settings_haptics_mute),
+            checked = settings.hapticsMuted,
+            onCheckedChange = { onUpdateSettings(settings.copy(hapticsMuted = it)) }
+        )
     }
 }
 
@@ -208,25 +149,14 @@ private fun CrewSection(
     onUpdateSettings: (SettingsState) -> Unit,
     onOpenLog: () -> Unit
 ) {
-    val tokens = LocalOrbitColors.current
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(stringResource(R.string.settings_crew), style = MaterialTheme.typography.titleMedium)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = stringResource(R.string.settings_crew_speaks),
-                style = MaterialTheme.typography.bodyMedium,
-                color = tokens.onSurface
-            )
-            Switch(
-                checked = settings.crewSpeaks,
-                onCheckedChange = { onUpdateSettings(settings.copy(crewSpeaks = it)) },
-                modifier = Modifier.testTag(OrbitTestTags.CREW_SWITCH)
-            )
-        }
+        SwitchRow(
+            label = stringResource(R.string.settings_crew_speaks),
+            checked = settings.crewSpeaks,
+            onCheckedChange = { onUpdateSettings(settings.copy(crewSpeaks = it)) },
+            switchModifier = Modifier.testTag(OrbitTestTags.CREW_SWITCH)
+        )
         val button = Modifier.fillMaxWidth().testTag(OrbitTestTags.CREW_LOG_BTN)
         OutlinedButton(onClick = onOpenLog, modifier = button) {
             Text(stringResource(R.string.action_crew_log), style = MaterialTheme.typography.labelSmall)
