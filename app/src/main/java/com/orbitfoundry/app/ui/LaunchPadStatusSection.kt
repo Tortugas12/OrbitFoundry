@@ -76,51 +76,71 @@ internal fun LaunchPadStatusSection(
                 stringResource(R.string.pad_flight_speed_base)
             }
         Text(text = speedNote, style = MaterialTheme.typography.labelSmall, color = tokens.onSurfaceMuted)
+        val isBlocked =
+            status is com.orbitfoundry.sim.PadShipStatus.Unloading && status.blockedResources.isNotEmpty()
         Text(
-            text = shipStatusText(status),
+            text = shipStatusText(status, mode),
             style = MaterialTheme.typography.labelLarge,
-            color = if (mission != null) tokens.primaryAccent else tokens.onSurface
+            color =
+                when {
+                    isBlocked -> tokens.warningAmber
+                    mission != null -> tokens.primaryAccent
+                    else -> tokens.onSurface
+                }
         )
         if (mission != null) {
-            val pct =
-                ((mission.deliveredTotal / mission.targetTotal.coerceAtLeast(1.0)) * STATUS_PERCENT_SCALE).roundToInt()
-            val eta = MissionPlanner.estimateMissionRemainingSec(state, mission)
-            Text(
-                text =
-                    stringResource(
-                        R.string.missions_percent_complete,
-                        pct,
-                        NumberFormatter.format(mission.deliveredTotal, mode),
-                        NumberFormatter.format(mission.targetTotal, mode)
-                    ),
-                style = MaterialTheme.typography.labelSmall,
-                color = tokens.onSurfaceMuted
-            )
-            LinearProgressIndicator(
-                progress = {
-                    (mission.deliveredTotal / mission.targetTotal.coerceAtLeast(1.0)).toFloat().coerceIn(0f, 1f)
-                },
-                modifier = Modifier.fillMaxWidth()
-            )
-            Text(
-                text = stringResource(R.string.missions_overall_eta, NumberFormatter.formatDuration(eta.toLong())),
-                style = MaterialTheme.typography.labelSmall,
-                color = tokens.onSurfaceMuted
-            )
-            if (!mission.isCancelling) {
-                OutlinedButton(
-                    onClick = { onAction(SimInputEvent.ClearShipment(body.id, pad.index)) },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 38.dp).testTag(OrbitTestTags.SHIPMENT_CLEAR_BTN)
-                ) {
-                    Text(stringResource(R.string.missions_cancel), style = MaterialTheme.typography.labelMedium)
-                }
-            }
+            ActiveMissionSummary(state, body, pad, mission, mode, onAction)
         }
         OutlinedButton(
             onClick = onOpenMissions,
             modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp).testTag(OrbitTestTags.SHIPPING_BTN)
         ) {
             Text(stringResource(R.string.missions_open_btn), style = MaterialTheme.typography.labelMedium)
+        }
+    }
+}
+
+@Composable
+private fun ActiveMissionSummary(
+    state: GameState,
+    body: BodyState,
+    pad: Pad,
+    mission: com.orbitfoundry.sim.PadShipment,
+    mode: com.orbitfoundry.sim.NumberFormatMode,
+    onAction: (SimInputEvent) -> Unit
+) {
+    val tokens = LocalOrbitColors.current
+    val pct =
+        ((mission.deliveredTotal / mission.targetTotal.coerceAtLeast(1.0)) * STATUS_PERCENT_SCALE).roundToInt()
+    val eta = MissionPlanner.estimateMissionRemainingSec(state, mission)
+    Text(
+        text =
+            stringResource(
+                R.string.missions_percent_complete,
+                pct,
+                NumberFormatter.format(mission.deliveredTotal, mode),
+                NumberFormatter.format(mission.targetTotal, mode)
+            ),
+        style = MaterialTheme.typography.labelSmall,
+        color = tokens.onSurfaceMuted
+    )
+    LinearProgressIndicator(
+        progress = {
+            (mission.deliveredTotal / mission.targetTotal.coerceAtLeast(1.0)).toFloat().coerceIn(0f, 1f)
+        },
+        modifier = Modifier.fillMaxWidth()
+    )
+    Text(
+        text = stringResource(R.string.missions_overall_eta, NumberFormatter.formatDuration(eta.toLong())),
+        style = MaterialTheme.typography.labelSmall,
+        color = tokens.onSurfaceMuted
+    )
+    if (!mission.isCancelling) {
+        OutlinedButton(
+            onClick = { onAction(SimInputEvent.ClearShipment(body.id, pad.index)) },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 38.dp).testTag(OrbitTestTags.SHIPMENT_CLEAR_BTN)
+        ) {
+            Text(stringResource(R.string.missions_cancel), style = MaterialTheme.typography.labelMedium)
         }
     }
 }

@@ -46,7 +46,6 @@ import com.orbitfoundry.ui.scene.EuropaLight
 import com.orbitfoundry.ui.scene.LunarLight
 import com.orbitfoundry.ui.scene.MarsLight
 import com.orbitfoundry.ui.scene.ProjectSite
-import com.orbitfoundry.ui.scene.RockView
 import com.orbitfoundry.ui.scene.SceneLight
 import com.orbitfoundry.ui.scene.SceneView
 import com.orbitfoundry.ui.scene.SignTemperature
@@ -73,12 +72,12 @@ internal data class SceneLabels(
     val site: String?
 )
 
-/** The names are passed in, so this stays free of Android and can be tested. */
 internal fun buildSceneView(
     uiState: OrbitUiState,
     names: Map<DistrictId, String>,
     temperatures: Map<DistrictId, String>,
-    pictures: BuildingPictures
+    pictures: BuildingPictures,
+    siloFullText: String = ""
 ): SceneView {
     val body = uiState.gameState.body(uiState.selectedBody)
     val budget = ThrottleCalculator.computeBodyBudget(body, uiState.gameState)
@@ -119,28 +118,17 @@ internal fun buildSceneView(
         selectedDistrict = uiState.selectedDistrict,
         silo = siloView(body),
         isSiloSelected = uiState.isSiloSelected,
+        isLandingPadSelected = uiState.isLandingPadSelected,
+        landingPadFlows = com.orbitfoundry.sim.LandingPads.unloadRates(body, uiState.gameState),
         routes = GoodsFlows.of(body, uiState.gameState),
         connectedPads = GoodsFlows.connectedPads(body),
         isMoving = uiState.movingFromPad != null,
         site = projectSite(uiState.gameState, body.id),
-        ships = shipsNear(body, uiState.gameState),
+        ships = shipsNear(body, uiState.gameState, siloFullText),
         camp = campOn(body.id, uiState.gameState),
         rocks = rocksOf(body, uiState.gameState)
     )
 }
-
-private fun rocksOf(
-    body: BodyState,
-    state: GameState
-): Map<Int, RockView> =
-    body.pads
-        .filter { body.isPadOpen(it.index) }
-        .mapNotNull { pad ->
-            Deposits.rockAt(body, pad.index)?.let { rock ->
-                val arrival = Deposits.arrival(body, state, pad.index)?.toFloat()
-                pad.index to RockView(rock.left.toFloat(), Deposits.isMiner(pad.activeType), arrival)
-            }
-        }.toMap()
 
 /** What the crew builds next to its lander. */
 private val campProjects =
@@ -256,8 +244,11 @@ internal fun rememberSceneView(
     val budget = remember(state, body.id) { ThrottleCalculator.computeBodyBudget(body, state) }
     val unit = state.settings.temperatureUnit
     val temperatures = budget.districts.mapValues { temperatureText(it.value.temperature, unit) }
+    val siloFull = stringResource(R.string.ship_badge_silo_full)
     val view =
-        remember(uiState, pictures, names, temperatures) { buildSceneView(uiState, names, temperatures, pictures) }
+        remember(uiState, pictures, names, temperatures, siloFull) {
+            buildSceneView(uiState, names, temperatures, pictures, siloFull)
+        }
     val sign =
         when {
             Catalog.bodyDef(body.id).hasNights -> sunText(body, state)

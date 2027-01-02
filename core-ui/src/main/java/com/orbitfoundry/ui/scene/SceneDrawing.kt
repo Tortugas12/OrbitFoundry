@@ -24,6 +24,7 @@ import com.orbitfoundry.sim.Districts
 import com.orbitfoundry.sim.EvolutionOption
 import com.orbitfoundry.sim.GoodsRoute
 import com.orbitfoundry.sim.ModuleType
+import com.orbitfoundry.sim.ResourceType
 import com.orbitfoundry.sim.StatusHealth
 import com.orbitfoundry.ui.canvas.SceneClock
 import com.orbitfoundry.ui.canvas.drawStatusShapeOnCanvas
@@ -89,14 +90,12 @@ data class SceneView(
     val site: ProjectSite? = null,
     /** The day and the time, for the sign in the sky. */
     val dateText: String? = null,
-    /** Cargo ships close enough to be seen. */
     val ships: List<ShipView> = emptyList(),
-    /** What the crew came with stays where it touched down. */
     val camp: Camp? = null,
-    /** By pad. Only the Belt has them. */
     val rocks: Map<Int, RockView> = emptyMap(),
-    /** Off while the scene is only something to look at. */
-    val showsMarks: Boolean = true
+    val showsMarks: Boolean = true,
+    val isLandingPadSelected: Boolean = false,
+    val landingPadFlows: Map<ResourceType, Double> = emptyMap()
 ) {
     /** The pads that the dark falls on. */
     internal val shadyPads: Set<Int> by lazy {
@@ -214,6 +213,7 @@ private fun DrawScope.drawFactory(
         drawBelts(tools, isInFront = false)
     }
     drawSortedPadsAndSorters(behind, false, layout, view, tools) { drawPad(it, layout, view, motion, tools) }
+    drawLandingPadAndBelt(layout, view, motion.clock.seconds, tools)
     drawSilo(layout, view, motion, tools)
     inLight(layout, view.light) { drawBelts(tools, isInFront = true) }
     drawSiloGates(layout, view, motion, tools)

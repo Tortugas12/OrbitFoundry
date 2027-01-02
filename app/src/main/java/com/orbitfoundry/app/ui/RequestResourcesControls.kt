@@ -128,3 +128,52 @@ internal fun SourcePlanetChips(
         }
     }
 }
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+internal fun PadPickerChips(
+    state: com.orbitfoundry.sim.GameState,
+    source: com.orbitfoundry.sim.BodyState,
+    pads: List<com.orbitfoundry.sim.Pad>,
+    selectedIndex: Int?,
+    mode: NumberFormatMode,
+    onPick: (Int) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = stringResource(R.string.shipment_pad_picker),
+            style = MaterialTheme.typography.labelMedium,
+            color = LocalOrbitColors.current.onSurfaceMuted
+        )
+        androidx.compose.foundation.layout.FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            for (pad in pads) {
+                val idle = isPadIdle(state, source.id, pad.index)
+                val cap = NumberFormatter.format(Shipping.cargoOf(source, pad), mode)
+                val labelText =
+                    if (idle) {
+                        stringResource(
+                            R.string.shipment_pad_option,
+                            stringResource(worldNameRes(source.id)),
+                            pad.index + 1,
+                            cap
+                        )
+                    } else {
+                        stringResource(
+                            R.string.request_pad_busy,
+                            stringResource(worldNameRes(source.id)),
+                            pad.index + 1
+                        )
+                    }
+                androidx.compose.material3.FilterChip(
+                    selected = idle && pad.index == selectedIndex,
+                    enabled = idle,
+                    onClick = { if (idle) onPick(pad.index) },
+                    label = { Text(labelText) }
+                )
+            }
+        }
+    }
+}

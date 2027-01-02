@@ -113,16 +113,23 @@ comes from space nobody needs, and from everyone only where there is too little 
 - **Several good answers:** Battery Banks, the two always sunny pads on Bright Ridge, versions that need little power, or
   slow nights. `MoonTest` keeps them close to each other.
 - The Moon has its own silo and its own split. The first lander brings a small kit and a Solar Array (`Landing.kt`).
-- **Shipping** (`Shipping.kt`, `ShipmentActions.kt`, `MissionPlanner.kt`): all resource transfers are requested from the
-  Solar System screen. Tapping any unlocked planet and choosing **Request resources** lets the player pick a source
-  planet and Launch Pad, select any single or mixed resource quantities (spanning multiple trips if needed), and see an
-  estimated total mission time before starting. Conveyors connect each Launch Pad to its district network and load cargo
-  and launch fuel per second while the ship is parked on the pad. When full, the ship takes off leaving an empty pad
-  (receiving no resources until it returns), flies to the destination with travel time scaled by orbital distance and
-  shortened by major Launch Pad milestone levels (`5`, `10`, `20`), unloads into the silo (waiting if full so nothing is
-  lost), and flies back home. Missions continue automatically until all requested supplies are delivered, then stop.
-  Cancelling a mission refunds loaded cargo and fuel on the pad and lets an in-flight ship finish delivering and return
-  home before clearing.
+- **Shipping** (`Shipping.kt`, `LandingPads.kt`, `ShipmentActions.kt`, `MissionPlanner.kt`): all resource transfers are
+  requested from the Solar System screen. Tapping any unlocked planet and choosing **Request resources** lets the player
+  pick a source planet and an **idle** Launch Pad (busy pads are shown disabled so ships cannot be double-booked),
+  select any single or mixed resource quantities (`1 trip`, `2 trips`, `5 trips`, or custom), and see an estimated total
+  mission time before starting. Conveyors connect each Launch Pad to its district network and load cargo and launch fuel
+  per second while the ship is parked on the pad. When full, the ship lifts off leaving an empty pad (receiving no
+  resources until it returns), flies to the destination with travel time scaled by orbital distance and shortened by
+  major Launch Pad milestone levels (`5`, `10`, `20`), and lands on the destination planet's built-in **Landing Pad**
+  beside the Common Silo (one berth per planet; additional arriving ships wait in orbit until the berth clears). A
+  dedicated short conveyor unloads cargo into the Common Silo over time (~60 s for a full load at normal power, scaled
+  by the destination's power ratio with a 25% floor). If the silo runs out of space for a resource, the ship unloads
+  whatever fits first and then waits on the Landing Pad with a **Silo full** warning (and a shortcut to adjust silo
+  space) so nothing is ever lost. Once empty, the visiting ship lifts off from the Landing Pad—keeping its origin
+  planet's ship sprite throughout the round trip—and returns home. On the Solar System map, cargo ships fly smoothly at
+  satellite scale along a dotted flight path. Missions continue automatically until all requested supplies are
+  delivered, then stop. Cancelling a mission refunds loaded cargo and fuel on the pad and lets an in-flight ship finish
+  delivering and return home before clearing.
 - **Fusion:** Helium-3 shipped home finishes the project. A Solar Array then converts into a Fusion Reactor and keeps its
   level. It burns Helium-3, and still makes a little without.
 - Every change between two worlds is flown: a liftoff, the way through space, a landing. The first trip to a world is

@@ -7,6 +7,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.text.drawText
 import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.ResourceType
 import kotlin.math.abs
@@ -23,42 +24,48 @@ data class ShipView(
     val pad: Int?,
     /** Since it left, or until it lands. 0 for one that stands there loading or waiting for room in the silo. */
     val sec: Float,
-    /** True while docked (idle or loading) on its Launch Pad. */
+    /** True while docked (idle, loading, or unloading) on a pad. */
     val isDocked: Boolean = false,
-    /** 0..1 fill progress while actively loading, or null when idle/parked. */
-    val loadProgress: Float? = null
+    /** 0..1 progress while actively loading or unloading, or null when idle/parked. */
+    val loadProgress: Float? = null,
+    /** True when positioned on the world's built-in Landing Pad rather than a Launch Pad. */
+    val atLandingPad: Boolean = false,
+    /** Compact 'X / Y' label shown below the loading/unloading bar, if any. */
+    val progressLabel: String? = null,
+    /** True when unloading is blocked because the destination silo is full. */
+    val isBlocked: Boolean = false,
+    /** Short warning badge text (e.g. 'Silo full') shown when [isBlocked] is true. */
+    val blockedText: String? = null
 )
 
 /** One ship as it is drawn right now. */
 data class ShipOnScreen(
     val ship: ShipView,
-    /** How much of it is still there. A ship that has unloaded fades away. */
     val strength: Float = 1f
 )
 
 /** Lets the ships move smoothly between two steps of the game. */
 class ShipTraffic {
     private val flying = mutableMapOf<String, ShipView>()
-    private val unloaded = mutableMapOf<String, Pair<ShipView, Float>>()
 
     val all: List<ShipOnScreen>
-        get() =
-            flying.values.map { ShipOnScreen(it) } +
-                unloaded.values.map { (ship, sec) ->
-                    ShipOnScreen(ship, ((UNLOADING_SEC - sec) / FADING_SEC).coerceIn(0f, 1f))
-                }
+        get() = flying.values.map { ShipOnScreen(it) }
 
     fun show(ships: List<ShipView>) {
         val shown = ships.associateBy { it.id }
-        for (gone in flying.values.filter { it.id !in shown && !it.isLeaving && !it.isDocked }) {
-            unloaded[gone.id] = gone.copy(sec = 0f) to 0f
-        }
         flying.keys.retainAll(shown.keys)
         for (ship in ships) {
             val before = flying[ship.id]
+            val samePhase =
+                before != null &&
+                    before.isLeaving == ship.isLeaving &&
+                    before.atLandingPad == ship.atLandingPad
             val isClose =
-                !ship.isDocked && before != null && !before.isDocked && abs(before.sec - ship.sec) < MAX_DRIFT_SEC
-            flying[ship.id] = if (isClose) ship.copy(sec = before.sec) else ship
+                !ship.isDocked &&
+                    samePhase &&
+                    !before!!.isDocked &&
+                    abs(before.sec - ship.sec) < MAX_DRIFT_SEC
+            flying[ship.id] = if (isClose) ship.copy(sec = before!!.sec) else ship
         }
     }
 
@@ -68,14 +75,10 @@ class ShipTraffic {
             val passed = if (ship.isLeaving) seconds else -seconds
             flying[id] = ship.copy(sec = (ship.sec + passed).coerceAtLeast(0f))
         }
-        for ((id, entry) in unloaded.toMap()) unloaded[id] = entry.first to entry.second + seconds
-        unloaded.values.removeAll { it.second >= UNLOADING_SEC }
     }
 
     private companion object {
         const val MAX_DRIFT_SEC = 2.5f
-        const val UNLOADING_SEC = 4f
-        const val FADING_SEC = 1f
     }
 }
 
@@ -166,7 +169,14 @@ internal fun DrawScope.drawCargoShips(
     for ((ship, strength) in tools.ships.all) {
         val rise = CargoFlight.rise(ship)
         if (rise >= 1f) continue
-        val ground = shipPlace(layout, ship.pad, SHIP_SIZE, layout.cargoSite)
+        val ground =
+            if (ship.atLandingPad) {
+                val side = layout.padRadius * SHIP_SIZE
+                val foot = layout.landingPad.center + Offset(0f, layout.padRadius * SHIP_FOOT)
+                Rect(foot - Offset(side / 2f, side), Size(side, side))
+            } else {
+                shipPlace(layout, ship.pad, SHIP_SIZE, layout.cargoSite)
+            }
         val frame = ground.translate(Offset(0f, -rise * ground.bottom))
         val flame = CargoFlight.flame(ship)
         val look = cargoShips.getValue(ship.from)
@@ -189,21 +199,33 @@ internal fun DrawScope.drawCargoShips(
                 drawPicture(it, frame.spot(look.hatch.x, look.hatch.y), Size(side, side), strength)
             }
         }
-        ship.loadProgress?.let { progress ->
-            drawLoadingBar(
-                frame,
-                progress.coerceIn(0f, 1f),
-                tools.tokens.surfaceElevated,
-                tools.tokens.primaryAccent
-            )
-        }
+        ship.loadProgress?.let { progress -> drawShipProgress(frame, ship, progress, tools) }
     }
+}
+
+private fun DrawScope.drawShipProgress(
+    frame: Rect,
+    ship: ShipView,
+    progress: Float,
+    tools: SceneTools
+) {
+    val barColor = if (ship.isBlocked) tools.tokens.warningAmber else tools.tokens.primaryAccent
+    drawLoadingBar(frame, progress.coerceIn(0f, 1f), tools.tokens.surfaceElevated, barColor)
+    val badge =
+        if (ship.isBlocked && !ship.blockedText.isNullOrEmpty()) {
+            ship.blockedText
+        } else {
+            ship.progressLabel
+        }
+    if (!badge.isNullOrEmpty()) drawShipBadge(frame, badge, ship.isBlocked, tools)
 }
 
 private const val BAR_WIDTH_SHARE = 0.62f
 private const val BAR_HEIGHT_SHARE = 0.06f
 private const val BAR_GAP_SHARE = 0.03f
 private const val MIN_BAR_HEIGHT = 4f
+private const val BADGE_PAD_X = 6f
+private const val BADGE_PAD_Y = 2f
 
 private fun DrawScope.drawLoadingBar(
     frame: Rect,
@@ -220,6 +242,25 @@ private fun DrawScope.drawLoadingBar(
     if (progress > 0f) {
         drawRoundRect(fillColor, Offset(left, top), Size(width * progress, height), corner)
     }
+}
+
+private fun DrawScope.drawShipBadge(
+    frame: Rect,
+    label: String,
+    isWarning: Boolean,
+    tools: SceneTools
+) {
+    val barHeight = (frame.height * BAR_HEIGHT_SHARE).coerceAtLeast(MIN_BAR_HEIGHT)
+    val barBottom = frame.bottom + frame.height * BAR_GAP_SHARE + barHeight
+    val measured = tools.text.measure(label)
+    val pillW = measured.size.width + BADGE_PAD_X * 2f
+    val pillH = measured.size.height + BADGE_PAD_Y * 2f
+    val left = frame.center.x - pillW / 2f
+    val top = barBottom + 2f
+    val bg = if (isWarning) tools.tokens.warningAmber else tools.tokens.surfaceElevated
+    val fg = if (isWarning) tools.tokens.background else tools.tokens.onSurface
+    drawRoundRect(bg, Offset(left, top), Size(pillW, pillH), CornerRadius(pillH / 2f, pillH / 2f))
+    drawText(measured, fg, Offset(left + BADGE_PAD_X, top + BADGE_PAD_Y))
 }
 
 /** A ship far out in space. [heading] is where its nose points, in degrees from straight up. */

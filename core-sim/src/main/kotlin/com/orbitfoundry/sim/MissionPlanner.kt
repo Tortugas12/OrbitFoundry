@@ -18,6 +18,16 @@ sealed interface PadShipStatus {
         val remainingSec: Double
     ) : PadShipStatus
 
+    data class WaitingToLand(val target: BodyId) : PadShipStatus
+
+    data class Unloading(
+        val target: BodyId,
+        val unloaded: Double,
+        val total: Double,
+        val remainingSec: Double,
+        val blockedResources: List<ResourceType>
+    ) : PadShipStatus
+
     data class WaitingUnload(val target: BodyId) : PadShipStatus
 
     data class Returning(val remainingSec: Double) : PadShipStatus
@@ -38,10 +48,10 @@ object MissionPlanner {
 
     private const val EARTH_MOON_SEC = 90.0
     private const val INNER_MARS_SEC = 180.0
-    private const val INNER_BELT_SEC = 270.0
+    private const val INNER_BELT_SEC = 240.0
     private const val INNER_EUROPA_SEC = 540.0
     private const val MARS_BELT_SEC = 180.0
-    private const val BELT_EUROPA_SEC = 300.0
+    private const val BELT_EUROPA_SEC = 360.0
     private const val MARS_EUROPA_SEC = 420.0
 
     private val baseTimes: Map<Set<BodyId>, Double> =
@@ -131,13 +141,7 @@ object MissionPlanner {
         padIndex: Int
     ): PadShipStatus {
         val shuttle = activeShuttleFor(state, bodyId, padIndex)
-        if (shuttle != null) {
-            return when {
-                shuttle.isReturning -> PadShipStatus.Returning(shuttle.remainingSec)
-                shuttle.remainingSec > EPS -> PadShipStatus.Traveling(shuttle.target, shuttle.remainingSec)
-                else -> PadShipStatus.WaitingUnload(shuttle.target)
-            }
-        }
+        if (shuttle != null) return shuttleStatus(state, shuttle)
         val shipment = Shipping.shipmentAt(state, bodyId, padIndex) ?: return PadShipStatus.Idle
         val body = state.body(bodyId)
         val pad = body.pads.getOrNull(padIndex) ?: return PadShipStatus.Idle
@@ -223,6 +227,30 @@ object MissionPlanner {
         bodyId: BodyId,
         padIndex: Int
     ): ShuttleInFlight? = state.shuttles.firstOrNull { it.source == bodyId && it.padIndex == padIndex }
+
+    private fun shuttleStatus(
+        state: GameState,
+        shuttle: ShuttleInFlight
+    ): PadShipStatus =
+        when {
+            shuttle.isReturning -> PadShipStatus.Returning(shuttle.remainingSec)
+            shuttle.isUnloading -> {
+                val target = state.body(shuttle.target)
+                val total = shuttle.unloadTotal.coerceAtLeast(1.0)
+                val unloaded = (total - shuttle.totalCargo).coerceIn(0.0, total)
+                val rate = unloadRatePerSec(target, shuttle, state).coerceAtLeast(EPS)
+                val remSec = shuttle.totalCargo / rate
+                PadShipStatus.Unloading(
+                    target = shuttle.target,
+                    unloaded = unloaded,
+                    total = total,
+                    remainingSec = remSec,
+                    blockedResources = LandingPads.blockedResources(target, shuttle)
+                )
+            }
+            shuttle.remainingSec > EPS -> PadShipStatus.Traveling(shuttle.target, shuttle.remainingSec)
+            else -> PadShipStatus.WaitingToLand(shuttle.target)
+        }
 
     private fun remainingLoadSec(
         state: GameState,

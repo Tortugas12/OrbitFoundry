@@ -65,6 +65,7 @@ private val siloPictures: Map<BodyId, SiloPictures> =
 /** The pictures that a world uses apart from its buildings: the silo, the belts, what they carry and the drone. */
 class SceneArt internal constructor(
     val silo: ImageBitmap,
+    val landingPad: ImageBitmap,
     val drone: ImageBitmap,
     internal val sorter: ImageBitmap,
     internal val closedSorter: ImageBitmap,
@@ -95,6 +96,7 @@ class SceneArt internal constructor(
             val pictures = siloPictures.getValue(look)
             return SceneArt(
                 silo = picture(pictures.silo),
+                landingPad = picture(BuildingSprites.resIdFor(look, com.orbitfoundry.sim.ModuleType.LAUNCH_PAD)),
                 drone = picture(R.drawable.drone_builder),
                 sorter = picture(pictures.sorter),
                 closedSorter = picture(pictures.closedSorter),

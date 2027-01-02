@@ -98,6 +98,7 @@ data class OrbitUiState(
     val selectedPad: Int? = null,
     val selectedDistrict: DistrictId? = null,
     val isSiloSelected: Boolean = false,
+    val isLandingPadSelected: Boolean = false,
     /** Set while the player is choosing where a building should go. */
     val movingFromPad: Int? = null,
     val isZoomedIn: Boolean = false,
@@ -131,5 +132,15 @@ data class OrbitUiState(
         get() = voyage != null || assembly != null
 
     val hasSelection: Boolean
-        get() = selectedPad != null || selectedDistrict != null || isSiloSelected
+        get() = selectedPad != null || selectedDistrict != null || isSiloSelected || isLandingPadSelected
+
+    /** The same game seen from another world, with nothing selected. */
+    fun watching(world: BodyId): OrbitUiState =
+        copy(
+            selectedBody = world,
+            selectedPad = null,
+            selectedDistrict = null,
+            isSiloSelected = false,
+            isLandingPadSelected = false
+        )
 }
