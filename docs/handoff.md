@@ -15,7 +15,7 @@ Last green commit: e77f9234422f92a92c4553c613955d06c05578bd
 
 ## Known problems and what was not tested
 - The rule guard and the release workflow do not run until they are on `main`.
-- CI and all three emulators passed on the commit above. Screenshots and full logcat were not reviewed (the cloud
+- CI passed on the commit above. The emulator tests run on the pull request. Screenshots and full logcat were not reviewed (the cloud
   session could not download them), and animations were not watched.
 - `:core-ui:lintDebug` reports 3 `ProduceStateDoesNotAssignValue` errors, at least one a false positive.
   Older than these rules; only `:app:lintDebug` is checked, as before. Fix in its own `fix-` branch.
