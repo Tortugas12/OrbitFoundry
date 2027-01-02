@@ -42,44 +42,42 @@ import com.orbitfoundry.app.R
 import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.BodyState
 import com.orbitfoundry.sim.GameState
+import com.orbitfoundry.sim.MissionPlanner
 import com.orbitfoundry.sim.ModuleType
 import com.orbitfoundry.sim.NumberFormatMode
 import com.orbitfoundry.sim.NumberFormatter
 import com.orbitfoundry.sim.Pad
-import com.orbitfoundry.sim.PadShipment
 import com.orbitfoundry.sim.ResourceType
 import com.orbitfoundry.sim.Shipping
 import com.orbitfoundry.sim.SimInputEvent
-import com.orbitfoundry.sim.Weather
 import com.orbitfoundry.ui.theme.LocalOrbitColors
+import kotlin.math.ceil
 import kotlin.math.floor
-import kotlin.math.min
+import kotlin.math.roundToInt
 
-private const val QUARTER = 0.25
-private const val HALF = 0.5
+private const val TWO_SHIPS = 2.0
+private const val FIVE_SHIPS = 5.0
+private const val PERCENT_SCALE = 100
 private const val EPS = 1e-6
 
-/** Inline cargo ship controls inside a Launch Pad's building panel. */
+/** Read-only Launch Pad status inside the building panel, with a button to open Supply Missions in Solar System. */
 @Composable
-internal fun LaunchPadShipmentSection(
+internal fun LaunchPadStatusSection(
     state: GameState,
     body: BodyState,
     pad: Pad,
-    onAction: (SimInputEvent) -> Unit
+    onAction: (SimInputEvent) -> Unit,
+    onOpenMissions: () -> Unit
 ) {
     val tokens = LocalOrbitColors.current
     val mode = state.settings.numberFormatMode
-    val targets = state.bodies.values.filter { it.unlocked && it.id != body.id }.map { it.id }
-    val shipment = Shipping.shipmentAt(state, body.id, pad.index)
-    val capacity = Shipping.cargoOf(body, pad)
     val fuelNeeded = Shipping.fuelFor(body, pad)
     val rate = Shipping.cargoRatePerSec(body, pad, state)
-    var editing by remember(body.id, pad.index) { mutableStateOf(shipment == null) }
+    val speedMult = MissionPlanner.speedMultiplier(pad)
+    val status = MissionPlanner.padShipStatus(state, body.id, pad.index)
+    val mission = Shipping.shipmentAt(state, body.id, pad.index)
 
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
             text = stringResource(R.string.note_launch_fuel, NumberFormatter.format(fuelNeeded, mode)),
             style = MaterialTheme.typography.bodyMedium,
@@ -90,79 +88,85 @@ internal fun LaunchPadShipmentSection(
             style = MaterialTheme.typography.labelMedium,
             color = tokens.onSurfaceMuted
         )
-        if (targets.isEmpty()) {
+        val speedNote =
+            if (speedMult < 1.0 - EPS) {
+                val faster = NumberFormatter.formatPercent(1.0 - speedMult)
+                stringResource(R.string.pad_flight_speed, faster)
+            } else {
+                stringResource(R.string.pad_flight_speed_base)
+            }
+        Text(text = speedNote, style = MaterialTheme.typography.labelSmall, color = tokens.onSurfaceMuted)
+        Text(
+            text = shipStatusText(status),
+            style = MaterialTheme.typography.labelLarge,
+            color = if (mission != null) tokens.primaryAccent else tokens.onSurface
+        )
+        if (mission != null) {
+            val pct = ((mission.deliveredTotal / mission.targetTotal.coerceAtLeast(1.0)) * PERCENT_SCALE).roundToInt()
+            val eta = MissionPlanner.estimateMissionRemainingSec(state, mission)
             Text(
-                text = stringResource(R.string.shipment_no_other_worlds),
-                style = MaterialTheme.typography.bodyMedium,
+                text =
+                    stringResource(
+                        R.string.missions_percent_complete,
+                        pct,
+                        NumberFormatter.format(mission.deliveredTotal, mode),
+                        NumberFormatter.format(mission.targetTotal, mode)
+                    ),
+                style = MaterialTheme.typography.labelSmall,
                 color = tokens.onSurfaceMuted
             )
-            return
-        }
-        if (shipment != null) {
-            DockedProgressCard(state, body, pad, shipment, fuelNeeded, mode, onAction)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
-                    onClick = { editing = !editing },
-                    modifier = Modifier.weight(1f).heightIn(min = 40.dp)
-                ) {
-                    Text(
-                        text = stringResource(if (editing) R.string.action_close else R.string.shipment_edit),
-                        style = MaterialTheme.typography.labelMedium
+            LinearProgressIndicator(
+                progress = {
+                    (mission.deliveredTotal / mission.targetTotal.coerceAtLeast(1.0)).toFloat().coerceIn(
+                        0f,
+                        1f
                     )
-                }
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
+            Text(
+                text = stringResource(R.string.missions_overall_eta, NumberFormatter.formatDuration(eta.toLong())),
+                style = MaterialTheme.typography.labelSmall,
+                color = tokens.onSurfaceMuted
+            )
+            if (!mission.isCancelling) {
                 OutlinedButton(
                     onClick = { onAction(SimInputEvent.ClearShipment(body.id, pad.index)) },
-                    modifier = Modifier.heightIn(min = 40.dp).testTag(OrbitTestTags.SHIPMENT_CLEAR_BTN)
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 38.dp).testTag(OrbitTestTags.SHIPMENT_CLEAR_BTN)
                 ) {
-                    Text(stringResource(R.string.shipment_clear), style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(R.string.missions_cancel), style = MaterialTheme.typography.labelMedium)
                 }
             }
         }
-        if (editing) {
-            ShipmentEditor(
-                source = body,
-                targets = targets,
-                initialTarget = shipment?.target ?: targets.first(),
-                initialManifest = shipment?.manifest.orEmpty(),
-                capacity = capacity,
-                mode = mode,
-                hasExisting = shipment != null,
-                onApply = { target, manifest ->
-                    onAction(SimInputEvent.ConfigureShipment(body.id, pad.index, target, manifest))
-                    editing = false
-                }
-            )
+        OutlinedButton(
+            onClick = onOpenMissions,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp).testTag(OrbitTestTags.SHIPPING_BTN)
+        ) {
+            Text(stringResource(R.string.missions_open_btn), style = MaterialTheme.typography.labelMedium)
         }
     }
 }
 
-/** Modal dialog opened from PlanetPopup's "Send resources" button, pre-targeted to [targetWorld]. */
+/** Modal opened from PlanetPopup's "Request resources" button to start a multi-trip supply mission to [targetWorld]. */
 @Composable
-internal fun ShipmentDialog(
+internal fun RequestResourcesDialog(
     targetWorld: BodyId,
-    here: BodyId,
     state: GameState,
     onAction: (SimInputEvent) -> Unit,
     onClose: () -> Unit
 ) {
     val tokens = LocalOrbitColors.current
     val mode = state.settings.numberFormatMode
-    val candidates =
+    val sources =
         state.bodies.values
             .filter { it.unlocked && it.id != targetWorld }
-            .flatMap { body ->
-                body.pads.filter { it.activeType == ModuleType.LAUNCH_PAD }.map { body to it }
-            }.sortedByDescending { (body, _) -> body.id == here }
-
-    var selectedIndex by remember(targetWorld, candidates.size) {
-        val preferred =
-            candidates.indexOfFirst { (b, p) ->
-                Shipping.shipmentAt(state, b.id, p.index)?.target == targetWorld
-            }.takeIf { it >= 0 }
-                ?: candidates.indexOfFirst { (b, p) -> Shipping.shipmentAt(state, b.id, p.index) == null }
-                    .takeIf { it >= 0 }
-                ?: 0
-        mutableStateOf(preferred)
+            .filter { b -> b.pads.any { it.activeType == ModuleType.LAUNCH_PAD } }
+    var selectedSourceId by remember(targetWorld, sources.size) { mutableStateOf(sources.firstOrNull()?.id) }
+    val sourceBody = sources.firstOrNull { it.id == selectedSourceId } ?: sources.firstOrNull()
+    val pads = sourceBody?.pads?.filter { it.activeType == ModuleType.LAUNCH_PAD }.orEmpty()
+    var selectedPadIndex by remember(sourceBody?.id, pads.size) {
+        val idle = pads.firstOrNull { Shipping.shipmentAt(state, sourceBody!!.id, it.index) == null }
+        mutableStateOf(idle?.index ?: pads.firstOrNull()?.index)
     }
 
     val shape = RoundedCornerShape(16.dp)
@@ -181,7 +185,7 @@ internal fun ShipmentDialog(
         Column(
             modifier =
                 Modifier
-                    .widthIn(max = 520.dp)
+                    .widthIn(max = 540.dp)
                     .heightIn(max = 680.dp)
                     .fillMaxWidth()
                     .background(tokens.surface, shape)
@@ -200,7 +204,7 @@ internal fun ShipmentDialog(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = stringResource(R.string.shipment_send_to, stringResource(worldInTextRes(targetWorld))),
+                    text = stringResource(R.string.request_title, stringResource(worldInTextRes(targetWorld))),
                     style = MaterialTheme.typography.titleLarge,
                     color = tokens.onSurface,
                     modifier = Modifier.semantics { heading() }
@@ -209,10 +213,13 @@ internal fun ShipmentDialog(
                     Text(stringResource(R.string.action_close))
                 }
             }
-            ShipmentDialogContent(
-                candidates = candidates,
-                selectedIndex = selectedIndex,
-                onSelectIndex = { selectedIndex = it },
+            RequestDialogBody(
+                sources = sources,
+                sourceBody = sourceBody,
+                pads = pads,
+                selectedPadIndex = selectedPadIndex,
+                onSelectSource = { selectedSourceId = it },
+                onSelectPad = { selectedPadIndex = it },
                 targetWorld = targetWorld,
                 state = state,
                 mode = mode,
@@ -225,10 +232,13 @@ internal fun ShipmentDialog(
 }
 
 @Composable
-private fun ShipmentDialogContent(
-    candidates: List<Pair<BodyState, Pad>>,
-    selectedIndex: Int,
-    onSelectIndex: (Int) -> Unit,
+private fun RequestDialogBody(
+    sources: List<BodyState>,
+    sourceBody: BodyState?,
+    pads: List<Pad>,
+    selectedPadIndex: Int?,
+    onSelectSource: (BodyId) -> Unit,
+    onSelectPad: (Int) -> Unit,
     targetWorld: BodyId,
     state: GameState,
     mode: NumberFormatMode,
@@ -236,32 +246,31 @@ private fun ShipmentDialogContent(
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    if (candidates.isEmpty()) {
+    if (sourceBody == null || selectedPadIndex == null) {
         Text(
-            text = stringResource(R.string.shipment_no_pads),
+            text = stringResource(R.string.request_no_sources),
             style = MaterialTheme.typography.bodyMedium,
             color = LocalOrbitColors.current.onSurfaceMuted
         )
         return
     }
-    val (sourceBody, pad) = candidates[selectedIndex.coerceIn(candidates.indices)]
-    val existing = Shipping.shipmentAt(state, sourceBody.id, pad.index)
+    val pad = pads.firstOrNull { it.index == selectedPadIndex } ?: pads.first()
     val capacity = Shipping.cargoOf(sourceBody, pad)
     Column(
         modifier = modifier.verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        if (candidates.size > 1) PadPickerChips(candidates, selectedIndex, mode, onSelectIndex)
-        ShipmentEditor(
+        SourcePlanetChips(sources, sourceBody.id, onSelectSource)
+        if (pads.size > 1) PadPickerChips(sourceBody, pads, pad.index, mode, onSelectPad)
+        MissionAmountEditor(
+            state = state,
             source = sourceBody,
-            targets = listOf(targetWorld),
-            initialTarget = targetWorld,
-            initialManifest = if (existing?.target == targetWorld) existing.manifest else emptyMap(),
+            pad = pad,
+            targetWorld = targetWorld,
             capacity = capacity,
             mode = mode,
-            hasExisting = existing != null && existing.target == targetWorld,
-            onApply = { target, manifest ->
-                onAction(SimInputEvent.ConfigureShipment(sourceBody.id, pad.index, target, manifest))
+            onStart = { manifest ->
+                onAction(SimInputEvent.ConfigureShipment(sourceBody.id, pad.index, targetWorld, manifest))
                 onClose()
             }
         )
@@ -270,8 +279,34 @@ private fun ShipmentDialogContent(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
+private fun SourcePlanetChips(
+    sources: List<BodyState>,
+    selected: BodyId,
+    onPick: (BodyId) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = stringResource(R.string.request_source_planet),
+            style = MaterialTheme.typography.labelMedium,
+            color = LocalOrbitColors.current.onSurfaceMuted
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            for (body in sources) {
+                FilterChip(
+                    selected = body.id == selected,
+                    onClick = { onPick(body.id) },
+                    label = { Text(stringResource(worldNameRes(body.id))) }
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
 private fun PadPickerChips(
-    candidates: List<Pair<BodyState, Pad>>,
+    source: BodyState,
+    pads: List<Pad>,
     selectedIndex: Int,
     mode: NumberFormatMode,
     onPick: (Int) -> Unit
@@ -283,16 +318,16 @@ private fun PadPickerChips(
             color = LocalOrbitColors.current.onSurfaceMuted
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            candidates.forEachIndexed { idx, (body, pad) ->
-                val cap = NumberFormatter.format(Shipping.cargoOf(body, pad), mode)
+            for (pad in pads) {
+                val cap = NumberFormatter.format(Shipping.cargoOf(source, pad), mode)
                 FilterChip(
-                    selected = idx == selectedIndex,
-                    onClick = { onPick(idx) },
+                    selected = pad.index == selectedIndex,
+                    onClick = { onPick(pad.index) },
                     label = {
                         Text(
                             stringResource(
                                 R.string.shipment_pad_option,
-                                stringResource(worldNameRes(body.id)),
+                                stringResource(worldNameRes(source.id)),
                                 pad.index + 1,
                                 cap
                             )
@@ -305,195 +340,85 @@ private fun PadPickerChips(
 }
 
 @Composable
-private fun DockedProgressCard(
+private fun MissionAmountEditor(
     state: GameState,
-    body: BodyState,
+    source: BodyState,
     pad: Pad,
-    shipment: PadShipment,
-    fuelNeeded: Double,
+    targetWorld: BodyId,
+    capacity: Double,
     mode: NumberFormatMode,
-    onAction: (SimInputEvent) -> Unit
+    onStart: (Map<ResourceType, Double>) -> Unit
 ) {
     val tokens = LocalOrbitColors.current
-    val cargoTarget = shipment.targetTotal.coerceAtLeast(EPS)
-    val cargoProgress = (shipment.loadedTotal / cargoTarget).toFloat().coerceIn(0f, 1f)
-    val fuelProgress = if (fuelNeeded > EPS) (shipment.fuelLoaded / fuelNeeded).toFloat().coerceIn(0f, 1f) else 1f
-    val statusText = shipmentStatusText(state, body, pad, shipment)
-    val canLaunchNow =
-        !Weather.isStorm(body, state) &&
-            shipment.loadedTotal >= Shipping.SMALLEST_LOAD &&
-            body.stock(ResourceType.FUEL) + shipment.fuelLoaded + EPS >= fuelNeeded
+    var draft by remember(source.id, pad.index, targetWorld) { mutableStateOf<Map<ResourceType, Double>>(emptyMap()) }
+    val total = draft.values.sum()
+    val trips = if (total > EPS) ceil(total / capacity.coerceAtLeast(1.0)).toInt().coerceAtLeast(1) else 0
+    val estSec = MissionPlanner.estimateNewMissionSec(state, source.id, pad.index, targetWorld, draft)
+    val oneWaySec = MissionPlanner.flightTimeSec(source.id, targetWorld, pad)
 
-    Column(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .background(tokens.surface, RoundedCornerShape(10.dp))
-                .padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = stringResource(R.string.shipment_route_summary, stringResource(worldInTextRes(shipment.target))),
-                style = MaterialTheme.typography.titleSmall,
+                text = stringResource(R.string.request_total_selected, NumberFormatter.format(total, mode)),
+                style = MaterialTheme.typography.labelLarge,
                 color = tokens.onSurface
             )
-            Text(
-                text = statusText,
-                style = MaterialTheme.typography.labelSmall,
-                color = if (shipment.isPaused) tokens.warningAmber else tokens.primaryAccent
-            )
+            TextButton(onClick = { draft = emptyMap() }) {
+                Text(stringResource(R.string.shipment_clear), style = MaterialTheme.typography.labelSmall)
+            }
         }
-        Text(
-            text =
-                stringResource(
-                    R.string.shipment_cargo_progress,
-                    NumberFormatter.format(shipment.loadedTotal, mode),
-                    NumberFormatter.format(shipment.targetTotal, mode)
-                ),
-            style = MaterialTheme.typography.labelMedium,
-            color = tokens.onSurface
-        )
-        LinearProgressIndicator(progress = { cargoProgress }, modifier = Modifier.fillMaxWidth())
-        if (fuelNeeded > EPS) {
+        if (total >= Shipping.SMALLEST_LOAD) {
             Text(
                 text =
                     stringResource(
-                        R.string.shipment_fuel_progress,
-                        NumberFormatter.format(shipment.fuelLoaded, mode),
-                        NumberFormatter.format(fuelNeeded, mode)
+                        R.string.request_mission_estimate,
+                        NumberFormatter.formatDuration(estSec.toLong()),
+                        trips,
+                        NumberFormatter.formatDuration(oneWaySec.toLong())
                     ),
-                style = MaterialTheme.typography.labelSmall,
-                color = tokens.onSurfaceMuted
-            )
-            LinearProgressIndicator(progress = { fuelProgress }, modifier = Modifier.fillMaxWidth())
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(
-                onClick = { onAction(SimInputEvent.PauseShipment(body.id, pad.index, !shipment.isPaused)) },
-                modifier = Modifier.weight(1f).heightIn(min = 40.dp).testTag(OrbitTestTags.SHIPMENT_PAUSE_BTN)
-            ) {
-                Text(
-                    text = stringResource(if (shipment.isPaused) R.string.action_resume else R.string.action_pause),
-                    style = MaterialTheme.typography.labelMedium
-                )
-            }
-            Button(
-                onClick = { onAction(SimInputEvent.LaunchShipmentNow(body.id, pad.index)) },
-                enabled = canLaunchNow,
-                modifier = Modifier.weight(1f).heightIn(min = 40.dp).testTag(OrbitTestTags.SHIPMENT_LAUNCH_NOW_BTN)
-            ) {
-                Text(stringResource(R.string.shipment_launch_now), style = MaterialTheme.typography.labelMedium)
-            }
-        }
-    }
-}
-
-@Composable
-private fun shipmentStatusText(
-    state: GameState,
-    body: BodyState,
-    pad: Pad,
-    shipment: PadShipment
-): String =
-    when {
-        shipment.isPaused -> stringResource(R.string.shipment_status_paused)
-        Weather.isStorm(body, state) -> stringResource(R.string.shipment_status_storm)
-        Shipping.activeLoadRates(body, pad, state).isNotEmpty() -> stringResource(R.string.shipment_status_loading)
-        else -> stringResource(R.string.shipment_waiting_stock)
-    }
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun ShipmentEditor(
-    source: BodyState,
-    targets: List<BodyId>,
-    initialTarget: BodyId,
-    initialManifest: Map<ResourceType, Double>,
-    capacity: Double,
-    mode: NumberFormatMode,
-    hasExisting: Boolean,
-    onApply: (BodyId, Map<ResourceType, Double>) -> Unit
-) {
-    val tokens = LocalOrbitColors.current
-    var target by remember(source.id, initialTarget) { mutableStateOf(initialTarget) }
-    var draft by remember(source.id, initialTarget, initialManifest) { mutableStateOf(initialManifest) }
-    val selectedTotal = draft.values.sum()
-    val resources = source.silo.known
-
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (targets.size > 1) {
-            Text(
-                text = stringResource(R.string.shipment_destination),
                 style = MaterialTheme.typography.labelMedium,
-                color = tokens.onSurfaceMuted
+                color = tokens.primaryAccent
             )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (world in targets) {
-                    FilterChip(
-                        selected = world == target,
-                        onClick = { target = world },
-                        label = { Text(stringResource(worldNameRes(world))) }
-                    )
-                }
-            }
         }
-        EditorCapacityHeader(
-            selectedTotal = selectedTotal,
-            capacity = capacity,
-            mode = mode,
-            onEvenSplit = {
-                val active = draft.keys.ifEmpty { resources.toSet() }
-                val each = if (active.isEmpty()) 0.0 else capacity / active.size
-                draft = active.associateWith { each }
-            },
-            onClear = { draft = emptyMap() }
-        )
-        for (resource in resources) {
+        for (resource in source.silo.known) {
+            val stock = source.stock(resource)
             val current = draft[resource] ?: 0.0
-            val others = selectedTotal - current
-            val maxForThis = (capacity - others).coerceAtLeast(0.0)
-            ResourceDraftRow(
+            val sliderMax = maxOf(capacity * FIVE_SHIPS, stock, 1.0)
+            ResourceRequestRow(
                 resource = resource,
-                stock = source.stock(resource),
+                stock = stock,
                 selected = current,
-                maxAllowed = maxForThis,
                 capacity = capacity,
+                sliderMax = sliderMax,
                 mode = mode,
-                onChange = { next ->
-                    draft = if (next <= EPS) draft - resource else draft + (resource to min(next, maxForThis))
-                }
+                onChange = { next -> draft = if (next <= EPS) draft - resource else draft + (resource to next) }
             )
         }
         Button(
-            onClick = { onApply(target, draft) },
-            enabled = selectedTotal >= Shipping.SMALLEST_LOAD,
+            onClick = { onStart(draft) },
+            enabled = total >= Shipping.SMALLEST_LOAD,
             modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag(OrbitTestTags.SHIPMENT_SAVE_BTN)
         ) {
-            Text(
-                text = stringResource(if (hasExisting) R.string.shipment_update else R.string.shipment_save),
-                style = MaterialTheme.typography.labelLarge
-            )
+            Text(stringResource(R.string.request_start_mission), style = MaterialTheme.typography.labelLarge)
         }
     }
 }
 
 @Composable
-private fun ResourceDraftRow(
+private fun ResourceRequestRow(
     resource: ResourceType,
     stock: Double,
     selected: Double,
-    maxAllowed: Double,
     capacity: Double,
+    sliderMax: Double,
     mode: NumberFormatMode,
     onChange: (Double) -> Unit
 ) {
     val tokens = LocalOrbitColors.current
-    val cap = capacity.coerceAtLeast(1.0)
     Column(
         modifier =
             Modifier
@@ -528,15 +453,18 @@ private fun ResourceDraftRow(
             )
         }
         Slider(
-            value = selected.toFloat().coerceIn(0f, cap.toFloat()),
-            onValueChange = { onChange(min(it.toDouble(), maxAllowed)) },
-            valueRange = 0f..cap.toFloat(),
+            value = selected.toFloat().coerceIn(0f, sliderMax.toFloat()),
+            onValueChange = { onChange(it.toDouble()) },
+            valueRange = 0f..sliderMax.toFloat(),
             modifier = Modifier.fillMaxWidth()
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            QuickFillButton(R.string.shipment_quarter) { onChange(min(capacity * QUARTER, maxAllowed)) }
-            QuickFillButton(R.string.shipment_half) { onChange(min(capacity * HALF, maxAllowed)) }
-            QuickFillButton(R.string.shipment_max) { onChange(maxAllowed) }
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            QuickFillButton(R.string.request_one_ship) { onChange(capacity) }
+            QuickFillButton(R.string.request_two_ships) { onChange(capacity * TWO_SHIPS) }
+            QuickFillButton(R.string.request_five_ships) { onChange(capacity * FIVE_SHIPS) }
+            if (stock >= Shipping.SMALLEST_LOAD) {
+                QuickFillButton(R.string.request_in_stock) { onChange(floor(stock)) }
+            }
         }
     }
 }
@@ -548,39 +476,5 @@ private fun QuickFillButton(
 ) {
     TextButton(onClick = onClick, modifier = Modifier.heightIn(min = 32.dp)) {
         Text(stringResource(label), style = MaterialTheme.typography.labelSmall)
-    }
-}
-
-@Composable
-private fun EditorCapacityHeader(
-    selectedTotal: Double,
-    capacity: Double,
-    mode: NumberFormatMode,
-    onEvenSplit: () -> Unit,
-    onClear: () -> Unit
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text =
-                stringResource(
-                    R.string.shipment_selected_cap,
-                    NumberFormatter.format(selectedTotal, mode),
-                    NumberFormatter.format(capacity, mode)
-                ),
-            style = MaterialTheme.typography.labelLarge,
-            color = LocalOrbitColors.current.onSurface
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            TextButton(onClick = onEvenSplit) {
-                Text(stringResource(R.string.shipment_even_split), style = MaterialTheme.typography.labelSmall)
-            }
-            TextButton(onClick = onClear) {
-                Text(stringResource(R.string.shipment_clear), style = MaterialTheme.typography.labelSmall)
-            }
-        }
     }
 }

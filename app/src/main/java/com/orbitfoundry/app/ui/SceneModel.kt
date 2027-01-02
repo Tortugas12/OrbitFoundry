@@ -296,47 +296,62 @@ private fun dustIn(
     return (minOf(left, Weather.STORM_SEC - left) / GATHERING_SEC).coerceIn(0.0, 1.0).toFloat()
 }
 
-/** Docked ships loading on pads, ships that have just left this world, and ships about to land. */
+/** Parked/loading ships on Launch Pads, ships taking off, arriving outbound ships, and returning ships landing home. */
 internal fun shipsNear(
     body: BodyState,
     state: GameState
 ): List<ShipView> {
     val pads = body.pads.filter { it.activeType == ModuleType.LAUNCH_PAD }.map { it.index }
+    val awayPads = state.shuttles.filter { it.source == body.id }.mapNotNull { it.padIndex }.toSet()
     val flying =
         state.shuttles.mapIndexedNotNull { nth, shuttle ->
-            val isLeaving = shuttle.source == body.id
+            val isLeaving = !shuttle.isReturning && shuttle.source == body.id
+            val isReturningHome = shuttle.isReturning && shuttle.source == body.id
+            val isArrivingDest = !shuttle.isReturning && shuttle.target == body.id
+            if (!isLeaving && !isReturningHome && !isArrivingDest) return@mapIndexedNotNull null
             val sec = if (isLeaving) shuttle.totalSec - shuttle.remainingSec else shuttle.remainingSec
-            if ((!isLeaving && shuttle.target != body.id) || sec > CargoFlight.SHOWN_SEC) return@mapIndexedNotNull null
+            if (sec > CargoFlight.SHOWN_SEC) return@mapIndexedNotNull null
             val number = shuttle.id.substringAfterLast('_').toIntOrNull() ?: nth
             val pad =
-                shuttle.padIndex?.takeIf { isLeaving && it in pads }
-                    ?: pads.getOrNull(number % pads.size.coerceAtLeast(1))
-            ShipView(shuttle.id, shuttle.primaryResource, shuttle.source, isLeaving, pad, sec.toFloat())
+                when {
+                    (isLeaving || isReturningHome) && shuttle.padIndex != null && shuttle.padIndex in pads ->
+                        shuttle.padIndex
+                    isArrivingDest -> pads.firstOrNull { it in awayPads } ?: pads.getOrNull(number % pads.size.coerceAtLeast(1))
+                    else -> null
+                }
+            val cargo = if (shuttle.isReturning) null else shuttle.primaryResource
+            ShipView(shuttle.id, cargo, shuttle.source, isLeaving, pad, sec.toFloat())
         }
-    val busyPads = flying.filter { it.isLeaving }.mapNotNull { it.pad }.toSet()
-    return dockedShips(body, state, pads, busyPads) + flying
+    return dockedShips(body, state, pads, awayPads) + flying
 }
 
 private fun dockedShips(
     body: BodyState,
     state: GameState,
     pads: List<Int>,
-    busyPads: Set<Int>
+    awayPads: Set<Int>
 ): List<ShipView> =
-    state.shipping.shipments.mapNotNull { shipment ->
-        val valid = shipment.bodyId == body.id && shipment.padIndex in pads && shipment.padIndex !in busyPads
-        if (!valid || shipment.manifest.isEmpty()) return@mapNotNull null
-        val pad = body.pads[shipment.padIndex]
-        val fuelNeeded = com.orbitfoundry.sim.Shipping.fuelFor(body, pad)
-        val totalTarget = (shipment.targetTotal + fuelNeeded).coerceAtLeast(1.0)
-        val progress = ((shipment.loadedTotal + shipment.fuelLoaded) / totalTarget).toFloat().coerceIn(0f, 1f)
-        val primary = shipment.manifest.maxByOrNull { it.value }?.key ?: ResourceType.ALLOYS
+    pads.filter { it !in awayPads }.map { padIndex ->
+        val shipment = com.orbitfoundry.sim.Shipping.shipmentAt(state, body.id, padIndex)
+        val pad = body.pads[padIndex]
+        val progress =
+            if (shipment != null && !shipment.isCancelling && shipment.manifest.isNotEmpty()) {
+                val fuelNeeded = com.orbitfoundry.sim.Shipping.fuelFor(body, pad)
+                val totalTarget = (shipment.tripTargetTotal + fuelNeeded).coerceAtLeast(1.0)
+                ((shipment.loadedTotal + shipment.fuelLoaded) / totalTarget).toFloat().coerceIn(0f, 1f)
+            } else {
+                null
+            }
+        val primary =
+            shipment?.takeIf { !it.isCancelling }?.let { s ->
+                (s.tripTarget.ifEmpty { s.manifest }).maxByOrNull { it.value }?.key
+            }
         ShipView(
-            id = "docked_${body.id.name}_${shipment.padIndex}",
+            id = "docked_${body.id.name}_$padIndex",
             cargo = primary,
             from = body.id,
             isLeaving = false,
-            pad = shipment.padIndex,
+            pad = padIndex,
             sec = 0f,
             isDocked = true,
             loadProgress = progress

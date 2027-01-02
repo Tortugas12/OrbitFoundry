@@ -213,11 +213,11 @@ private fun DrawScope.drawFactory(
         drawGround(layout, view, motion, tools)
         drawBelts(tools, isInFront = false)
     }
-    drawPads(behind, layout, view, motion, tools)
+    drawPadsAndSorters(behind, isInFront = false, layout, view, motion, tools)
     drawSilo(layout, view, motion, tools)
     inLight(layout, view.light) { drawBelts(tools, isInFront = true) }
     drawSiloGates(layout, view, motion, tools)
-    drawPads(layout.plots - behind.toSet(), layout, view, motion, tools)
+    drawPadsAndSorters(layout.plots - behind.toSet(), isInFront = true, layout, view, motion, tools)
 }
 
 private fun DrawScope.drawGround(
@@ -259,16 +259,29 @@ private fun DrawScope.drawMarks(
     drawVersionBadge(foot, area.width * SILO_BADGE, view.silo, seconds, tools.tokens)
 }
 
-private fun DrawScope.drawPads(
+/** Draws buildings and belt sorters from back to front by Y so upper buildings never cover sorters below them. */
+private fun DrawScope.drawPadsAndSorters(
     plots: List<DistrictPlot>,
+    isInFront: Boolean,
     layout: SceneLayout,
     view: SceneView,
     motion: SceneMotion,
     tools: SceneTools
 ) {
-    for (plot in plots) {
-        if (view.districts.first { it.id == plot.id }.isOpen) {
-            for (pad in plot.padIndices) drawPad(pad, layout, view, motion, tools)
+    val padItems =
+        plots
+            .filter { plot -> view.districts.first { it.id == plot.id }.isOpen }
+            .flatMap { it.padIndices }
+            .map { pad -> layout.padCenters[pad].y to pad }
+    val sorterItems =
+        tools.plan.lines
+            .filter { it.isInFront == isInFront }
+            .flatMap { it.sorters }
+            .map { sorter -> sorter.center.y to sorter }
+    for ((_, item) in (padItems + sorterItems).sortedBy { it.first }) {
+        when (item) {
+            is Int -> drawPad(item, layout, view, motion, tools)
+            is BeltSorter -> inLight(layout, view.light) { drawBeltSorter(tools, isInFront, item) }
         }
     }
 }

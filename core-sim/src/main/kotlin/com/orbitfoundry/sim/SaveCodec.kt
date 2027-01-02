@@ -52,7 +52,9 @@ object SaveCodec {
     private fun findStructuralProblem(state: GameState): String? {
         val cargo =
             state.shuttles.flatMap { it.effectiveCargo.values } +
-                state.shipping.shipments.flatMap { it.manifest.values + it.loaded.values + it.fuelLoaded }
+                state.shipping.shipments.flatMap {
+                    it.manifest.values + it.delivered.values + it.tripTarget.values + it.loaded.values + it.fuelLoaded
+                }
         val parked = state.parkedUniverses.values.firstNotNullOfOrNull { findBodiesProblem(it.bodies) }
         return findBodiesProblem(state.bodies) ?: parked ?: when {
             !cargo.all { isValidAmount(it) } -> "cargo amount out of range"

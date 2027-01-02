@@ -71,8 +71,12 @@ object OrbitTestTags {
 
     const val ROCK_NOTE = "rock_note"
     const val PLANET_POPUP = "planet_popup"
+    const val PLANET_VIEW_BTN = "planet_view_btn"
     const val PLANET_TRAVEL_BTN = "planet_travel_btn"
     const val PLANET_SEND_BTN = "planet_send_btn"
+    const val MISSIONS_BTN = "missions_btn"
+    const val MISSIONS_DIALOG = "missions_dialog"
+    const val MISSION_CANCEL_BTN = "mission_cancel_btn"
     const val SHIPMENT_DIALOG = "shipment_dialog"
     const val SHIPMENT_SAVE_BTN = "shipment_save_btn"
     const val SHIPMENT_PAUSE_BTN = "shipment_pause_btn"

@@ -64,6 +64,7 @@ internal fun PadPanel(
     suggested: ModuleType?,
     onAction: (SimInputEvent) -> Unit,
     onMove: () -> Unit,
+    onOpenMissions: () -> Unit,
     exits: MenuExits
 ) {
     val type = pad.activeType
@@ -121,7 +122,9 @@ internal fun PadPanel(
                 ) {
                     BuildingNow(state, pad, report, next)
                     if (inShade) SunlightNote()
-                    if (type == ModuleType.LAUNCH_PAD) LaunchPadShipmentSection(state, body, pad, onAction)
+                    if (type == ModuleType.LAUNCH_PAD) {
+                        LaunchPadStatusSection(state, body, pad, onAction, onOpenMissions)
+                    }
                     UpgradeSection(state, body, pad, effect, onAction)
                 }
                 if (type == ModuleType.SOLAR_ARRAY) FusionSection(state, body, pad, onAction)

@@ -464,6 +464,7 @@ private fun SelectionPanel(
                 suggested = topic?.let { PillLogic.suggestedBuild(it) },
                 onAction = viewModel::dispatch,
                 onMove = { viewModel.navigation.startMove(pad.index) },
+                onOpenMissions = { viewModel.navigation.selectTab(GameTab.SOLAR_SYSTEM, fromPad = pad.index) },
                 exits = exits
             )
         } else if (district != null) {

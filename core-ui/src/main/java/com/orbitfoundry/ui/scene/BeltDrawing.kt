@@ -43,7 +43,16 @@ internal fun DrawScope.drawBelts(
         }
     }
     drawGoods(tools.traffic, lines.map { it.number }, art, radius)
-    for (sorter in lines.flatMap { it.sorters }) drawSorter(tools, art, lines, sorter)
+}
+
+internal fun DrawScope.drawBeltSorter(
+    tools: SceneTools,
+    isInFront: Boolean,
+    sorter: BeltSorter
+) {
+    val art = tools.art ?: return
+    val lines = tools.plan.lines.filter { it.isInFront == isInFront }
+    drawSorter(tools, art, lines, sorter)
 }
 
 /** A belt always has two lanes. Everything keeps to the right of its own direction. */

@@ -75,18 +75,11 @@ internal fun TopHudBar(
     val tokens = LocalOrbitColors.current
     Column(modifier = modifier.fillMaxWidth().testTag(OrbitTestTags.TOP_HUD).background(tokens.surface)) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 8.dp, top = if (isNarrow) 4.dp else 0.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 8.dp, top = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (isNarrow) {
-                PowerMeter(state, bodyId, isNarrow, Modifier.weight(1f))
-            } else {
-                ChipRow(modifier = Modifier.weight(1f)) {
-                    PowerMeter(state, bodyId, isNarrow)
-                    StockChips(state, bodyId, stage, onOpenSilo)
-                }
-            }
+            PowerMeter(state, bodyId, isNarrow, Modifier.weight(1f))
             if (!isNarrow) tabs()
             OverdriveButton(state.overdrive, onTriggerOverdrive)
             IconButton(onClick = onOpenSettings, modifier = Modifier.testTag(OrbitTestTags.SETTINGS_BTN)) {
@@ -97,10 +90,8 @@ internal fun TopHudBar(
                 )
             }
         }
-        if (isNarrow) {
-            ChipRow(modifier = Modifier.fillMaxWidth().padding(start = 8.dp, bottom = 6.dp)) {
-                StockChips(state, bodyId, stage, onOpenSilo)
-            }
+        ChipRow(modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 6.dp)) {
+            StockChips(state, bodyId, stage, onOpenSilo)
         }
     }
 }

@@ -71,15 +71,16 @@ internal val landingProjects: Map<BodyId, ProjectId> =
         BodyId.EUROPA to ProjectId.EUROPA_LANDING
     )
 
-/** Modal popup showing a planet's full production stats, landing project, Travel, and Send resources actions. */
+/** Modal popup showing a planet's full production stats, landing project, View/Travel, and Request resources. */
 @Composable
 internal fun PlanetPopup(
     world: BodyId?,
     here: BodyId,
     state: GameState,
     onAction: (com.orbitfoundry.sim.SimInputEvent) -> Unit,
+    onViewHere: () -> Unit,
     onTravel: (BodyId) -> Unit,
-    onSendResources: (BodyId) -> Unit,
+    onRequestResources: (BodyId) -> Unit,
     onClose: () -> Unit
 ) {
     val tokens = LocalOrbitColors.current
@@ -126,8 +127,9 @@ internal fun PlanetPopup(
                         body,
                         here,
                         state,
+                        onViewHere,
                         onTravel,
-                        onSendResources,
+                        onRequestResources,
                         Modifier.weight(1f, fill = false)
                     )
                 } else {
@@ -202,8 +204,9 @@ private fun UnlockedPlanetContent(
     body: BodyState,
     here: BodyId,
     state: GameState,
+    onViewHere: () -> Unit,
     onTravel: (BodyId) -> Unit,
-    onSendResources: (BodyId) -> Unit,
+    onRequestResources: (BodyId) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalOrbitColors.current
@@ -211,7 +214,7 @@ private fun UnlockedPlanetContent(
     val budget = remember(state, body.id) { ThrottleCalculator.computeBodyBudget(body, state) }
     val rates = remember(state, body.id) { BodyProductionStep.observedRatesPerSec(body, state) }
     val activePads = state.shipping.shipments.count { it.bodyId == body.id && !it.isPaused && it.manifest.isNotEmpty() }
-    val incoming = state.shuttles.count { it.target == body.id }
+    val incoming = state.shuttles.count { !it.isReturning && it.target == body.id }
     val hasOtherWorlds = state.bodies.values.count { it.unlocked } > 1
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -234,7 +237,14 @@ private fun UnlockedPlanetContent(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            if (body.id != here) {
+            if (body.id == here) {
+                Button(
+                    onClick = onViewHere,
+                    modifier = Modifier.weight(1f).heightIn(min = 44.dp).testTag(OrbitTestTags.PLANET_VIEW_BTN)
+                ) {
+                    Text(stringResource(R.string.planet_view_here), style = MaterialTheme.typography.labelLarge)
+                }
+            } else {
                 Button(
                     onClick = { onTravel(body.id) },
                     modifier = Modifier.weight(1f).heightIn(min = 44.dp).testTag(OrbitTestTags.PLANET_TRAVEL_BTN)
@@ -244,7 +254,7 @@ private fun UnlockedPlanetContent(
             }
             if (hasOtherWorlds) {
                 OutlinedButton(
-                    onClick = { onSendResources(body.id) },
+                    onClick = { onRequestResources(body.id) },
                     modifier = Modifier.weight(1f).heightIn(min = 44.dp).testTag(OrbitTestTags.PLANET_SEND_BTN)
                 ) {
                     Text(stringResource(R.string.planet_send_resources), style = MaterialTheme.typography.labelLarge)

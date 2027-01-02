@@ -147,7 +147,8 @@ internal fun SolarMap(
     val clock = rememberSceneClock(emptyList()) { sky.advance(it, gameSec) }
     val art by rememberJourneyArt()
     var pick by remember { mutableStateOf<SkyPick?>(null) }
-    var sendTarget by remember { mutableStateOf<BodyId?>(null) }
+    var requestTarget by remember { mutableStateOf<BodyId?>(null) }
+    var showMissions by remember { mutableStateOf(false) }
     val ships = remember(state.shuttles) { state.shuttles.map { shipOnMap(it, state.simTimeSec) } }
     val news =
         SkyNews(
@@ -190,23 +191,63 @@ internal fun SolarMap(
         }
         SolarTargets(sky, state, here, news.known, ships, sphere) { pick = it }
         MapTitle(onBack, Modifier.align(Alignment.TopStart))
+        MissionsButton(
+            count = state.shipping.shipments.size,
+            onClick = { showMissions = true },
+            modifier = Modifier.align(Alignment.TopEnd).padding(10.dp)
+        )
         ZoomButtons(sky, Modifier.align(Alignment.BottomEnd).padding(10.dp))
         SolarOverlays(
             pick = pick,
-            sendTarget = sendTarget,
+            requestTarget = requestTarget,
+            showMissions = showMissions,
             here = here,
             state = state,
             onAction = onAction,
+            onViewHere = {
+                pick = null
+                onBack()
+            },
             onTravel = { destination ->
                 pick = null
                 onTravel(destination)
             },
-            onSendResources = { destination ->
+            onRequestResources = { destination ->
                 pick = null
-                sendTarget = destination
+                requestTarget = destination
             },
             onClosePick = { pick = null },
-            onCloseSend = { sendTarget = null }
+            onCloseRequest = { requestTarget = null },
+            onCloseMissions = { showMissions = false }
+        )
+    }
+}
+
+@Composable
+private fun MissionsButton(
+    count: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalOrbitColors.current
+    val shape = RoundedCornerShape(12.dp)
+    val label =
+        if (count > 0) stringResource(R.string.missions_btn_count, count) else stringResource(R.string.missions_btn)
+    Box(
+        modifier =
+            modifier
+                .clip(shape)
+                .background(tokens.surfaceElevated)
+                .border(1.dp, tokens.ringLine, shape)
+                .clickable(role = Role.Button, onClick = onClick)
+                .padding(horizontal = 14.dp, vertical = 10.dp)
+                .testTag(OrbitTestTags.MISSIONS_BTN),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (count > 0) tokens.primaryAccent else tokens.onSurface
         )
     }
 }
@@ -242,14 +283,17 @@ private fun SolarTargets(
 @Composable
 private fun BoxScope.SolarOverlays(
     pick: SkyPick?,
-    sendTarget: BodyId?,
+    requestTarget: BodyId?,
+    showMissions: Boolean,
     here: BodyId,
     state: GameState,
     onAction: (com.orbitfoundry.sim.SimInputEvent) -> Unit,
+    onViewHere: () -> Unit,
     onTravel: (BodyId) -> Unit,
-    onSendResources: (BodyId) -> Unit,
+    onRequestResources: (BodyId) -> Unit,
     onClosePick: () -> Unit,
-    onCloseSend: () -> Unit
+    onCloseRequest: () -> Unit,
+    onCloseMissions: () -> Unit
 ) {
     when (pick) {
         is SkyPick.World ->
@@ -258,20 +302,23 @@ private fun BoxScope.SolarOverlays(
                 here = here,
                 state = state,
                 onAction = onAction,
+                onViewHere = onViewHere,
                 onTravel = onTravel,
-                onSendResources = onSendResources,
+                onRequestResources = onRequestResources,
                 onClose = onClosePick
             )
         else -> PickCard(pick, state, onClosePick)
     }
-    sendTarget?.let { target ->
-        ShipmentDialog(
+    requestTarget?.let { target ->
+        RequestResourcesDialog(
             targetWorld = target,
-            here = here,
             state = state,
             onAction = onAction,
-            onClose = onCloseSend
+            onClose = onCloseRequest
         )
+    }
+    if (showMissions) {
+        MissionsDialog(state = state, onAction = onAction, onClose = onCloseMissions)
     }
 }
 
@@ -284,7 +331,9 @@ private fun shipOnMap(
     nowSec: Double
 ): ShipOnMap {
     val arrival = nowSec + shuttle.remainingSec
-    val flight = SkyFlight(shuttle.source, shuttle.target, arrival - shuttle.totalSec, arrival)
+    val from = if (shuttle.isReturning) shuttle.target else shuttle.source
+    val to = if (shuttle.isReturning) shuttle.source else shuttle.target
+    val flight = SkyFlight(from, to, arrival - shuttle.totalSec, arrival)
     return ShipOnMap(shuttle.id, flight, resourceColor(shuttle.primaryResource))
 }
 
@@ -481,6 +530,25 @@ private fun ShipFacts(
 ) {
     val tokens = LocalOrbitColors.current
     val mode = state.settings.numberFormatMode
+    if (ship.isReturning) {
+        Column(modifier = modifier) {
+            Text(
+                text = stringResource(R.string.sky_returning_to, stringResource(worldInTextRes(ship.source))),
+                style = MaterialTheme.typography.titleMedium,
+                color = tokens.onSurface
+            )
+            Text(
+                text =
+                    stringResource(
+                        R.string.sky_returning_in,
+                        NumberFormatter.formatDuration(ship.remainingSec.toLong())
+                    ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = tokens.onSurfaceMuted
+            )
+        }
+        return
+    }
     val cargo = ship.effectiveCargo
     val headline =
         if (cargo.size <= 1) {

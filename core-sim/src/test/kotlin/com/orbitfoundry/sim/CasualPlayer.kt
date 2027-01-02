@@ -125,6 +125,7 @@ class CasualPlayer(
         cap: Double,
         claimed: MutableSet<Pair<BodyId, ResourceType>>
     ) {
+        if (MissionPlanner.activeShuttleFor(state, body.id, pad.index) != null) return
         val existing = Shipping.shipmentAt(state, body.id, pad.index)
         val desired = pickShipment(body, others, ownSaved, cap, claimed)
         if (desired == null) {

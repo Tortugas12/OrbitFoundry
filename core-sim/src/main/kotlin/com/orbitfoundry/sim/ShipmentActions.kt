@@ -2,7 +2,7 @@ package com.orbitfoundry.sim
 
 import kotlin.math.min
 
-/** Player actions and building-lifecycle hooks for Launch Pad shipments. */
+/** Player actions and building-lifecycle hooks for Launch Pad supply missions. */
 object ShipmentActions {
     private const val EPS = 1e-6
 
@@ -20,11 +20,12 @@ object ShipmentActions {
             return state
         }
         val validPad = checkNotNull(pad)
-        val capacity = Shipping.cargoOf(source, validPad)
-        val cleaned = normalizeManifest(event.manifest, capacity)
+        val cleaned = event.manifest.filterValues { it > EPS }
         if (cleaned.isEmpty()) return clear(state, event.bodyId, event.padIndex)
+        val capacity = Shipping.cargoOf(source, validPad)
+        val firstTrip = MissionPlanner.nextTripTarget(cleaned, emptyMap(), capacity)
         val previous = Shipping.shipmentAt(state, event.bodyId, event.padIndex)
-        val (keptLoaded, keptFuel, refunded) = reconcileLoaded(previous, event.target, cleaned)
+        val (keptLoaded, keptFuel, refunded) = reconcileLoaded(previous, event.target, firstTrip)
         val updatedBody =
             if (refunded.isEmpty()) {
                 source
@@ -37,15 +38,22 @@ object ShipmentActions {
                 padIndex = event.padIndex,
                 target = event.target,
                 manifest = cleaned,
+                delivered = emptyMap(),
+                tripTarget = firstTrip,
                 loaded = keptLoaded,
                 fuelLoaded = keptFuel,
-                isPaused = false
+                isPaused = false,
+                isCancelling = false
             )
         return state
             .withBody(updatedBody)
             .copy(shipping = replaceShipment(state.shipping, shipment))
     }
 
+    /**
+     * Cancels a mission: refunds any cargo & fuel currently loaded on the pad back to the silo.
+     * If its ship is already in flight, marks the mission as cancelling so the ship finishes delivery & returns home.
+     */
     fun clear(
         state: GameState,
         bodyId: BodyId,
@@ -60,9 +68,17 @@ object ShipmentActions {
             } else {
                 source.copy(stockpiles = ActionProcessor.addMaps(source.stockpiles, refunded))
             }
-        return state
-            .withBody(updatedBody)
-            .copy(shipping = removeShipment(state.shipping, bodyId, padIndex))
+        val inFlight = MissionPlanner.activeShuttleFor(state, bodyId, padIndex)
+        val updatedShipping =
+            if (inFlight != null) {
+                replaceShipment(
+                    state.shipping,
+                    previous.copy(loaded = emptyMap(), fuelLoaded = 0.0, isCancelling = true)
+                )
+            } else {
+                removeShipment(state.shipping, bodyId, padIndex)
+            }
+        return state.withBody(updatedBody).copy(shipping = updatedShipping)
     }
 
     fun pause(
@@ -75,7 +91,7 @@ object ShipmentActions {
         return state.copy(shipping = replaceShipment(state.shipping, previous.copy(isPaused = isPaused)))
     }
 
-    /** Launches the docked ship early if it has any cargo aboard and enough fuel (topping up from stock if needed). */
+    /** Launches the docked ship early if it has any cargo aboard and enough fuel. */
     fun launchNow(
         state: GameState,
         bodyId: BodyId,
@@ -85,7 +101,8 @@ object ShipmentActions {
         val source = state.body(bodyId)
         val pad = source.pads.getOrNull(padIndex)
         val shipment = Shipping.shipmentAt(state, bodyId, padIndex)
-        if (pad == null || pad.activeType != ModuleType.LAUNCH_PAD || shipment == null) {
+        val shipAway = MissionPlanner.activeShuttleFor(state, bodyId, padIndex) != null
+        if (pad == null || pad.activeType != ModuleType.LAUNCH_PAD || shipment == null || shipAway) {
             events.add(SimEmittedEvent.ActionRejected(RejectionReason.INVALID_PAD))
             return state
         }
@@ -106,15 +123,15 @@ object ShipmentActions {
             } else {
                 source
             }
-        val cargo = shipment.loaded.filterValues { it > EPS }
+        val flightSec = MissionPlanner.flightTimeSec(bodyId, shipment.target, pad)
         val shuttle =
             ShuttleInFlight(
                 id = "shuttle_${state.nextShuttleSeq}",
                 source = bodyId,
                 target = shipment.target,
-                cargo = cargo,
-                totalSec = Shipping.FLIGHT_SEC,
-                remainingSec = Shipping.FLIGHT_SEC,
+                cargo = shipment.loaded.filterValues { it > EPS },
+                totalSec = flightSec,
+                remainingSec = flightSec,
                 padIndex = padIndex
             )
         events.add(SimEmittedEvent.ShuttleLaunched(shuttle))
@@ -133,16 +150,43 @@ object ShipmentActions {
         state: GameState,
         bodyId: BodyId,
         padIndex: Int
-    ): GameState = clear(state, bodyId, padIndex)
+    ): GameState {
+        val previous = Shipping.shipmentAt(state, bodyId, padIndex)
+        val source = state.body(bodyId)
+        val updatedBody =
+            if (previous == null) {
+                source
+            } else {
+                val refunded = refundOf(previous)
+                if (refunded.isEmpty()) {
+                    source
+                } else {
+                    source.copy(
+                        stockpiles = ActionProcessor.addMaps(source.stockpiles, refunded)
+                    )
+                }
+            }
+        val shuttles =
+            state.shuttles.mapNotNull { shuttle ->
+                when {
+                    shuttle.source == bodyId && shuttle.padIndex == padIndex && shuttle.isReturning -> null
+                    shuttle.source == bodyId && shuttle.padIndex == padIndex -> shuttle.copy(padIndex = null)
+                    else -> shuttle
+                }
+            }
+        return state
+            .withBody(updatedBody)
+            .copy(shipping = removeShipment(state.shipping, bodyId, padIndex), shuttles = shuttles)
+    }
 
-    /** Swaps shipment ownership when a Launch Pad is moved to another pad. */
+    /** Swaps mission & in-flight ship ownership when a Launch Pad is moved to another pad. */
     fun onPadMoved(
         state: GameState,
         bodyId: BodyId,
         fromPad: Int,
         toPad: Int
     ): GameState {
-        val updated =
+        val updatedShipments =
             state.shipping.shipments.map { shipment ->
                 when {
                     shipment.bodyId != bodyId -> shipment
@@ -151,7 +195,19 @@ object ShipmentActions {
                     else -> shipment
                 }
             }
-        return state.copy(shipping = state.shipping.copy(shipments = updated))
+        val updatedShuttles =
+            state.shuttles.map { shuttle ->
+                when {
+                    shuttle.source != bodyId -> shuttle
+                    shuttle.padIndex == fromPad -> shuttle.copy(padIndex = toPad)
+                    shuttle.padIndex == toPad -> shuttle.copy(padIndex = fromPad)
+                    else -> shuttle
+                }
+            }
+        return state.copy(
+            shipping = state.shipping.copy(shipments = updatedShipments),
+            shuttles = updatedShuttles
+        )
     }
 
     private fun validationError(
@@ -168,28 +224,17 @@ object ShipmentActions {
             else -> null
         }
 
-    private fun normalizeManifest(
-        manifest: Map<ResourceType, Double>,
-        capacity: Double
-    ): Map<ResourceType, Double> {
-        val positive = manifest.filterValues { it > EPS }
-        val total = positive.values.sum()
-        if (total <= EPS || capacity <= EPS) return emptyMap()
-        val scale = if (total > capacity) capacity / total else 1.0
-        return positive.mapValues { (_, amount) -> amount * scale }
-    }
-
     private fun reconcileLoaded(
         previous: PadShipment?,
         newTarget: BodyId,
-        newManifest: Map<ResourceType, Double>
+        newTripTarget: Map<ResourceType, Double>
     ): Triple<Map<ResourceType, Double>, Double, Map<ResourceType, Double>> {
         if (previous == null) return Triple(emptyMap(), 0.0, emptyMap())
         val kept = mutableMapOf<ResourceType, Double>()
         val refunded = mutableMapOf<ResourceType, Double>()
         for ((resource, amount) in previous.loaded) {
             if (amount <= EPS) continue
-            val targetAmount = if (previous.target == newTarget) newManifest[resource] ?: 0.0 else 0.0
+            val targetAmount = if (previous.target == newTarget) newTripTarget[resource] ?: 0.0 else 0.0
             val keep = min(amount, targetAmount)
             val giveBack = amount - keep
             if (keep > EPS) kept[resource] = keep
@@ -219,7 +264,7 @@ object ShipmentActions {
         return shipping.copy(shipments = others + shipment)
     }
 
-    private fun removeShipment(
+    internal fun removeShipment(
         shipping: ShippingState,
         bodyId: BodyId,
         padIndex: Int
