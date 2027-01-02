@@ -27,10 +27,7 @@ import com.orbitfoundry.sim.ModuleType
 import com.orbitfoundry.sim.ResourceType
 import com.orbitfoundry.sim.StatusHealth
 import com.orbitfoundry.ui.canvas.SceneClock
-import com.orbitfoundry.ui.canvas.drawStatusShapeOnCanvas
 import com.orbitfoundry.ui.components.ThermometerReading
-import com.orbitfoundry.ui.components.colorForStatus
-import com.orbitfoundry.ui.components.drawThermalBar
 import com.orbitfoundry.ui.theme.OrbitColorTokens
 import kotlin.math.PI
 import kotlin.math.cos
@@ -195,7 +192,9 @@ fun DrawScope.drawSceneLife(
     if (!view.showsMarks) return
     // Last and in full light, so that they can always be read.
     drawMarks(layout, view, motion, tools)
-    for (plot in layout.plots) drawSign(plot, view.districts.first { it.id == plot.id }, tools.text, tokens)
+    for (plot in layout.plots) {
+        drawSign(plot, view.districts.first { it.id == plot.id }, layout.size.width, tools.text, tokens)
+    }
     if (view.dateText != null) drawDateSign(view.dateText, layout, tools.text, tokens)
 }
 
@@ -348,64 +347,6 @@ private fun DrawScope.drawDistrictFrame(
         }
     val width = if (selected || district.isPushed) 3f else 1.5f
     drawPath(plotOutline(plot), color, style = Stroke(width, pathEffect = dash))
-}
-
-/** The district's name and temperature. One that is too hot says so here once, instead of on each building. */
-private fun DrawScope.drawSign(
-    plot: DistrictPlot,
-    district: DistrictView,
-    text: SceneText,
-    tokens: OrbitColorTokens
-) {
-    val label = text.measure(district.name)
-    val degrees = district.temperature?.let { text.measure(it.text) }
-    val hasMark = !district.isOpen || district.status != StatusHealth.BALANCED
-    val markSpace = if (hasMark) 18f else 0f
-    val padding = 7f
-    val barWidth = 34f * text.scale
-    val gap = 6f
-    val gauge = if (degrees == null) 0f else barWidth + degrees.size.width + gap * 2f
-    val height = label.size.height + 4f
-    val board = Size(label.size.width + padding * 2f + markSpace + gauge, height)
-    val left = if (plot.signEndsHere) plot.sign.x - board.width else plot.sign.x
-    val origin = Offset(left, plot.sign.y - height / 2f)
-    val alert = district.isOpen && hasMark
-    val rim = if (alert) colorForStatus(district.status, tokens) else tokens.border
-    val corner = CornerRadius(height / 2f)
-    val boardAlpha = 0.92f
-    drawRoundRect(tokens.surface.copy(alpha = boardAlpha), origin, board, corner)
-    drawRoundRect(rim, origin, board, corner, Stroke(if (alert) 2f else 1f))
-    val mark = Offset(origin.x + padding + 6f, origin.y + height / 2f)
-    if (alert) {
-        drawStatusShapeOnCanvas(district.status, mark, radius = 5.5f, color = rim)
-    } else if (hasMark) {
-        drawPadlock(mark, tokens.onSurfaceMuted)
-    }
-    val color = if (district.isOpen) tokens.onSurface else tokens.onSurfaceMuted
-    val name = Offset(origin.x + padding + markSpace, origin.y + 2f)
-    drawText(label, color, name)
-    if (degrees != null) {
-        val start = name.x + label.size.width + gap
-        val inset = height * 0.32f
-        val bar = Rect(start, origin.y + inset, start + barWidth, origin.y + height - inset)
-        drawSignGauge(bar, district.temperature.reading, tokens)
-        drawText(degrees, color, Offset(bar.right + gap, name.y))
-    }
-}
-
-private fun DrawScope.drawSignGauge(
-    bar: Rect,
-    reading: ThermometerReading,
-    tokens: OrbitColorTokens
-) {
-    drawThermalBar(bar, reading.zone, tokens)
-    val x = bar.left + bar.width * reading.now
-    val over = 2.5f
-    val needle = 2.6f
-    val from = Offset(x, bar.top - over)
-    val to = Offset(x, bar.bottom + over)
-    drawLine(tokens.surface, from, to, needle * 2f, StrokeCap.Round)
-    drawLine(tokens.onSurface, from, to, needle, StrokeCap.Round)
 }
 
 private fun DrawScope.drawPad(

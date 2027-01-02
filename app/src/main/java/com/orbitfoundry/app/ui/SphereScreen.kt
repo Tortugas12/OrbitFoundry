@@ -91,12 +91,14 @@ internal fun SphereScreen(
     val isOver by remember(film) { derivedStateOf { film.isLast && time.value >= film.seconds } }
     val focus = remember { FocusRequester() }
     LaunchedEffect(film, isWaiting, isSkipped) {
-        if (isWaiting || time.value >= film.seconds) return@LaunchedEffect
-        if (isSkipped) {
-            time.snapTo(film.seconds)
-        } else {
-            val left = ((film.seconds - time.value) * MS_PER_SEC).toInt()
-            time.animateTo(film.seconds, tween(left, easing = LinearEasing))
+        if (isWaiting) return@LaunchedEffect
+        if (time.value < film.seconds) {
+            if (isSkipped) {
+                time.snapTo(film.seconds)
+            } else {
+                val left = ((film.seconds - time.value) * MS_PER_SEC).toInt().coerceAtLeast(1)
+                time.animateTo(film.seconds, tween(left, easing = LinearEasing))
+            }
         }
         if (!film.isLast) latestDone()
     }

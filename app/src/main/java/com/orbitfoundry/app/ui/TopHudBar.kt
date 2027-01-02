@@ -82,7 +82,7 @@ internal fun TopHudBar(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            PowerMeter(state, bodyId, isNarrow, if (isNarrow) Modifier.weight(1f) else Modifier)
+            PowerMeter(state, bodyId, if (isNarrow) Modifier.weight(1f) else Modifier)
             if (!isNarrow) {
                 androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                 tabs()
@@ -121,7 +121,6 @@ private fun ChipRow(
 private fun PowerMeter(
     state: GameState,
     bodyId: BodyId,
-    isNarrow: Boolean,
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalOrbitColors.current
@@ -146,15 +145,8 @@ private fun PowerMeter(
         Column(modifier = Modifier.width(IntrinsicSize.Max), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             val color = if (isLow) tokens.warningAmber else tokens.onSurface
             val style = MaterialTheme.typography.labelMedium
-            if (isNarrow) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(text = made, style = style, color = color, maxLines = 1)
-                    Text(text = needed, style = style, color = color, maxLines = 1)
-                }
-            } else {
-                Text(text = made, style = style, color = color)
-                Text(text = needed, style = style, color = color)
-            }
+            Text(text = made, style = style, color = color, maxLines = 1)
+            Text(text = needed, style = style, color = color, maxLines = 1)
             PowerBar(PowerReading.of(budget.powerFromAll, budget.powerDemand))
         }
     }

@@ -10,7 +10,6 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import com.orbitfoundry.sim.BodyId
-import com.orbitfoundry.sim.DeterministicRng
 import com.orbitfoundry.sim.ProjectId
 import com.orbitfoundry.ui.scene.JourneyArt
 import com.orbitfoundry.ui.scene.JourneyPicture
@@ -25,8 +24,6 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 
-private const val STARS = 130
-private const val STAR_SEED = 90_211L
 private const val LABEL_GAP = 4f
 private const val LINE = 1.2f
 private const val PATH_LINE = 2f
@@ -91,8 +88,8 @@ class SkyView(
     val shipSide: Float = (short * SHIP_SIZE * camera.growth).coerceIn(SMALLEST_SHIP, LARGEST_SHIP)
 
     /** The giant planet that Europa goes around. Nobody can land there. */
-    internal val giant: Offset = camera.toScreen(SkyMap.planet(BodyId.EUROPA, sec), sec)
-    internal val giantRadius: Float = short * GIANT_SIZE * camera.growth
+    val giant: Offset = camera.toScreen(SkyMap.planet(BodyId.EUROPA, sec), sec)
+    val giantRadius: Float = short * GIANT_SIZE * camera.growth
 
     fun center(world: BodyId): Offset = camera.toScreen(SkyMap.place(world, sec), sec)
 
@@ -139,23 +136,42 @@ fun DrawScope.drawSolarSystem(
     drawFarStars(view, tokens)
     for (world in BodyId.entries) drawOrbit(world, view, news, tokens)
     drawSunAndSphere(art, view, news, seconds)
-    if (news.sphere.isNotEmpty()) label(SkyName.Sphere, view.sun + Offset(0f, view.sphereReach + LABEL_GAP))
     for (ship in news.ships) drawWay(ship, view, isPicked = ship.id == news.pickedShip)
     // What is nearer to the viewer lies over what is behind it.
     val worlds = BodyId.entries.sortedBy { view.center(it).y }
     val (behind, inFront) = worlds.partition { view.center(it).y < view.giant.y }
-    for (world in behind) drawWorldOnMap(art, world, view, news, tokens, seconds, label)
-    if (BodyId.EUROPA in news.known) {
-        if (art != null) drawGiant(art, view.giant, view.giantRadius, view.sun, view.sec)
-        label(SkyName.Giant, view.giant + Offset(0f, view.giantRadius + LABEL_GAP))
+    for (world in behind) drawWorldOnMap(art, world, view, news, tokens, seconds)
+    if (BodyId.EUROPA in news.known && art != null) {
+        drawGiant(art, view.giant, view.giantRadius, view.sun, view.sec)
     }
-    for (world in inFront) drawWorldOnMap(art, world, view, news, tokens, seconds, label)
-    if (art == null) return
-    for (ship in news.ships) drawShip(art, ship, view, seconds)
+    for (world in inFront) drawWorldOnMap(art, world, view, news, tokens, seconds)
+    if (art != null) {
+        for (ship in news.ships) drawShip(art, ship, view, seconds)
+    }
+    drawAllLabels(view, news, label)
 }
 
 private const val LABEL_BELOW = 1.25f
 private const val HERE_RING = 1.35f
+
+private fun DrawScope.drawAllLabels(
+    view: SkyView,
+    news: SkyNews,
+    label: DrawScope.(SkyName, Offset) -> Unit
+) {
+    if (news.sphere.isNotEmpty()) label(SkyName.Sphere, view.sun + Offset(0f, view.sphereReach + LABEL_GAP))
+    if (BodyId.EUROPA in news.known) {
+        label(SkyName.Giant, view.giant + Offset(0f, view.giantRadius + LABEL_GAP))
+    }
+    for (world in BodyId.entries) {
+        val center = view.center(world)
+        if (world !in news.known) {
+            label(SkyName.Unknown, center + Offset(0f, view.radius(world, isKnown = false) + LABEL_GAP))
+        } else {
+            label(SkyName.World(world), center + Offset(0f, view.radius(world) * LABEL_BELOW + LABEL_GAP))
+        }
+    }
+}
 
 private fun DrawScope.drawWorldOnMap(
     art: JourneyArt?,
@@ -163,18 +179,14 @@ private fun DrawScope.drawWorldOnMap(
     view: SkyView,
     news: SkyNews,
     tokens: OrbitColorTokens,
-    seconds: Float,
-    label: DrawScope.(SkyName, Offset) -> Unit
+    seconds: Float
 ) {
     val center = view.center(world)
     if (world !in news.known) {
-        val radius = view.radius(world, isKnown = false)
-        drawCircle(tokens.ringLine, radius, center)
-        label(SkyName.Unknown, center + Offset(0f, radius + LABEL_GAP))
+        drawCircle(tokens.ringLine, view.radius(world, isKnown = false), center)
     } else if (art != null) {
         drawKnownWorld(art, world, view, news, tokens)
         if (world == BodyId.EARTH) drawSatellite(art, center, view.radius(world), seconds)
-        label(SkyName.World(world), center + Offset(0f, view.radius(world) * LABEL_BELOW + LABEL_GAP))
     }
 }
 
@@ -334,26 +346,4 @@ private fun DrawScope.drawSatellite(
     val width = earthRadius * 0.85f
     val shape = Size(width, width * picture.height / picture.width)
     rotate(turn * DEGREES, center) { drawPicture(picture, center, shape) }
-}
-
-/** The stars are so far away that they hardly move with the view. */
-private fun DrawScope.drawFarStars(
-    view: SkyView,
-    tokens: OrbitColorTokens
-) {
-    val window = view.camera.window
-    val middle = view.camera.middle(view.sec)
-    var rng = STAR_SEED
-    repeat(STARS) {
-        val (x, afterX) = DeterministicRng.nextDouble(rng)
-        val (y, afterY) = DeterministicRng.nextDouble(afterX)
-        val (light, next) = DeterministicRng.nextDouble(afterY)
-        rng = next
-        val alpha = 0.25f + 0.55f * light.toFloat()
-        val dot = 0.6f + 0.9f * light.toFloat()
-        val depth = 0.02f + 0.03f * light.toFloat()
-        val across = (x.toFloat() - middle.x * depth).mod(1f)
-        val down = (y.toFloat() - middle.y * depth).mod(1f)
-        drawCircle(tokens.starTint.copy(alpha = alpha), dot, Offset(across * window.width, down * window.height))
-    }
 }

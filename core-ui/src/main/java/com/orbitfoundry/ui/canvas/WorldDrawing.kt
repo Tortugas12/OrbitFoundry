@@ -157,3 +157,28 @@ private fun DrawScope.drawNight(
         )
     clipPath(Path().apply { addOval(Rect(center, radius)) }) { drawCircle(darkness, radius, center) }
 }
+
+private const val FAR_STARS = 130
+private const val FAR_STAR_SEED = 90_211L
+
+/** The stars are so far away that they hardly move with the view. */
+internal fun DrawScope.drawFarStars(
+    view: SkyView,
+    tokens: com.orbitfoundry.ui.theme.OrbitColorTokens
+) {
+    val window = view.camera.window
+    val middle = view.camera.middle(view.sec)
+    var rng = FAR_STAR_SEED
+    repeat(FAR_STARS) {
+        val (x, afterX) = com.orbitfoundry.sim.DeterministicRng.nextDouble(rng)
+        val (y, afterY) = com.orbitfoundry.sim.DeterministicRng.nextDouble(afterX)
+        val (light, next) = com.orbitfoundry.sim.DeterministicRng.nextDouble(afterY)
+        rng = next
+        val alpha = 0.25f + 0.55f * light.toFloat()
+        val dot = 0.6f + 0.9f * light.toFloat()
+        val depth = 0.02f + 0.03f * light.toFloat()
+        val across = (x.toFloat() - middle.x * depth).mod(1f)
+        val down = (y.toFloat() - middle.y * depth).mod(1f)
+        drawCircle(tokens.starTint.copy(alpha = alpha), dot, Offset(across * window.width, down * window.height))
+    }
+}

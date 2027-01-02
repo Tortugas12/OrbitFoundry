@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- Fixed a freeze when traveling between worlds (such as Belt to Earth) where a repeat voyage could stall on a black screen with a non-responsive Skip button.
+- Widened Europa's orbit around Jupiter so Europa never clips Jupiter, and drew all Solar System planet and moon labels on top so Earth and Jupiter never cover Moon or Europa labels.
+- Fixed four layout issues across small phones and large text: compacted side-by-side district temperature signs on narrow screens so they never overlap, stacked the Power card's made/needed lines so "MW needed" never clips, wrapped the 5-option Silo loss warning buttons cleanly so "Always" and "Never" never split mid-word, and spaced Settings switch labels so "Show messages from the crew" never touches its switch.
 - Every screen is now pictured on five window sizes by the tests, for review before a pull request.
 - Moved the built-in Landing Pad directly above the Common Silo on all screen sizes and replaced its connector line with the game's real moving conveyor belt artwork feeding straight into the Silo.
 - Moved cargo ship loading/unloading progress bars and badges above the rocket so the Launch Pad level indicator never covers them.
