@@ -2,7 +2,7 @@
 
 Read this first. Keep it short and current: replace old content, do not pile it up.
 
-Last green commit: 74550baa58266ca0f36a8bc00693de79a69446fc
+Last green commit: 57b1792dfc2bc3d56ab8e74b1b22d73d62378a6a
 
 ## Current branch
 `feat-landing-pad-unloading-polish` (VERSION `1.2.0`): built-in Landing Pad beside the Common Silo with timed conveyor unloading, full liftoff/landing animations on both worlds, satellite-sized smooth Solar System ships without the dotted destination circle, idle-only Request Resources (`1/2/5 trips`), and Top Bar spacing/Power-card polish.
@@ -24,3 +24,10 @@ Last green commit: 74550baa58266ca0f36a8bc00693de79a69446fc
 - Only merging a `release-` branch publishes a release (`chore-release-on-version-change`).
 - Pull requests build a signed release APK and a debug APK (`chore-signed-test-apk`, PR #22).
 - Emulator tests skip pull requests that do not touch the app (`chore-skip-emulators`).
+
+## Screen pictures (`chore-ui-screenshots`)
+Tests now picture every screen on five sizes; see `docs/ui-review.md`. First review found, not yet fixed:
+- Small phone: district temperature labels overlap each other (Power Ridge/Spaceport, Quarry/Foundry Row).
+- Small phone and large text: "MW needed" is lost from the power card.
+- Small phone and large text: "Always" and "Never" split mid-word in Settings.
+- Large text: "Show messages from the crew" runs into its switch.
