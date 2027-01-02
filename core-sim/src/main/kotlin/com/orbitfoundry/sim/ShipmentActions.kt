@@ -19,6 +19,10 @@ object ShipmentActions {
             events.add(SimEmittedEvent.ActionRejected(rejection))
             return state
         }
+        if (MissionPlanner.activeShuttleFor(state, event.bodyId, event.padIndex) != null) {
+            events.add(SimEmittedEvent.ActionRejected(RejectionReason.INVALID_PAD))
+            return state
+        }
         val validPad = checkNotNull(pad)
         val cleaned = event.manifest.filterValues { it > EPS }
         if (cleaned.isEmpty()) return clear(state, event.bodyId, event.padIndex)

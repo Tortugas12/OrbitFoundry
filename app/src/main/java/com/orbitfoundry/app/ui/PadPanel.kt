@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -360,41 +359,5 @@ private fun FusionSection(
             style = MaterialTheme.typography.labelSmall,
             color = tokens.onSurfaceMuted
         )
-    }
-}
-
-/** None of this costs anything, so there is no price to show. */
-@Composable
-private fun Rearrange(
-    state: GameState,
-    body: BodyState,
-    pad: Pad,
-    onAction: (SimInputEvent) -> Unit,
-    onMove: () -> Unit,
-    onDismantle: () -> Unit
-) {
-    var swapping by remember(pad.index) { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        OutlinedButton(onClick = onMove, modifier = Modifier.fillMaxWidth().testTag(OrbitTestTags.MOVE_BTN)) {
-            Text(stringResource(R.string.action_move), style = MaterialTheme.typography.labelMedium)
-        }
-        OutlinedButton(
-            onClick = { swapping = !swapping },
-            modifier = Modifier.fillMaxWidth().testTag(OrbitTestTags.SWAP_BTN)
-        ) {
-            Text(stringResource(R.string.action_swap), style = MaterialTheme.typography.labelMedium)
-        }
-        if (swapping) {
-            BuildMenu(state, body.id, pad.index, suggested = null) {
-                swapping = false
-                onAction(SimInputEvent.SwapModule(body.id, pad.index, it))
-            }
-        }
-        OutlinedButton(
-            onClick = onDismantle,
-            modifier = Modifier.fillMaxWidth().testTag(OrbitTestTags.DISMANTLE_BTN)
-        ) {
-            Text(stringResource(R.string.action_dismantle), style = MaterialTheme.typography.labelMedium)
-        }
     }
 }

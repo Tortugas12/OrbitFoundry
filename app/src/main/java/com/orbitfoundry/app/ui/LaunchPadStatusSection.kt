@@ -1,21 +1,31 @@
 package com.orbitfoundry.app.ui
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.orbitfoundry.app.R
 import com.orbitfoundry.app.viewmodel.GameTab
+import com.orbitfoundry.app.viewmodel.StatusMessage
 import com.orbitfoundry.sim.BodyId
 import com.orbitfoundry.sim.BodyState
 import com.orbitfoundry.sim.GameState
@@ -126,3 +136,58 @@ internal fun tabNameRes(
         GameTab.SOLAR_SYSTEM -> R.string.tab_solar_system
         GameTab.RESEARCH -> R.string.tab_research
     }
+
+@Composable
+internal fun StatusToastPill(
+    message: StatusMessage,
+    modifier: Modifier = Modifier
+) {
+    val tokens = LocalOrbitColors.current
+    val text = stringResource(statusMessageRes(message))
+    Row(
+        modifier =
+            modifier
+                .widthIn(max = 360.dp)
+                .background(tokens.surfaceElevated, RoundedCornerShape(20.dp))
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.Center
+    ) {
+        Text(text = text, style = MaterialTheme.typography.labelMedium, color = tokens.primaryAccent)
+    }
+}
+
+/** None of this costs anything, so there is no price to show. */
+@Composable
+internal fun Rearrange(
+    state: GameState,
+    body: BodyState,
+    pad: Pad,
+    onAction: (SimInputEvent) -> Unit,
+    onMove: () -> Unit,
+    onDismantle: () -> Unit
+) {
+    var swapping by remember(pad.index) { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        OutlinedButton(onClick = onMove, modifier = Modifier.fillMaxWidth().testTag(OrbitTestTags.MOVE_BTN)) {
+            Text(stringResource(R.string.action_move), style = MaterialTheme.typography.labelMedium)
+        }
+        OutlinedButton(
+            onClick = { swapping = !swapping },
+            modifier = Modifier.fillMaxWidth().testTag(OrbitTestTags.SWAP_BTN)
+        ) {
+            Text(stringResource(R.string.action_swap), style = MaterialTheme.typography.labelMedium)
+        }
+        if (swapping) {
+            BuildMenu(state, body.id, pad.index, suggested = null) {
+                swapping = false
+                onAction(SimInputEvent.SwapModule(body.id, pad.index, it))
+            }
+        }
+        OutlinedButton(
+            onClick = onDismantle,
+            modifier = Modifier.fillMaxWidth().testTag(OrbitTestTags.DISMANTLE_BTN)
+        ) {
+            Text(stringResource(R.string.action_dismantle), style = MaterialTheme.typography.labelMedium)
+        }
+    }
+}
