@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Emulator tests are skipped on pull requests that do not touch the app.
 - Pull requests now build a signed release app as well as a debug app to test with.
 - Added a built-in Landing Pad with its own unloading conveyor right beside each planet's Common Silo so visiting ships never sit on top of a planet's Launch Pads.
 - Made incoming cargo ships unload over time via the Landing Pad conveyor (~60s at normal power), with an `X / Y` progress bar on the ship, in the tappable Landing Pad panel, and in Missions.
